@@ -7,5 +7,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_executable(GeeCeeCee main.cpp)
+file(GLOB_RECURSE SOURCES "src/*.cpp")
+
+add_executable(compiler ${SOURCES})
 
