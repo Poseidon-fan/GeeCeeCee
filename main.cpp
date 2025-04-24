@@ -1,3 +1,6 @@
 #include <iostream>
 
-int main() { std::cout << "Hello GeeCeeCee!\n"; }
+int main() {
+    std::cout << "Hello GeeCeeCee!\n";
+    return 0;
+}
