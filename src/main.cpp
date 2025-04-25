@@ -1,8 +1,7 @@
-#include <iostream>
-
-#include "frontend/lexer.hpp"
+#include "log.hpp"
 
 int main() {
-    std::cout << "Hello GeeCeeCee!" << std::endl;
+    std::string world = "world";
+    INFO("hello", " ", world);
     return 0;
 }
