@@ -1,7 +1,8 @@
 #include <iostream>
 
+#include "frontend/lexer.hpp"
+
 int main() {
-    int x = 1;
-    std::cout << "Hello GeeCeeCee!" << x << std::endl;
+    std::cout << "Hello GeeCeeCee!" << std::endl;
     return 0;
 }

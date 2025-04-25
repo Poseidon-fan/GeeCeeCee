@@ -1,0 +1,6 @@
+#ifndef GEECEECEE_FRONTEND_LEXER_HPP
+#define GEECEECEE_FRONTEND_LEXER_HPP
+
+namespace frontend {}
+
+#endif  // GEECEECEE_FRONTEND_LEXER_HPP

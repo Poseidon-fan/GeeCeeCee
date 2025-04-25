@@ -1,6 +1,5 @@
 Checks:
   -*,
-  readability-identifier-naming,
   bugprone-undelegated-constructor,
   bugprone-argument-comment,
   bugprone-bad-signal-to-kill-thread,
@@ -85,6 +84,7 @@ Checks:
   misc-unused-alias-decls,
   misc-unused-parameters,
   misc-unused-using-decls,
+  misc-definitions-in-headers
 
   readability-avoid-const-params-in-decls
   readability-const-return-type,
@@ -105,6 +105,7 @@ Checks:
   readability-simplify-boolean-expr,
   readability-inconsistent-declaration-parameter-name,
   readability-qualified-auto,
+  readability-identifier-naming,
 
   cert-flp30-c,
   cert-mem57-cpp,
@@ -116,8 +117,8 @@ Checks:
   hicpp-uppercase-literal-suffix,
   cppcoreguidelines-virtual-class-destructor,
   security-api-misuse,
-  llvm-header-guard,
   cppcoreguidelines-avoid-magic-numbers,
+
 CheckOptions:
   - { key: readability-identifier-naming.ClassCase, value: CamelCase }
   - { key: readability-identifier-naming.StructCase, value: CamelCase }
