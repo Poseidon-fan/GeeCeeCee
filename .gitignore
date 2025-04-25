@@ -31,5 +31,12 @@
 *.out
 *.app
 
+# Build
 build/
+
+# VSCode
 .vscode/
+
+# CLion
+.idea/
+cmake-build-debug/
