@@ -2,6 +2,6 @@
 
 int main() {
     std::string world = "world";
-    INFO("hello", " ", world);
+    ERROR("hello", " ", world);
     return 0;
 }

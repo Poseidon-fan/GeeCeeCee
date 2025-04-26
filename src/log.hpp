@@ -1,5 +1,5 @@
-#ifndef GEE_CEE_CEE_LOG_HPP
-#define GEE_CEE_CEE_LOG_HPP
+#ifndef GEECEECEE_LOG_HPP
+#define GEECEECEE_LOG_HPP
 
 #include <iostream>
 #include <sstream>
@@ -35,4 +35,4 @@ inline void log(const char *level, const char *color, const char *file, int line
 
 #endif
 
-#endif  // GEE_CEE_CEE_LOG_HPP
+#endif  // GEECEECEE_LOG_HPP
