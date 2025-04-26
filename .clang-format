@@ -11,6 +11,7 @@ BinPackParameters: false
 BitFieldColonSpacing: Both
 BreakConstructorInitializers: BeforeColon
 BreakInheritanceList: BeforeColon
+AccessModifierOffset: -4
 IndentWidth: 4
 PointerAlignment: Right
 DerivePointerAlignment: false
