@@ -6,7 +6,7 @@ int main() {
     auto tmp = frontend::token_matcher::match_one_token(s);
     if (tmp.has_value()) {
         auto [len, token_type] = tmp.value();
-        logger::INFO("match token: ", len);
+        logger::INFO("match token: ", len, ", ", token_type);
     } else {
         logger::ERROR("match failed");
     }

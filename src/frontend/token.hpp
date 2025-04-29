@@ -2,13 +2,14 @@
 #define GEECEECEE_FRONTEND_TOKEN_HPP
 
 #include <string>
+#include <unordered_map>
 #include <vector>
 
-#include "../util.hpp"
+#include "../log.hpp"
 
 namespace frontend::token_type {
 // clang-format off
-PRETTY_PRINT_ENUM_CLASS(TokenType, "%s", 
+enum class TokenType { 
     // identifier
     IDENFR,
 
@@ -24,28 +25,39 @@ PRETTY_PRINT_ENUM_CLASS(TokenType, "%s",
     MOD, LSS, LEQ, GRE, GEQ, EQL, NEQ,
     ASSIGN, SEMICN, COMMA, LPARENT, RPARENT, LBRACK, RBRACK,
     LBRACE, RBRACE
-)
+};
 // clang-format on
 
-// enum class TokenType {
-//     // clang-format off
-//     // identifier
-//     IDENFR,
-
-//     // const value
-//     INTCON, FLOATCON, STRCON,
-
-//     // reserved
-//     MAINTK, CONSTTK, INTTK, FLOATTK, BREAKTK, CONTINUETK, IFTK,
-//     ELSETK, WHILETK, RETURNTK, VOIDTK,
-
-//     // delimiter
-//     NOT, AND, OR, PLUS, MINU, MULT, DIV,
-//     MOD, LSS, LEQ, GRE, GEQ, EQL, NEQ,
-//     ASSIGN, SEMICN, COMMA, LPARENT, RPARENT, LBRACK, RBRACK,
-//     LBRACE, RBRACE,
-//     // clang-format on
-// };
+// 重载 << 运算符
+inline std::ostream &operator<<(std::ostream &os, const TokenType &type) {
+    const static std::unordered_map<TokenType, std::string> token_type_to_string{
+        {TokenType::IDENFR, "IDENFR"},     {TokenType::INTCON, "INTCON"},
+        {TokenType::FLOATCON, "FLOATCON"}, {TokenType::STRCON, "STRCON"},
+        {TokenType::MAINTK, "MAINTK"},     {TokenType::CONSTTK, "CONSTTK"},
+        {TokenType::INTTK, "INTTK"},       {TokenType::FLOATTK, "FLOATTK"},
+        {TokenType::BREAKTK, "BREAKTK"},   {TokenType::CONTINUETK, "CONTINUETK"},
+        {TokenType::IFTK, "IFTK"},         {TokenType::ELSETK, "ELSETK"},
+        {TokenType::WHILETK, "WHILETK"},   {TokenType::RETURNTK, "RETURNTK"},
+        {TokenType::VOIDTK, "VOIDTK"},     {TokenType::NOT, "NOT"},
+        {TokenType::AND, "AND"},           {TokenType::OR, "OR"},
+        {TokenType::PLUS, "PLUS"},         {TokenType::MINU, "MINU"},
+        {TokenType::MULT, "MULT"},         {TokenType::DIV, "DIV"},
+        {TokenType::MOD, "MOD"},           {TokenType::LSS, "LSS"},
+        {TokenType::LEQ, "LEQ"},           {TokenType::GRE, "GRE"},
+        {TokenType::GEQ, "GEQ"},           {TokenType::EQL, "EQL"},
+        {TokenType::NEQ, "NEQ"},           {TokenType::ASSIGN, "ASSIGN"},
+        {TokenType::SEMICN, "SEMICN"},     {TokenType::COMMA, "COMMA"},
+        {TokenType::LPARENT, "LPARENT"},   {TokenType::RPARENT, "RPARENT"},
+        {TokenType::LBRACK, "LBRACK"},     {TokenType::RBRACK, "RBRACK"},
+        {TokenType::LBRACE, "LBRACE"},     {TokenType::RBRACE, "RBRACE"},
+    };
+    if (const auto it = token_type_to_string.find(type); it != token_type_to_string.end()) {
+        os << it->second;
+        return os;
+    }
+    logger::ERROR("unknown token type");
+    return os;
+}
 
 constexpr const static auto RESERVED_KEYWORDS = []() {
     auto keywords = std::vector<std::pair<std::string, TokenType>>{
