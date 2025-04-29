@@ -16,5 +16,5 @@ IndentWidth: 4
 PointerAlignment: Right
 DerivePointerAlignment: false
 ColumnLimit: 120
-PackConstructorInitializers: Never
+PackConstructorInitializers: BinPack
 SpaceAfterTemplateKeyword: true

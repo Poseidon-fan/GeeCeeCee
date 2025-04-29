@@ -4,28 +4,32 @@
 #include <iostream>
 #include <sstream>
 
-#define LOG_RED "\033[31m"
-#define LOG_GREEN "\033[32m"
-#define LOG_YELLOW "\033[33m"
-#define LOG_CYAN "\033[36m"
-#define LOG_RESET "\033[0m"
-
 #define ENABLE_LOG
+
+namespace logger::color {
+constexpr const char *RED = "\033[31m";
+constexpr const char *GREEN = "\033[32m";
+constexpr const char *YELLOW = "\033[33m";
+constexpr const char *CYAN = "\033[36m";
+constexpr const char *RESET = "\033[0m";
+}  // namespace logger::color
+
+namespace logger {
+using namespace ::logger::color;
 
 template <typename... Args>
 inline void log(const char *level, const char *color, const char *file, int line, const Args &...args) {
     std::ostringstream oss;
     oss << color << "[" << level << "] " << file << ":" << line << " ";
     (oss << ... << args);
-    oss << LOG_RESET << std::endl;
+    oss << RESET << std::endl;
     std::cout << oss.str();
 }
-
 #ifdef ENABLE_LOG
-#define DEBUG(...) log("DEBUG", LOG_CYAN, __FILE__, __LINE__, __VA_ARGS__)
-#define INFO(...) log("INFO", LOG_GREEN, __FILE__, __LINE__, __VA_ARGS__)
-#define WARN(...) log("WARN", LOG_YELLOW, __FILE__, __LINE__, __VA_ARGS__)
-#define ERROR(...) log("ERROR", LOG_RED, __FILE__, __LINE__, __VA_ARGS__)
+#define DEBUG(...) log("DEBUG", logger::CYAN, __FILE__, __LINE__, __VA_ARGS__)
+#define INFO(...) log("INFO", logger::GREEN, __FILE__, __LINE__, __VA_ARGS__)
+#define WARN(...) log("WARN", logger::YELLOW, __FILE__, __LINE__, __VA_ARGS__)
+#define ERROR(...) log("ERROR", logger::RED, __FILE__, __LINE__, __VA_ARGS__)
 
 #else
 #define DEBUG(...)
@@ -34,5 +38,6 @@ inline void log(const char *level, const char *color, const char *file, int line
 #define ERROR(...)
 
 #endif
+}  // namespace logger
 
 #endif  // GEECEECEE_LOG_HPP
