@@ -1,6 +1,7 @@
 #ifndef GEECEECEE_LOG_HPP
 #define GEECEECEE_LOG_HPP
 
+#include <filesystem>
 #include <iostream>
 #include <sstream>
 
@@ -20,7 +21,13 @@ using namespace ::logger::color;
 template <typename... Args>
 inline void log(const char *level, const char *color, const char *file, int line, const Args &...args) {
     std::ostringstream oss;
-    oss << color << "[" << level << "] " << file << ":" << line << " ";
+    try {
+        auto rel_path = std::filesystem::relative(std::filesystem::path(file), std::filesystem::current_path());
+        oss << color << "[" << level << "] " << rel_path.string() << ":" << line << " ";
+    } catch (...) {
+        // back to absolute path
+        oss << color << "[" << level << "] " << file << ":" << line << " ";
+    }
     (oss << ... << args);
     oss << RESET << std::endl;
     std::cout << oss.str();
