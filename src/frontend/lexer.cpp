@@ -74,16 +74,16 @@ MatchResult Matcher::try_match_float_const(std::string_view text) {
     auto cur_loc = text;
     bool has_hex = false;
     if (cur_loc[0] == '0' && (cur_loc[1] == 'x' || cur_loc[1] == 'X')) {
-        cur_loc = cur_loc.substr(2);
+        cur_loc.remove_prefix(2);
         has_hex = true;
     }
     cur_loc = std::find_if(cur_loc.cbegin(), cur_loc.cend(), [has_hex](char ch) {
         return !::isdigit(ch) && ch != '.' && (!has_hex || ::tolower(ch) < 'a' || ::tolower(ch) > 'f');
     });
     if (std::tolower(cur_loc[0]) == 'e' || std::tolower(cur_loc[0]) == 'p') {
-        cur_loc = cur_loc.substr(1);
+        cur_loc.remove_prefix(1);
         if (cur_loc[0] == '+' || cur_loc[0] == '-') {
-            cur_loc = cur_loc.substr(1);
+            cur_loc.remove_prefix(1);
         }
         cur_loc = std::find_if_not(cur_loc.cbegin(), cur_loc.cend(), ::isdigit);
     }
@@ -115,7 +115,7 @@ std::optional<Token> Lexer::next_token() {
     if (auto result = match_one_token(cur_loc); result.has_value()) {
         auto [len, token_type] = result.value();
         auto token = Token(token_type, std::string(cur_loc.substr(0, len)), cur_line);
-        cur_loc = cur_loc.substr(len);
+        cur_loc.remove_prefix(len);
         logger::DEBUG("[Lexer::next_token] token: ", token, " at line ", cur_line);
         return token;
     }
@@ -129,7 +129,7 @@ bool Lexer::skip_whitespace() {
             cur_line++;
         }
         has_skipped = true;
-        cur_loc = cur_loc.substr(1);
+        cur_loc.remove_prefix(1);
     }
     return has_skipped;
 }
@@ -152,7 +152,7 @@ bool Lexer::skip_comment() {
         }
         auto comment = cur_loc.substr(0, end_index);
         cur_line += std::count(comment.cbegin(), comment.cend(), '\n');
-        cur_loc = cur_loc.substr(end_index + 2);
+        cur_loc.remove_prefix(end_index + 2);
         return true;
     }
     return false;
