@@ -34,9 +34,9 @@ const std::function<MatchResult(std::string_view)> MACHERS[] = {
 
 inline MatchResult match_one_token(std::string_view text) {
     for (const auto &matcher : MACHERS) {
-        auto resulr = matcher(text);
-        if (resulr.has_value()) {
-            return resulr;
+        auto result = matcher(text);
+        if (result.has_value()) {
+            return result;
         }
     }
     return std::nullopt;
@@ -44,7 +44,43 @@ inline MatchResult match_one_token(std::string_view text) {
 }  // namespace frontend::token_matcher
 
 namespace frontend::lexer {
-class Lexer {};
+using namespace frontend::token;
+
+class Lexer {
+    class Iterator;
+
+public:
+    explicit Lexer(std::string_view text) : text(text), cur_loc(text), cur_line(1) {}
+    [[nodiscard]] Iterator begin() { return Iterator(this, next_token()); }
+    [[nodiscard]] Iterator end() { return Iterator(this, std::nullopt); }
+
+private:
+    [[nodiscard]] std::optional<Token> next_token();
+    [[nodiscard]] bool skip_whitespace();
+    [[nodiscard]] bool skip_comment();
+
+private:
+    class Iterator {
+    public:
+        explicit Iterator(Lexer *self, std::optional<Token> cur_token) : self(self), cur_token(cur_token) {}
+        const Token &operator*() const { return cur_token.value(); }
+        bool operator==(const Iterator &other) const { return self == other.self && !cur_token && !other.cur_token; }
+        bool operator!=(const Iterator &other) const { return !(*this == other); }
+        Iterator &operator++() {
+            cur_token = self->next_token();
+            return *this;
+        }
+
+    private:
+        Lexer *self;
+        std::optional<Token> cur_token;
+    };
+
+private:
+    std::string_view text;
+    std::string_view cur_loc;
+    size_t cur_line;
+};
 }  // namespace frontend::lexer
 
 #endif  // GEECEECEE_FRONTEND_LEXER_HPP

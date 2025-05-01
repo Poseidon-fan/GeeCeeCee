@@ -5,8 +5,6 @@
 #include <optional>
 #include <utility>
 
-#include "token.hpp"
-
 namespace frontend::token_matcher {
 MatchResult Matcher::try_match_reserved(std::string_view text) {
     auto keywords = token_type::RESERVED_KEYWORDS();
@@ -97,7 +95,7 @@ MatchResult Matcher::try_match_delimiter(std::string_view text) {
     auto keywords = token_type::DELIMITER_KEYWORDS();
     for (auto [keyword, token_type] : keywords) {
         auto keyword_len = keyword.size();
-        if (keyword_len < text.size() && text.substr(0, keyword_len) == keyword) {
+        if (keyword_len <= text.size() && text.substr(0, keyword_len) == keyword) {
             return std::make_pair(keyword_len, token_type);
         }
     }
@@ -105,3 +103,58 @@ MatchResult Matcher::try_match_delimiter(std::string_view text) {
 }
 
 }  // namespace frontend::token_matcher
+
+namespace frontend::lexer {
+using namespace frontend::token_matcher;
+std::optional<Token> Lexer::next_token() {
+    while (skip_whitespace() || skip_comment()) {
+    }
+    if (cur_loc.empty()) {
+        return std::nullopt;
+    }
+    if (auto result = match_one_token(cur_loc); result.has_value()) {
+        auto [len, token_type] = result.value();
+        auto token = Token(token_type, std::string(cur_loc.substr(0, len)), cur_line);
+        cur_loc = cur_loc.substr(len);
+        logger::DEBUG("[Lexer::next_token] token: ", token, " at line ", cur_line);
+        return token;
+    }
+    return std::nullopt;
+}
+
+bool Lexer::skip_whitespace() {
+    bool has_skipped = false;
+    while (!cur_loc.empty() && std::isspace(cur_loc[0])) {
+        if (cur_loc[0] == '\n') {
+            cur_line++;
+        }
+        has_skipped = true;
+        cur_loc = cur_loc.substr(1);
+    }
+    return has_skipped;
+}
+
+bool Lexer::skip_comment() {
+    if (cur_loc.empty() || cur_loc[0] != '/') {
+        return false;
+    }
+    if (cur_loc.substr(0, 2) == "//") {
+        cur_loc = cur_loc.substr(cur_loc.find('\n'));
+        cur_loc.remove_prefix(1);
+        cur_line++;
+        return true;
+    }
+    if (cur_loc.substr(0, 2) == "/*") {
+        auto end_index = cur_loc.find("*/");
+        if (end_index == std::string_view::npos) {
+            logger::ERROR("[Lexer::skip_comment] error: missing '*/' in comment block");
+            return false;
+        }
+        auto comment = cur_loc.substr(0, end_index);
+        cur_line += std::count(comment.cbegin(), comment.cend(), '\n');
+        cur_loc = cur_loc.substr(end_index + 2);
+        return true;
+    }
+    return false;
+}
+}  // namespace frontend::lexer

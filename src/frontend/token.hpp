@@ -1,6 +1,7 @@
 #ifndef GEECEECEE_FRONTEND_TOKEN_HPP
 #define GEECEECEE_FRONTEND_TOKEN_HPP
 
+#include <ostream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -55,7 +56,7 @@ inline std::ostream &operator<<(std::ostream &os, const TokenType &type) {
         os << it->second;
         return os;
     }
-    logger::ERROR("unknown token type");
+    logger::ERROR("[TokenType::operator<<] unknown token type");
     return os;
 }
 
@@ -107,11 +108,18 @@ public:
     [[nodiscard]] inline const std::string &get_content() const { return content; }
     [[nodiscard]] inline size_t get_line() const { return line; }
 
+    friend std::ostream &operator<<(std::ostream &os, const Token &token);
+
 private:
     TokenType type;
     std::string content;
     size_t line;
 };
+
+inline std::ostream &operator<<(std::ostream &os, const Token &token) {
+    os << "Token(" << token.type << ", " << token.content << ", " << token.line << ")";
+    return os;
+}
 }  // namespace frontend::token
 
 #endif  // GEECEECEE_FRONTEND_TOKEN_HPP
