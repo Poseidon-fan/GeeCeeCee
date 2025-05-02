@@ -54,6 +54,13 @@ public:
     [[nodiscard]] Iterator begin() { return Iterator(this, next_token()); }
     [[nodiscard]] Iterator end() { return Iterator(this, std::nullopt); }
 
+    // branch parsing
+    void branch();
+    // rollback to the last branch, if any, and remove it from the stack
+    void rollback();
+    // commit the current branch, if any, and remove it from the stack
+    void commit();
+
 private:
     [[nodiscard]] std::optional<Token> next_token();
     [[nodiscard]] bool skip_whitespace();
@@ -80,6 +87,7 @@ private:
     std::string_view text;
     std::string_view cur_loc;
     size_t cur_line;
+    std::stack<std::string_view> branches;  // for backtracking
 };
 }  // namespace frontend::lexer
 

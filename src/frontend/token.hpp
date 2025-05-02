@@ -29,7 +29,7 @@ enum class TokenType {
 };
 // clang-format on
 
-// 重载 << 运算符
+// overload << operator
 inline std::ostream &operator<<(std::ostream &os, const TokenType &type) {
     const static std::unordered_map<TokenType, std::string> token_type_to_string{
         {TokenType::IDENFR, "IDENFR"},     {TokenType::INTCON, "INTCON"},

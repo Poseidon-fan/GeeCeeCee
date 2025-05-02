@@ -157,4 +157,24 @@ bool Lexer::skip_comment() {
     }
     return false;
 }
+
+void Lexer::branch() { branches.push(cur_loc); }
+
+void Lexer::rollback() {
+    if (branches.empty()) {
+        logger::ERROR("[Lexer::rollback] error: no branch to rollback");
+        return;
+    }
+    cur_loc = branches.top();
+    branches.pop();
+}
+
+void Lexer::commit() {
+    if (branches.empty()) {
+        logger::ERROR("[Lexer::commit] error: no branch to commit");
+        return;
+    }
+    branches.pop();
+}
+
 }  // namespace frontend::lexer
