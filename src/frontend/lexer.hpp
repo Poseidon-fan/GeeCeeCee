@@ -66,7 +66,6 @@ public:
         }
         return token;
     }
-    inline const std::optional<Token> &cur_token() const { return cur; }
 
     // branch parsing
     void branch();
@@ -101,7 +100,6 @@ private:
     std::string_view text;
     std::string_view cur_loc;
     size_t cur_line;
-    std::optional<Token> cur;
     std::stack<std::string_view> branches;  // for backtracking
 };
 }  // namespace frontend::lexer

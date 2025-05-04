@@ -117,7 +117,6 @@ std::optional<Token> Lexer::next_token() {
         auto token = Token(token_type, std::string(cur_loc.substr(0, len)), cur_line);
         cur_loc.remove_prefix(len);
         logger::DEBUG("[Lexer::next_token] token: ", token, " at line ", cur_line);
-        cur = token;
         return token;
     }
     return std::nullopt;
