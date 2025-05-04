@@ -51,8 +51,21 @@ class Lexer {
 
 public:
     explicit Lexer(std::string_view text) : text(text), cur_loc(text), cur_line(1) {}
-    [[nodiscard]] Iterator begin() { return Iterator(this, next_token()); }
-    [[nodiscard]] Iterator end() { return Iterator(this, std::nullopt); }
+
+    // Iterator interface
+    [[nodiscard]] inline Iterator begin() { return Iterator(this, next_token()); }
+    [[nodiscard]] inline Iterator end() { return Iterator(this, std::nullopt); }
+
+    inline std::optional<Token> next() { return next_token(); }
+    inline std::optional<Token> next_assert(TokenType type) {
+        auto token = next();
+        if (!token.has_value() || !token.value().is_type(type)) {
+            logger::WARN("Expected token type: ", type, " but got: ", token.value());
+            return std::nullopt;
+        }
+        return token;
+    }
+    inline const std::optional<Token> &cur_token() const { return cur; }
 
     // branch parsing
     void branch();
@@ -87,6 +100,7 @@ private:
     std::string_view text;
     std::string_view cur_loc;
     size_t cur_line;
+    std::optional<Token> cur;
     std::stack<std::string_view> branches;  // for backtracking
 };
 }  // namespace frontend::lexer

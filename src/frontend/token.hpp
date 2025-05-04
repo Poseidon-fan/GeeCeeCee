@@ -31,7 +31,7 @@ enum class TokenType {
 
 // overload << operator
 inline std::ostream &operator<<(std::ostream &os, const TokenType &type) {
-    const static std::unordered_map<TokenType, std::string> token_type_to_string{
+    const static std::unordered_map<TokenType, std::string> token_type_to_string_map{
         {TokenType::IDENFR, "IDENFR"},     {TokenType::INTCON, "INTCON"},
         {TokenType::FLOATCON, "FLOATCON"}, {TokenType::STRCON, "STRCON"},
         {TokenType::MAINTK, "MAINTK"},     {TokenType::CONSTTK, "CONSTTK"},
@@ -52,7 +52,7 @@ inline std::ostream &operator<<(std::ostream &os, const TokenType &type) {
         {TokenType::LBRACK, "LBRACK"},     {TokenType::RBRACK, "RBRACK"},
         {TokenType::LBRACE, "LBRACE"},     {TokenType::RBRACE, "RBRACE"},
     };
-    if (const auto it = token_type_to_string.find(type); it != token_type_to_string.end()) {
+    if (const auto it = token_type_to_string_map.find(type); it != token_type_to_string_map.end()) {
         os << it->second;
         return os;
     }
