@@ -9,6 +9,22 @@ const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
 }  // namespace frontend::grammar
 
 namespace frontend::grammar {
+GrammarNodeCollector operator|(const GrammarNodeCollector &lhs, const GrammarNodeCollector &rhs) {
+    return [lhs, rhs](Lexer *lexer) -> std::optional<std::vector<GrammarNode>> {
+        lexer->branch();
+        if (auto result = lhs(lexer)) {
+            lexer->commit();
+            return {std::move(result.value())};
+        } else {
+            lexer->rollback();
+            if (auto result = rhs(lexer)) {
+                return {std::move(result.value())};
+            }
+            return std::nullopt;
+        }
+    };
+}
+
 GrammarNodeCollector operator+(const GrammarNodeCollector &lhs, const GrammarNodeCollector &rhs) {
     return [lhs, rhs](Lexer *lexer) -> std::optional<std::vector<GrammarNode>> {
         auto tmp1 = lhs(lexer);
@@ -23,22 +39,6 @@ GrammarNodeCollector operator+(const GrammarNodeCollector &lhs, const GrammarNod
         auto res2 = std::move(tmp2.value());
         res1.insert(res1.end(), std::make_move_iterator(res2.begin()), std::make_move_iterator(res2.end()));
         return res1;
-    };
-}
-
-GrammarNodeCollector operator|(const GrammarNodeCollector &lhs, const GrammarNodeCollector &rhs) {
-    return [lhs, rhs](Lexer *lexer) -> std::optional<std::vector<GrammarNode>> {
-        lexer->branch();
-        if (auto result = lhs(lexer)) {
-            lexer->commit();
-            return {std::move(result.value())};
-        } else {
-            lexer->rollback();
-            if (auto result = rhs(lexer)) {
-                return {std::move(result.value())};
-            }
-            return std::nullopt;
-        }
     };
 }
 
@@ -63,24 +63,5 @@ GrammarNodeCollector operator*(const GrammarNodeCollector &gen, const CollectorO
         }
     };
 }
-
-// template <NodeType type>
-// GrammarNodeGenerator generator() {
-//     return [](Lexer *lexer) -> std::optional<ASTNodePtr> {
-//         auto it = grammar::COLLECTORS.find(type);
-//         if (it == grammar::COLLECTORS.end()) {
-//             logger::WARN("[GrammarNodeGenerator::generator] node type ", type, " not implemented");
-//             return std::nullopt;
-//         }
-//         auto col = it->second;
-//         auto children = col(lexer);
-//         if (!children.has_value()) {
-//             return std::nullopt;
-//         }
-//         auto node = std::make_unique<ASTNode>(type);
-//         node->set_children(std::move(children.value()));
-//         return std::move(node);
-//     };
-// }
 
 }  // namespace frontend::grammar
