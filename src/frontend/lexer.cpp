@@ -8,7 +8,7 @@
 namespace frontend::token_matcher {
 MatchResult Matcher::try_match_reserved(std::string_view text) {
     auto keywords = token_type::RESERVED_KEYWORDS();
-    for (auto [keyword, token_type] : keywords) {
+    for (const auto &[keyword, token_type] : keywords) {
         auto keyword_len = keyword.size();
         if (keyword_len < text.size() && text.substr(0, keyword_len) == keyword &&
             (text[keyword_len] != '_' && !std::isalnum(text[keyword_len]))) {
@@ -93,7 +93,7 @@ MatchResult Matcher::try_match_float_const(std::string_view text) {
 
 MatchResult Matcher::try_match_delimiter(std::string_view text) {
     auto keywords = token_type::DELIMITER_KEYWORDS();
-    for (auto [keyword, token_type] : keywords) {
+    for (const auto &[keyword, token_type] : keywords) {
         auto keyword_len = keyword.size();
         if (keyword_len <= text.size() && text.substr(0, keyword_len) == keyword) {
             return std::make_pair(keyword_len, token_type);
