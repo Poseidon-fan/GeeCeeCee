@@ -25,7 +25,7 @@ inline void log(const char *level, const char *color, const char *file, int line
         auto rel_path = std::filesystem::relative(std::filesystem::path(file), std::filesystem::current_path());
         oss << color << "[" << level << "] " << rel_path.string() << ":" << line << " ";
     } catch (...) {
-        // back to absolute path
+        // downgrade to absolute path
         oss << color << "[" << level << "] " << file << ":" << line << " ";
     }
     (oss << ... << args);
