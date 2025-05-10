@@ -7,7 +7,8 @@ namespace frontend::grammar {
 const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
     {NodeType::CompUnit, (collector<NodeType::Decl>() | collector<NodeType::FuncDef>()) * CollectorOperator::SEVERAL},
     {NodeType::Decl, collector<TokenType::INTTK>() + collector<TokenType::MAINTK>() * CollectorOperator::SEVERAL},
-    {NodeType::FuncDef, collector<TokenType::INTTK>() * CollectorOperator::OPTION}};
+    {NodeType::FuncDef, collector<TokenType::INTTK>() * CollectorOperator::OPTION},
+};
 }  // namespace frontend::grammar
 
 namespace frontend::grammar {
