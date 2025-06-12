@@ -1,11 +1,16 @@
 #include <unordered_map>
 
 #include "ast.hpp"
+#include "token.hpp"
 
 namespace frontend::grammar {
+constexpr auto OPTION = CollectorOperator::OPTION;
+constexpr auto SEVERAL = CollectorOperator::SEVERAL;
 const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
-    {NodeType::CompUnit, collector<NodeType::Decl>() | collector<NodeType::FuncDef>()},
-    {NodeType::Decl, collector<TokenType::INTTK>() + collector<TokenType::MAINTK>() * CollectorOperator::SEVERAL}};
+    {NodeType::CompUnit, (collector<NodeType::Decl>() | collector<NodeType::FuncDef>()) * SEVERAL},
+    {NodeType::Decl, collector<TokenType::INTTK>() + collector<TokenType::MAINTK>() * SEVERAL},
+    {NodeType::FuncDef, collector<TokenType::INTTK>() * OPTION},
+};
 }  // namespace frontend::grammar
 
 namespace frontend::grammar {

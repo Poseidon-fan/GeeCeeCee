@@ -1,6 +1,6 @@
 #include "frontend/parser.hpp"
 const std::string test_text = R"(
-int main main;
+int main main
 )";
 
 int main() {
