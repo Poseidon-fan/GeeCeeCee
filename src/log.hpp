@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <iostream>
 #include <sstream>
+#include <windows.h>  // Windows 专用
 
 #define ENABLE_LOG
 
@@ -17,6 +18,18 @@ constexpr const char *RESET = "\033[0m";
 
 namespace logger {
 using namespace ::logger::color;
+
+inline void enable_ansi_colors() {
+#ifdef _WIN32
+    HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
+    if (hOut != INVALID_HANDLE_VALUE) {
+        DWORD dwMode = 0;
+        GetConsoleMode(hOut, &dwMode);
+        dwMode |= ENABLE_VIRTUAL_TERMINAL_PROCESSING;
+        SetConsoleMode(hOut, dwMode);
+    }
+#endif
+}
 
 template <typename... Args>
 inline void log(const char *level, const char *color, const char *file, int line, const Args &...args) {
