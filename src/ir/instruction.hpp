@@ -97,5 +97,13 @@ private:
         : Instruction(type, ty, parent_block, name) {}
 };
 
+using Trunc = ConversionInstrcutionImpl<Instruction::InstructionType::TRUNC>;
+using ZExt = ConversionInstrcutionImpl<Instruction::InstructionType::ZEXT>;
+using SExt = ConversionInstrcutionImpl<Instruction::InstructionType::SEXT>;
+using FPToUI = ConversionInstrcutionImpl<Instruction::InstructionType::FPTOUI>;
+using FPToSI = ConversionInstrcutionImpl<Instruction::InstructionType::FPTOSI>;
+using UIToFP = ConversionInstrcutionImpl<Instruction::InstructionType::UITOFP>;
+using SIToFP = ConversionInstrcutionImpl<Instruction::InstructionType::SITOFP>;
+
 }  // namespace ir
 #endif
