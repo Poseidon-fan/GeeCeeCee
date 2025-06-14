@@ -139,9 +139,13 @@ bool Lexer::skip_comment() {
         return false;
     }
     if (cur_loc.substr(0, 2) == "//") {
-        cur_loc = cur_loc.substr(cur_loc.find('\n'));
-        cur_loc.remove_prefix(1);
-        cur_line++;
+        if (const auto end_of_line = cur_loc.find('\n'); end_of_line == std::string_view::npos) {
+            // 找不到换行符，说明到了文件末尾
+            cur_loc.remove_prefix(cur_loc.size());
+        } else {
+            cur_loc.remove_prefix(end_of_line + 1);
+            cur_line++;
+        }
         return true;
     }
     if (cur_loc.substr(0, 2) == "/*") {
