@@ -54,7 +54,7 @@ GrammarNodeCollector operator*(const GrammarNodeCollector &gen, const CollectorO
                 if (auto result = gen(lexer)) {
                     return {std::move(result.value())};
                 }
-                return std::nullopt;
+                return std::vector<GrammarNode>();
             }
             case CollectorOperator::SEVERAL: {
                 std::vector<GrammarNode> res;
