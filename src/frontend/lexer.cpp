@@ -162,14 +162,18 @@ bool Lexer::skip_comment() {
     return false;
 }
 
-void Lexer::branch() { branches.push(cur_loc); }
+void Lexer::branch() {
+    branches.push({cur_loc, cur_line});
+}
 
 void Lexer::rollback() {
     if (branches.empty()) {
         logger::ERROR("[Lexer::rollback] error: no branch to rollback");
         return;
     }
-    cur_loc = branches.top();
+    auto &[saved_loc, saved_line] = branches.top();
+    cur_loc = saved_loc;
+    cur_line = saved_line;
     branches.pop();
 }
 
