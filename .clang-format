@@ -1,7 +1,7 @@
 BasedOnStyle: Google
 Language: Cpp
 Standard: c++17
-AlignAfterOpenBracket: Align
+AlignAfterOpenBracket: DontAlign
 AlignEscapedNewlines: Left
 AlignTrailingComments: true
 AlwaysBreakAfterReturnType: None
@@ -17,4 +17,4 @@ PointerAlignment: Right
 DerivePointerAlignment: false
 ColumnLimit: 120
 PackConstructorInitializers: BinPack
-SpaceAfterTemplateKeyword: true
+SpaceAfterTemplateKeyword: true               # 不限制列宽（可选，防止影响换行行为）

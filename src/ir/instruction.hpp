@@ -8,9 +8,10 @@
 namespace ir {
 class Ret : public Instruction {
 public:
-    inline static std::shared_ptr<Ret> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                              std::shared_ptr<Value> &val,
-                                              std::string name = "");
+    // return a value
+    inline static std::shared_ptr<Ret> create(
+        const std::shared_ptr<BasicBlock> &parent_block, std::shared_ptr<Value> &val, std::string name = "");
+    // return void
     inline static std::shared_ptr<Ret> create(const std::shared_ptr<BasicBlock> &parent_block, std::string name = "");
 
 private:
@@ -22,5 +23,59 @@ private:
 private:
     bool is_void;
 };
+
+class Br : public Instruction {
+public:
+    // unconditional jump
+    inline static std::shared_ptr<Br> create(
+        const std::shared_ptr<BasicBlock> &parent_block, const std::shared_ptr<BasicBlock> &target, std::string name);
+    // conditional jump
+    inline static std::shared_ptr<Br> create(const std::shared_ptr<BasicBlock> &parent_block,
+        const std::shared_ptr<Value> &cond,
+        const std::shared_ptr<BasicBlock> &true_target,
+        const std::shared_ptr<BasicBlock> &false_target,
+        std::string name = "");
+
+private:
+    explicit Br(const std::shared_ptr<BasicBlock> &parent_block, std::string name)
+        : Instruction(LabelType::get(), InstructionType::BR, parent_block, name) {}
+};
+
+// public abstract class for binary instruction
+template <Instruction::InstructionType ty>
+class BinaryInstructionImpl : public Instruction {
+    static_assert(ty >= InstructionType::ADD && ty <= InstructionType::XOR);
+
+public:
+    inline static std::shared_ptr<BinaryInstructionImpl<ty>> create(const std::shared_ptr<BasicBlock> &parent_block,
+        const std::shared_ptr<Value> &left,
+        const std::shared_ptr<Value> &right,
+        std::string name = "");
+
+private:
+    BinaryInstructionImpl(
+        const std::shared_ptr<BasicBlock> &parent_block, const std::shared_ptr<Type> &type, std::string name = "")
+        : Instruction(type, ty, parent_block, name) {}
+};
+
+using Add = BinaryInstructionImpl<Instruction::InstructionType::ADD>;
+using Sub = BinaryInstructionImpl<Instruction::InstructionType::SUB>;
+using Mul = BinaryInstructionImpl<Instruction::InstructionType::MUL>;
+using UDiv = BinaryInstructionImpl<Instruction::InstructionType::UDIV>;
+using SDiv = BinaryInstructionImpl<Instruction::InstructionType::SDIV>;
+using URem = BinaryInstructionImpl<Instruction::InstructionType::UREM>;
+using SRem = BinaryInstructionImpl<Instruction::InstructionType::SREM>;
+using FAdd = BinaryInstructionImpl<Instruction::InstructionType::FADD>;
+using FSub = BinaryInstructionImpl<Instruction::InstructionType::FSUB>;
+using FMul = BinaryInstructionImpl<Instruction::InstructionType::FMUL>;
+using FDiv = BinaryInstructionImpl<Instruction::InstructionType::FDIV>;
+using FRem = BinaryInstructionImpl<Instruction::InstructionType::FREM>;
+using Shl = BinaryInstructionImpl<Instruction::InstructionType::SHL>;
+using LShr = BinaryInstructionImpl<Instruction::InstructionType::LSHR>;
+using AShr = BinaryInstructionImpl<Instruction::InstructionType::ASHR>;
+using And = BinaryInstructionImpl<Instruction::InstructionType::AND>;
+using Or = BinaryInstructionImpl<Instruction::InstructionType::OR>;
+using Xor = BinaryInstructionImpl<Instruction::InstructionType::XOR>;
+
 }  // namespace ir
 #endif

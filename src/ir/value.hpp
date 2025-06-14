@@ -104,9 +104,24 @@ private:
 // is set private, and expose a factory function `create` to instance instruction.
 class Instruction : public User {
 public:
+    // clang-format off
     enum class InstructionType {
-        RET,
+        // Terminator instructions
+        RET, BR,
+        // Binary instructions
+        ADD, SUB, MUL, UDIV, SDIV, UREM, SREM,
+        FADD, FSUB, FMUL, FDIV, FREM,
+        SHL, LSHR, ASHR, AND, OR, XOR,
+        // Unary instructions
+        FNEG,
+        // Memory instructions
+        ALLOCA, LOAD, STORE, GETELEMENTPTR,
+        // Conversion instructions
+        TRUNC, ZEXT, SEXT, FPTOUI, FPTOSI, UITOFP, SITOFP,
+        // Functional instructions
+        ICMP, FCMP, PHI, SELECT, CALL, MEMSET
     };
+    // clang-format on
 
 protected:
     explicit Instruction(const std::shared_ptr<Type> &type,
