@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-namespace ir::type {
+namespace ir {
 class Type {
 public:
     enum class TypeID { VOID_ID, LABEL_ID, INTEGER_ID, FLOAT_ID, FUNCTION_ID, POINTER_ID, ARRAY_ID };
@@ -97,6 +97,6 @@ private:
         : Type(TypeID::ARRAY_ID), element_type(std::move(element_type)), size(size) {}
 };
 
-}  // namespace ir::type
+}  // namespace ir
 
 #endif

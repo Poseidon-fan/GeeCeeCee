@@ -4,7 +4,7 @@
 #include <ostream>
 #include <string>
 #include <unordered_map>
-namespace ir::type {
+namespace ir {
 std::ostream &operator<<(std::ostream &os, const Type &type) {
     os << type.to_string();
     return os;
@@ -93,4 +93,4 @@ std::string ArrayType::to_string() const {
     return "[" + std::to_string(size) + " x " + element_type->to_string() + "]";
 }
 
-}  // namespace ir::type
+}  // namespace ir
