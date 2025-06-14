@@ -8,12 +8,12 @@
 namespace ir {
 class Value;
 class User;
-
-struct Use {
-    Value *value;
-    User *user;
-    Use(Value *value, User *user) : value(value), user(user) {}
-};
+class Function;
+class Argument;
+class GlobalVariable;
+class BasicBlock;
+class Instruction;
+class Constant;
 
 class Value : public std::enable_shared_from_this<Value> {
 public:
@@ -38,6 +38,21 @@ public:
 
 protected:
     std::vector<std::shared_ptr<Value>> operands;
+};
+
+class Instruction : public User {
+public:
+    enum class InstructionType {
+        RET,
+    } ins_type;
+    std::weak_ptr<BasicBlock> parent;
+
+protected:
+    Instruction(const std::shared_ptr<Type> &type,
+                InstructionType ins_type,
+                const std::shared_ptr<BasicBlock> &parent,
+                const std::string &name = "")
+        : User(type, name), ins_type(ins_type), parent(parent) {}
 };
 
 }  // namespace ir
