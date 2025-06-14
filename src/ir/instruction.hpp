@@ -9,8 +9,9 @@ namespace ir {
 class Ret : public Instruction {
 public:
     // return a value
-    inline static std::shared_ptr<Ret> create(
-        const std::shared_ptr<BasicBlock> &parent_block, std::shared_ptr<Value> &val, std::string name = "");
+    inline static std::shared_ptr<Ret> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                              std::shared_ptr<Value> &val,
+                                              std::string name = "");
     // return void
     inline static std::shared_ptr<Ret> create(const std::shared_ptr<BasicBlock> &parent_block, std::string name = "");
 
@@ -27,14 +28,15 @@ private:
 class Br : public Instruction {
 public:
     // unconditional jump
-    inline static std::shared_ptr<Br> create(
-        const std::shared_ptr<BasicBlock> &parent_block, const std::shared_ptr<BasicBlock> &target, std::string name);
+    inline static std::shared_ptr<Br> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                             const std::shared_ptr<BasicBlock> &target,
+                                             std::string name);
     // conditional jump
     inline static std::shared_ptr<Br> create(const std::shared_ptr<BasicBlock> &parent_block,
-        const std::shared_ptr<Value> &cond,
-        const std::shared_ptr<BasicBlock> &true_target,
-        const std::shared_ptr<BasicBlock> &false_target,
-        std::string name = "");
+                                             const std::shared_ptr<Value> &cond,
+                                             const std::shared_ptr<BasicBlock> &true_target,
+                                             const std::shared_ptr<BasicBlock> &false_target,
+                                             std::string name = "");
 
 private:
     explicit Br(const std::shared_ptr<BasicBlock> &parent_block, std::string name)
@@ -48,13 +50,14 @@ class BinaryInstructionImpl : public Instruction {
 
 public:
     inline static std::shared_ptr<BinaryInstructionImpl<ty>> create(const std::shared_ptr<BasicBlock> &parent_block,
-        const std::shared_ptr<Value> &left,
-        const std::shared_ptr<Value> &right,
-        std::string name = "");
+                                                                    const std::shared_ptr<Value> &left,
+                                                                    const std::shared_ptr<Value> &right,
+                                                                    std::string name = "");
 
 private:
-    BinaryInstructionImpl(
-        const std::shared_ptr<BasicBlock> &parent_block, const std::shared_ptr<Type> &type, std::string name = "")
+    explicit BinaryInstructionImpl(const std::shared_ptr<BasicBlock> &parent_block,
+                                   const std::shared_ptr<Type> &type,
+                                   std::string name = "")
         : Instruction(type, ty, parent_block, name) {}
 };
 
@@ -76,6 +79,31 @@ using AShr = BinaryInstructionImpl<Instruction::InstructionType::ASHR>;
 using And = BinaryInstructionImpl<Instruction::InstructionType::AND>;
 using Or = BinaryInstructionImpl<Instruction::InstructionType::OR>;
 using Xor = BinaryInstructionImpl<Instruction::InstructionType::XOR>;
+
+template <Instruction::InstructionType ty>
+class ConversionInstrcutionImpl : public Instruction {
+    static_assert(ty >= InstructionType::TRUNC && ty <= InstructionType::SITOFP);
+
+public:
+    inline static std::shared_ptr<ConversionInstrcutionImpl<ty>> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                                        const std::shared_ptr<Value> &val,
+                                                                        const std::shared_ptr<Type> &target_type,
+                                                                        std::string name);
+
+private:
+    explicit ConversionInstrcutionImpl(const std::shared_ptr<BasicBlock> &parent_block,
+                                       const std::shared_ptr<Type> &type,
+                                       std::string name = "")
+        : Instruction(type, ty, parent_block, name) {}
+};
+
+using Trunc = ConversionInstrcutionImpl<Instruction::InstructionType::TRUNC>;
+using ZExt = ConversionInstrcutionImpl<Instruction::InstructionType::ZEXT>;
+using SExt = ConversionInstrcutionImpl<Instruction::InstructionType::SEXT>;
+using FPToUI = ConversionInstrcutionImpl<Instruction::InstructionType::FPTOUI>;
+using FPToSI = ConversionInstrcutionImpl<Instruction::InstructionType::FPTOSI>;
+using UIToFP = ConversionInstrcutionImpl<Instruction::InstructionType::UITOFP>;
+using SIToFP = ConversionInstrcutionImpl<Instruction::InstructionType::SITOFP>;
 
 }  // namespace ir
 #endif
