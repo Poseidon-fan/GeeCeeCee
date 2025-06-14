@@ -61,7 +61,7 @@ public:
     inline std::optional<Token> next_assert(TokenType type) {
         auto token = next();
         if (!token.has_value() || !token.value().is_type(type)) {
-            logger::WARN("Expected token type: ", type, " , but failed");
+            logger::DEBUG("Expected token type: ", type, " , but failed");
             return std::nullopt;
         }
         return token;

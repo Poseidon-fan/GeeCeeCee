@@ -1,0 +1,102 @@
+#ifndef GEECEECEE_IR_TYPE_HPP
+#define GEECEECEE_IR_TYPE_HPP
+
+#include <memory>
+#include <string>
+#include <vector>
+namespace ir::type {
+class Type {
+public:
+    enum class TypeID { VOID_ID, LABEL_ID, INTEGER_ID, FLOAT_ID, FUNCTION_ID, POINTER_ID, ARRAY_ID };
+
+public:
+    TypeID get_type_id() const { return id; }
+    virtual std::string to_string() const = 0;
+    friend std::ostream &operator<<(std::ostream &os, const Type &type);
+    virtual ~Type() = default;
+
+protected:
+    explicit Type(TypeID id) : id(id) {}
+
+private:
+    TypeID id;
+};
+
+class VoidType : public Type {
+public:
+    static std::shared_ptr<VoidType> get();
+    std::string to_string() const override;
+
+private:
+    VoidType() : Type(TypeID::VOID_ID) {}
+};
+
+class LabelType : public Type {
+public:
+    static std::shared_ptr<LabelType> get();
+    std::string to_string() const override;
+
+private:
+    LabelType() : Type(TypeID::LABEL_ID) {}
+};
+
+class IntegerType : public Type {
+public:
+    static std::shared_ptr<IntegerType> get(int bits);
+    std::string to_string() const override;
+
+private:
+    int bits;
+    IntegerType(int bits) : Type(TypeID::INTEGER_ID), bits(bits) {}
+};
+
+class FloatType : public Type {
+public:
+    static std::shared_ptr<FloatType> get();
+    std::string to_string() const override;
+
+private:
+    FloatType() : Type(TypeID::FLOAT_ID) {}
+};
+
+class FunctionType : public Type {
+public:
+    static std::shared_ptr<FunctionType> get(const std::shared_ptr<Type> &return_type,
+                                             const std::vector<std::shared_ptr<Type>> &param_types);
+    std::string to_string() const override;
+
+private:
+    std::shared_ptr<Type> return_type;
+    std::vector<std::shared_ptr<Type>> param_types;
+
+private:
+    FunctionType(std::shared_ptr<Type> return_type, std::vector<std::shared_ptr<Type>> param_types)
+        : Type(TypeID::FUNCTION_ID), return_type(std::move(return_type)), param_types(std::move(param_types)) {}
+};
+
+class PointerType : public Type {
+public:
+    static std::shared_ptr<PointerType> get(const std::shared_ptr<Type> &reference_type);
+    std::string to_string() const override;
+
+private:
+    std::shared_ptr<Type> reference_type;
+    PointerType(std::shared_ptr<Type> reference_type)
+        : Type(TypeID::POINTER_ID), reference_type(std::move(reference_type)) {}
+};
+
+class ArrayType : public Type {
+public:
+    static std::shared_ptr<ArrayType> get(const std::shared_ptr<Type> &element_type, int size);
+    std::string to_string() const override;
+
+private:
+    std::shared_ptr<Type> element_type;
+    int size;
+    ArrayType(std::shared_ptr<Type> element_type, int size)
+        : Type(TypeID::ARRAY_ID), element_type(std::move(element_type)), size(size) {}
+};
+
+}  // namespace ir::type
+
+#endif
