@@ -2,7 +2,7 @@
 
 namespace frontend::parser {
 GrammarNode Parser::parse() {
-    auto gen = grammar::generator<NodeType::CompUnit>();
+    auto gen = grammar::generator<NodeType::COMP_UNIT>();
     auto res = gen(this->lexer);
     if (!res.has_value()) {
         logger::ERROR("[Parser::parse] parse failed");

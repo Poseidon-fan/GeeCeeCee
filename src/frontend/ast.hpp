@@ -8,14 +8,72 @@
 #include "lexer.hpp"
 #include "token.hpp"
 namespace frontend::ast_type {
-enum class NodeType { CompUnit, FuncDef, Decl };
+enum class NodeType {
+    COMP_UNIT,
+    DECL,
+    CONST_DECL,
+    VAR_DECL,
+    B_TYPE,
+    CONST_DEF,
+    CONST_INIT_VAL,
+    VAR_DEF,
+    FUNC_DEF,
+    INIT_VAL,
+    FUNC_TYPE,
+    FUNC_F_PARAMS,
+    FUNC_F_PARAM,
+    BLOCK,
+    BLOCK_ITEM,
+    STMT,
+    EXP,
+    COND,
+    LVAL,
+    PRIMARY_EXP,
+    NUMBER,
+    UNARY_EXP,
+    UNARY_OP,
+    FUNC_R_PARAMS,
+    MUL_EXP,
+    ADD_EXP,
+    REL_EXP,
+    EQ_EXP,
+    LAND_EXP,
+    LOR_EXP,
+    CONST_EXP
+};
 
 inline std::ostream &operator<<(std::ostream &os, const NodeType &type) {
-    const static std::unordered_map<NodeType, std::string> node_type_to_string_map{
-        {NodeType::CompUnit, "CompUnit"},
-        {NodeType::FuncDef, "FuncDef"},
-        {NodeType::Decl, "Decl"},
-    };
+    const static std::unordered_map<NodeType, std::string> node_type_to_string_map{{NodeType::COMP_UNIT, "CompUnit"},
+        {NodeType::FUNC_DEF, "FuncDef"},
+        {NodeType::DECL, "Decl"},
+        {NodeType::CONST_DECL, "ConstDecl"},
+        {NodeType::VAR_DECL, "VarDecl"},
+        {NodeType::B_TYPE, "BType"},
+        {NodeType::CONST_DEF, "ConstDef"},
+        {NodeType::CONST_INIT_VAL, "ConstInitVal"},
+        {NodeType::VAR_DEF, "VarDef"},
+        {NodeType::CONST_EXP, "ConstExp"},
+        {NodeType::INIT_VAL, "InitVal"},
+        {NodeType::FUNC_TYPE, "FuncType"},
+        {NodeType::FUNC_F_PARAMS, "FuncFParams"},
+        {NodeType::FUNC_F_PARAM, "FuncFParam"},
+        {NodeType::BLOCK, "Block"},
+        {NodeType::BLOCK_ITEM, "BlockItem"},
+        {NodeType::STMT, "Stmt"},
+        {NodeType::EXP, "Exp"},
+        {NodeType::COND, "Cond"},
+        {NodeType::LVAL, "LVal"},
+        {NodeType::PRIMARY_EXP, "PrimaryExp"},
+        {NodeType::NUMBER, "Number"},
+        {NodeType::UNARY_EXP, "UnaryExp"},
+        {NodeType::UNARY_OP, "UnaryOp"},
+        {NodeType::FUNC_R_PARAMS, "FuncRParams"},
+        {NodeType::MUL_EXP, "MulExp"},
+        {NodeType::ADD_EXP, "AddExp"},
+        {NodeType::REL_EXP, "RelExp"},
+        {NodeType::EQ_EXP, "EqExp"},
+        {NodeType::LAND_EXP, "LandExp"},
+        {NodeType::LOR_EXP, "LorExp"}};
     if (const auto it = node_type_to_string_map.find(type); it != node_type_to_string_map.end()) {
         os << it->second;
         return os;
