@@ -81,6 +81,7 @@ private:
 
 class PointerType : public Type {
 public:
+    std::shared_ptr<Type> get_reference_type() const { return reference_type; }
     static std::shared_ptr<PointerType> get(const std::shared_ptr<Type> &reference_type);
     std::string to_string() const override;
 

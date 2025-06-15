@@ -130,7 +130,20 @@ private:
         : Instruction(FloatType::get(), InstructionType::FNEG, parent_block, name) {}
 };
 
-class Alloca : public Instruction {};
+class Alloca : public Instruction {
+public:
+    [[nodiscard]] inline static std::shared_ptr<Alloca> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                               const std::shared_ptr<Type> &content_type,
+                                                               std::string name = "");
+
+    std::string to_string() const override;
+
+private:
+    explicit Alloca(const std::shared_ptr<BasicBlock> &parent_block,
+                    const std::shared_ptr<Type> &content_type,
+                    std::string name = "")
+        : Instruction(PointerType::get(content_type), InstructionType::ALLOCA, parent_block, name) {}
+};
 
 }  // namespace ir
 #endif

@@ -84,6 +84,13 @@ std::shared_ptr<FNeg> FNeg::create(const std::shared_ptr<BasicBlock> &parent_blo
     return fneg;
 }
 
+std::shared_ptr<Alloca> Alloca::create(const std::shared_ptr<BasicBlock> &parent_block,
+                                       const std::shared_ptr<Type> &content_type,
+                                       std::string name) {
+    std::shared_ptr<Alloca> alloca_(new Alloca(parent_block, content_type, name));  // NOLINT
+    return alloca_;
+}
+
 }  // namespace ir
 
 // implementation for `to_string` method
@@ -118,6 +125,10 @@ std::string BinaryInstructionImpl<ty>::to_string() const {
 }
 
 std::string FNeg::to_string() const { return name + " = fneg " + operands[0]->get_name(); }
+
+std::string Alloca::to_string() const {
+    return name + " = alloca " + std::dynamic_pointer_cast<PointerType>(type)->get_reference_type()->to_string();
+}
 
 }  // namespace ir
 
