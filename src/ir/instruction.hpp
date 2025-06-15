@@ -198,5 +198,32 @@ private:
     ICmpType cmp_type;
 };
 
+class FCmp : public Instruction {
+public:
+    // clang-format off
+    enum class FCmpType {
+        OEQ, OGT, OGE, OLT, OLE, ONE, ORD,
+        UEQ, UGT, UGE, ULT, ULE, UNE, UNO,
+    };
+    // clang-format on
+    friend FCmpType operator~(FCmpType cmp_type);
+
+public:
+    [[nodiscard]] inline static std::shared_ptr<FCmp> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                             FCmpType cmp_type,
+                                                             const std::shared_ptr<Value> &left,
+                                                             const std::shared_ptr<Value> &right,
+                                                             std::string name = "");
+
+    std::string to_string() const override;
+
+private:
+    explicit FCmp(const std::shared_ptr<BasicBlock> &parent_block, FCmpType cmp_type, std::string name)
+        : Instruction(IntegerType::get(1), InstructionType::FCMP, parent_block, name), cmp_type(cmp_type) {}
+
+private:
+    FCmpType cmp_type;
+};
+
 }  // namespace ir
 #endif

@@ -128,6 +128,21 @@ std::shared_ptr<ICmp> ICmp::create(const std::shared_ptr<BasicBlock> &parent_blo
     return icmp;
 }
 
+std::shared_ptr<FCmp> FCmp::create(const std::shared_ptr<BasicBlock> &parent_block,
+                                   FCmpType cmp_type,
+                                   const std::shared_ptr<Value> &left,
+                                   const std::shared_ptr<Value> &right,
+                                   std::string name) {
+    assert(left->get_type() == right->get_type());
+    assert(left->get_type()->get_type_id() == Type::TypeID::FLOAT_ID);
+    std::shared_ptr<FCmp> fcmp(new FCmp(parent_block, cmp_type, name));
+    fcmp->add_operand(left);
+    fcmp->add_operand(right);
+    left->add_user(fcmp);
+    right->add_user(fcmp);
+    return fcmp;
+}
+
 }  // namespace ir
 
 // implementation for `to_string` method
@@ -196,6 +211,25 @@ std::string ICmp::to_string() const {
            " " + operands[0]->get_name() + ", " + operands[1]->get_name();
 }
 
+std::string FCmp::to_string() const {
+    const static std::unordered_map<FCmpType, std::string> fcmp_type_to_string_map = {{FCmpType::OEQ, "oeq"},
+                                                                                      {FCmpType::OGT, "ogt"},
+                                                                                      {FCmpType::OGE, "oge"},
+                                                                                      {FCmpType::OLT, "olt"},
+                                                                                      {FCmpType::OLE, "ole"},
+                                                                                      {FCmpType::ONE, "one"},
+                                                                                      {FCmpType::ORD, "ord"},
+                                                                                      {FCmpType::UEQ, "ueq"},
+                                                                                      {FCmpType::UGT, "ugt"},
+                                                                                      {FCmpType::UGE, "uge"},
+                                                                                      {FCmpType::ULT, "ult"},
+                                                                                      {FCmpType::ULE, "ule"},
+                                                                                      {FCmpType::UNE, "une"},
+                                                                                      {FCmpType::UNO, "uno"}};
+    return name + " = " + "fcmp " + fcmp_type_to_string_map.at(cmp_type) + " " + operands[0]->get_type()->to_string() +
+           " " + operands[0]->get_name() + ", " + operands[1]->get_name();
+}
+
 }  // namespace ir
 
 // implementation for other method
@@ -227,6 +261,43 @@ ICmp::ICmpType operator~(ICmp::ICmpType cmp_type) {
             return ICmpType::SGT;
         default:
             throw std::runtime_error("invalid ICmpType");
+    }
+}
+
+FCmp::FCmpType operator~(FCmp::FCmpType cmp_type) {
+    using FCmpType = FCmp::FCmpType;
+    switch (cmp_type) {
+        case FCmpType::OEQ:
+            return FCmpType::ONE;
+        case FCmpType::OGT:
+            return FCmpType::ORD;
+        case FCmpType::OGE:
+            return FCmpType::OLT;
+        case FCmpType::OLT:
+            return FCmpType::OGE;
+        case FCmpType::OLE:
+            return FCmpType::OGE;
+        case FCmpType::ONE:
+            return FCmpType::OEQ;
+        case FCmpType::ORD:
+            return FCmpType::OGT;
+        case FCmpType::UEQ:
+            return FCmpType::UNE;
+        case FCmpType::UGT:
+            return FCmpType::UNO;
+        case FCmpType::UGE:
+            return FCmpType::ULT;
+        case FCmpType::ULT:
+            return FCmpType::UGE;
+        case FCmpType::ULE:
+            return FCmpType::UGE;
+        case FCmpType::UNE:
+            return FCmpType::UEQ;
+        case FCmpType::UNO:
+            return FCmpType::UGT;
+
+        default:
+            throw std::runtime_error("invalid FCmpType");
     }
 }
 
