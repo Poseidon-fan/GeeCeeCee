@@ -1,6 +1,8 @@
 #include "value.hpp"
 
 #include <algorithm>
+#include <ostream>
+#include <unordered_map>
 namespace ir {
 int Value::generate_id() {
     static int cnt = 0;
@@ -17,5 +19,51 @@ void Value::add_user(std::shared_ptr<User> user) {
 }
 
 void User::add_operand(std::shared_ptr<Value> operand) { operands.push_back(operand); }
+
+using InstructionType = Instruction::InstructionType;
+const std::unordered_map<InstructionType, std::string> INS_TYPE_TO_STRING_MAP = {
+    {InstructionType::RET, "ret"},
+    {InstructionType::BR, "br"},
+    {InstructionType::ADD, "add"},
+    {InstructionType::SUB, "sub"},
+    {InstructionType::MUL, "mul"},
+    {InstructionType::UDIV, "udiv"},
+    {InstructionType::SDIV, "sdiv"},
+    {InstructionType::UREM, "urem"},
+    {InstructionType::SREM, "srem"},
+    {InstructionType::FADD, "fadd"},
+    {InstructionType::FSUB, "fsub"},
+    {InstructionType::FMUL, "fmul"},
+    {InstructionType::FDIV, "fdiv"},
+    {InstructionType::FREM, "frem"},
+    {InstructionType::SHL, "shl"},
+    {InstructionType::LSHR, "lshr"},
+    {InstructionType::ASHR, "ashr"},
+    {InstructionType::AND, "and"},
+    {InstructionType::OR, "or"},
+    {InstructionType::XOR, "xor"},
+    {InstructionType::FNEG, "fneg"},
+    {InstructionType::ALLOCA, "alloca"},
+    {InstructionType::LOAD, "load"},
+    {InstructionType::STORE, "store"},
+    {InstructionType::GETELEMENTPTR, "getelementptr"},
+    {InstructionType::TRUNC, "trunc"},
+    {InstructionType::ZEXT, "zext"},
+    {InstructionType::SEXT, "sext"},
+    {InstructionType::FPTOUI, "fptoui"},
+    {InstructionType::FPTOSI, "fptosi"},
+    {InstructionType::UITOFP, "uitofp"},
+    {InstructionType::SITOFP, "sitofp"},
+    {InstructionType::ICMP, "icmp"},
+    {InstructionType::FCMP, "fcmp"},
+    {InstructionType::PHI, "phi"},
+    {InstructionType::SELECT, "select"},
+    {InstructionType::CALL, "call"},
+    {InstructionType::MEMSET, "memset"}};
+
+std::ostream &operator<<(std::ostream &os, const InstructionType &type) {
+    os << INS_TYPE_TO_STRING_MAP.at(type);
+    return os;
+}
 
 }  // namespace ir

@@ -15,6 +15,8 @@ public:
     // return void
     inline static std::shared_ptr<Ret> create(const std::shared_ptr<BasicBlock> &parent_block, std::string name = "");
 
+    std::string to_string() const override;
+
 private:
     explicit Ret(const std::shared_ptr<BasicBlock> &parent_block, std::shared_ptr<Value> &val, std::string name = "")
         : Instruction(val->get_type(), InstructionType::RET, parent_block, name), is_void(false) {}
@@ -38,6 +40,9 @@ public:
                                              const std::shared_ptr<BasicBlock> &false_target,
                                              std::string name = "");
 
+    constexpr bool is_cond_branch() const;
+    std::string to_string() const override;
+
 private:
     explicit Br(const std::shared_ptr<BasicBlock> &parent_block, std::string name)
         : Instruction(LabelType::get(), InstructionType::BR, parent_block, name) {}
@@ -53,6 +58,8 @@ public:
                                                                     const std::shared_ptr<Value> &left,
                                                                     const std::shared_ptr<Value> &right,
                                                                     std::string name = "");
+
+    std::string to_string() const override;
 
 private:
     explicit BinaryInstructionImpl(const std::shared_ptr<BasicBlock> &parent_block,
@@ -89,6 +96,8 @@ public:
                                                                         const std::shared_ptr<Value> &val,
                                                                         const std::shared_ptr<Type> &target_type,
                                                                         std::string name);
+
+    std::string to_string() const override;
 
 private:
     explicit ConversionInstrcutionImpl(const std::shared_ptr<BasicBlock> &parent_block,

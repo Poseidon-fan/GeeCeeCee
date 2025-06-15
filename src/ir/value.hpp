@@ -1,6 +1,7 @@
 #ifndef GEECEECEE_IR_VALUE_HPP
 #define GEECEECEE_IR_VALUE_HPP
 #include <memory>
+#include <ostream>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,8 @@ public:
     std::shared_ptr<Type> get_type() { return type; }
 
     void add_user(std::shared_ptr<User> user);
+
+    std::string get_name() { return name; }
 
 public:
     virtual std::string to_string() const = 0;
@@ -122,6 +125,7 @@ public:
         ICMP, FCMP, PHI, SELECT, CALL, MEMSET
     };
     // clang-format on
+    friend std::ostream &operator<<(std::ostream &os, const InstructionType &type);
 
 protected:
     explicit Instruction(const std::shared_ptr<Type> &type,
