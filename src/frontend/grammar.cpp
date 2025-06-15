@@ -11,8 +11,8 @@ constexpr auto SEVERAL = CollectorOperator::SEVERAL;
 #define TOKEN(token) collector<TokenType::token>()
 
 const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
-    // CompUnit -> (Decl | FuncDef) [CompUnit]
-    {NodeType::COMP_UNIT, (NODE(DECL) | NODE(FUNC_DEF)) + NODE(COMP_UNIT) * OPTION},
+    // CompUnit -> {Decl | FuncDef}
+    {NodeType::COMP_UNIT, (NODE(DECL) | NODE(FUNC_DEF)) * SEVERAL},
 
     // Decl -> ConstDecl | VarDecl
     {NodeType::DECL, NODE(CONST_DECL) | NODE(VAR_DECL)},
@@ -190,3 +190,53 @@ GrammarNodeCollector operator*(const GrammarNodeCollector &gen, const CollectorO
 }
 
 }  // namespace frontend::grammar
+
+namespace frontend::ast {
+std::string ASTNode::print_tree(int indent, bool is_last, const std::vector<bool> &last_stack) const {
+    std::ostringstream oss;
+
+    // Print indentation
+    for (int i = 0; i < indent; ++i) {
+        if (static_cast<size_t>(i) < last_stack.size()) {
+            oss << (last_stack[i] ? "    " : "│   ");
+        }
+    }
+
+    // Print current node
+    if (indent > 0) {
+        oss << (is_last ? "└── " : "├── ");
+    }
+    oss << type << "\n";
+
+    // Prepare new stack for children
+    auto child_stack = last_stack;
+    child_stack.push_back(is_last);
+
+    // Print children
+    for (size_t i = 0; i < children.size(); ++i) {
+        bool child_is_last = (i == children.size() - 1);
+        std::visit(
+            [&](auto &&arg) {
+                using T = std::decay_t<decltype(arg)>;
+                if constexpr (std::is_same_v<T, ASTNodePtr>) {
+                    if (arg) {
+                        oss << arg->print_tree(indent + 1, child_is_last, child_stack);
+                    }
+                } else if constexpr (std::is_same_v<T, TokenPtr>) {
+                    if (arg) {
+                        // Print indentation for token
+                        for (int j = 0; j < indent + 1; ++j) {
+                            if (static_cast<size_t>(j) < child_stack.size()) {
+                                oss << (child_stack[j] ? "    " : "│   ");
+                            }
+                        }
+                        oss << (child_is_last ? "└── " : "├── ") << arg->get_content() << "\n";
+                    }
+                }
+            },
+            children[i]);
+    }
+
+    return oss.str();
+}
+}  // namespace frontend::ast

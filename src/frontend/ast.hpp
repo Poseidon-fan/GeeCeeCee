@@ -1,6 +1,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <unordered_map>
 #include <variant>
 #include <vector>
@@ -74,6 +75,8 @@ public:
     explicit ASTNode(NodeType type) : type(type) {}
 
     inline void set_children(std::vector<GrammarNode> &&children) { this->children = std::move(children); }
+
+    std::string print_tree(int indent = 0, bool is_last = true, const std::vector<bool> &last_stack = {}) const;
 
 private:
     NodeType type;

@@ -59,11 +59,14 @@ public:
 
     inline std::optional<Token> next() { return next_token(); }
     inline std::optional<Token> next_assert(TokenType type) {
+        branch();
         auto token = next();
         if (!token.has_value() || !token.value().is_type(type)) {
             logger::DEBUG("Expected token type: ", type, " , but failed");
+            rollback();
             return std::nullopt;
         }
+        commit();
         return token;
     }
 

@@ -162,7 +162,10 @@ bool Lexer::skip_comment() {
     return false;
 }
 
-void Lexer::branch() { branches.push({cur_loc, cur_line}); }
+void Lexer::branch() {
+    branches.push({cur_loc, cur_line});
+    logger::DEBUG("[Lexer::branch] branch at line ", cur_line, ", cur stack size: ", branches.size());
+}
 
 void Lexer::rollback() {
     if (branches.empty()) {
@@ -173,6 +176,7 @@ void Lexer::rollback() {
     cur_loc = saved_loc;
     cur_line = saved_line;
     branches.pop();
+    logger::DEBUG("[Lexer::rollback] rollback to line ", cur_line, ", cur stack size: ", branches.size());
 }
 
 void Lexer::commit() {
@@ -181,6 +185,7 @@ void Lexer::commit() {
         return;
     }
     branches.pop();
+    logger::DEBUG("[Lexer::commit] commit, cur stack size: ", branches.size());
 }
 
 }  // namespace frontend::lexer
