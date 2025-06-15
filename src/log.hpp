@@ -70,7 +70,7 @@ const fs::path LOG_PATH = fs::current_path() / "log" / []() {
     auto time_t_val = std::chrono::system_clock::to_time_t(LAUNCH_TIME);
 
     std::stringstream ss;
-    ss << std::put_time(std::localtime(&time_t_val), "%Y-%m-%d %H:%M:%S");
+    ss << std::put_time(std::localtime(&time_t_val), "%Y-%m-%d_%H-%M-%S");
     return ss.str();
 }();
 
