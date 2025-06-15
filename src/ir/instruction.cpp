@@ -171,7 +171,29 @@ std::string Load::to_string() const {
     auto addr = operands[0];
     return name + " = load " +
            std::dynamic_pointer_cast<PointerType>(addr->get_type())->get_reference_type()->to_string() + ", " +
-           addr->get_type()->to_string() + " " + addr->get_name();
+           type->to_string() + " " + addr->get_name();
+}
+
+std::string Store::to_string() const {
+    auto val = operands[0];
+    auto addr = operands[1];
+    return "store " + val->get_type()->to_string() + " " + val->get_name() + ", " + addr->get_type()->to_string() +
+           " " + addr->get_name();
+}
+
+std::string ICmp::to_string() const {
+    const static std::unordered_map<ICmpType, std::string> icmp_type_to_string_map = {{ICmpType::EQ, "eq"},
+                                                                                      {ICmpType::NE, "ne"},
+                                                                                      {ICmpType::UGT, "ugt"},
+                                                                                      {ICmpType::UGE, "uge"},
+                                                                                      {ICmpType::ULT, "ult"},
+                                                                                      {ICmpType::ULE, "ule"},
+                                                                                      {ICmpType::SGT, "sgt"},
+                                                                                      {ICmpType::SGE, "sge"},
+                                                                                      {ICmpType::SLT, "slt"},
+                                                                                      {ICmpType::SLE, "sle"}};
+    return name + " = " + "icmp " + icmp_type_to_string_map.at(cmp_type) + " " + operands[0]->get_type()->to_string() +
+           " " + operands[0]->get_name() + ", " + operands[1]->get_name();
 }
 
 }  // namespace ir
