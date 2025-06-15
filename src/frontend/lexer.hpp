@@ -77,6 +77,7 @@ public:
     // commit the current branch, if any, and remove it from the stack
     void commit();
 
+    // call when parse finished, check if lexer reach the end
     [[nodiscard]] bool is_end();
 
 private:

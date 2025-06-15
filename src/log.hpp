@@ -2,6 +2,7 @@
 #define GEECEECEE_LOG_HPP
 
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <string_view>
@@ -79,19 +80,17 @@ inline std::string log_to_file(std::string_view file_name, std::string_view cont
     std::filesystem::create_directories(log_file_path.parent_path());
 
     // Open and write to file using FILE API
-    FILE *fp = fopen(log_file_path.string().c_str(), "a");
-    if (!fp) {
+    std::ofstream ofs(log_file_path, std::ios::app | std::ios::binary);
+    if (!ofs.is_open()) {
         throw std::runtime_error("Failed to open log file: " + log_file_path.string());
     }
 
     // Write content to file
-    size_t written = fwrite(content.data(), 1, content.size(), fp);
-    if (written != content.size()) {
-        fclose(fp);
+    ofs.write(content.data(), static_cast<std::streamsize>(content.size()));
+    if (!ofs) {
         throw std::runtime_error("Failed to write to log file: " + log_file_path.string());
     }
 
-    fclose(fp);
     try {
         return std::filesystem::relative(log_file_path, std::filesystem::current_path()).string();
     } catch (...) {
