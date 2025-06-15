@@ -1,6 +1,7 @@
 #include "instruction.hpp"
 
 #include <cassert>
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -143,6 +144,21 @@ std::shared_ptr<FCmp> FCmp::create(const std::shared_ptr<BasicBlock> &parent_blo
     return fcmp;
 }
 
+std::shared_ptr<Call> Call::create(const std::shared_ptr<BasicBlock> &parent_block,
+                                   const std::shared_ptr<Function> &function,
+                                   const std::vector<std::shared_ptr<Value>> &args,
+                                   std::string name) {
+    std::shared_ptr<Call> call(
+        new Call(parent_block, std::dynamic_pointer_cast<FunctionType>(function->get_type())->get_return_type(), name));
+    call->add_operand(function);
+    function->add_user(call);
+    for (const auto &arg : args) {
+        call->add_operand(arg);
+        arg->add_user(call);
+    }
+    return call;
+}
+
 }  // namespace ir
 
 // implementation for `to_string` method
@@ -230,6 +246,17 @@ std::string FCmp::to_string() const {
            " " + operands[0]->get_name() + ", " + operands[1]->get_name();
 }
 
+std::string Call::to_string() const {
+    std::string res = type == VoidType::get() ? "call " : name + " = ";
+    res += type->to_string() + " " + operands[0]->get_name() + "(";
+    for (size_t i = 1; i < operands.size(); i++) {
+        res += operands[i]->get_type()->to_string() + " " + operands[i]->get_name();
+        if (i != operands.size() - 1) res += ", ";
+    }
+    res += ")";
+    return res;
+}
+
 }  // namespace ir
 
 // implementation for other method
@@ -295,7 +322,6 @@ FCmp::FCmpType operator~(FCmp::FCmpType cmp_type) {
             return FCmpType::UEQ;
         case FCmpType::UNO:
             return FCmpType::UGT;
-
         default:
             throw std::runtime_error("invalid FCmpType");
     }

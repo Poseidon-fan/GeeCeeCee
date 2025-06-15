@@ -2,6 +2,7 @@
 #define GEECEECEE_IR_INSTRUCTION_HPP
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "type.hpp"
 #include "value.hpp"
@@ -223,6 +224,22 @@ private:
 
 private:
     FCmpType cmp_type;
+};
+
+class Call : public Instruction {
+public:
+    [[nodiscard]] std::shared_ptr<Call> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                               const std::shared_ptr<Function> &function,
+                                               const std::vector<std::shared_ptr<Value>> &args,
+                                               std::string name = "");
+
+    std::string to_string() const override;
+
+private:
+    explicit Call(const std::shared_ptr<BasicBlock> &parent_block,
+                  const std::shared_ptr<Type> &type,
+                  std::string name = "")
+        : Instruction(type, InstructionType::CALL, parent_block, name) {}
 };
 
 }  // namespace ir
