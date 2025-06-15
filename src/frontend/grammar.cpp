@@ -6,86 +6,68 @@
 namespace frontend::grammar {
 constexpr auto OPTION = CollectorOperator::OPTION;
 constexpr auto SEVERAL = CollectorOperator::SEVERAL;
+
+#define NODE(type) collector<NodeType::type>()
+#define TOKEN(token) collector<TokenType::token>()
+
 const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
     // CompUnit -> (Decl | FuncDef) [CompUnit]
-    {NodeType::COMP_UNIT,
-     (collector<NodeType::DECL>() | collector<NodeType::FUNC_DEF>()) + collector<NodeType::COMP_UNIT>() * OPTION},
+    {NodeType::COMP_UNIT, (NODE(DECL) | NODE(FUNC_DEF)) + NODE(COMP_UNIT) * OPTION},
 
     // Decl -> ConstDecl | VarDecl
-    {NodeType::DECL, collector<NodeType::CONST_DECL>() | collector<NodeType::VAR_DECL>()},
+    {NodeType::DECL, NODE(CONST_DECL) | NODE(VAR_DECL)},
 
     // FuncDef -> FuncType Ident '(' [FuncFParams] ')' Block
     {NodeType::FUNC_DEF,
-     collector<NodeType::FUNC_TYPE>() + collector<TokenType::IDENFR>() + collector<TokenType::LPARENT>() +
-         (collector<NodeType::FUNC_F_PARAMS>()) * OPTION + collector<TokenType::RPARENT>() +
-         collector<NodeType::BLOCK>()},
+     NODE(FUNC_TYPE) + TOKEN(IDENFR) + TOKEN(LPARENT) + (NODE(FUNC_F_PARAMS)) * OPTION + TOKEN(RPARENT) + NODE(BLOCK)},
 
     // ConstDecl -> 'const' BType ConstDef {',' ConstDef} ';'
     {NodeType::CONST_DECL,
-     collector<TokenType::CONSTTK>() + collector<NodeType::B_TYPE>() + collector<NodeType::CONST_DEF>() +
-         (collector<TokenType::COMMA>() + collector<NodeType::CONST_DEF>()) * SEVERAL + collector<TokenType::SEMICN>()},
+     TOKEN(CONSTTK) + NODE(B_TYPE) + NODE(CONST_DEF) + (TOKEN(COMMA) + NODE(CONST_DEF)) * SEVERAL + TOKEN(SEMICN)},
 
     // BType -> 'int' | 'float'
-    {NodeType::B_TYPE, collector<TokenType::INTTK>() | collector<TokenType::FLOATTK>()},
+    {NodeType::B_TYPE, TOKEN(INTTK) | TOKEN(FLOATTK)},
 
     // ConstDef -> Ident {'[' ConstExp ']'} '=' ConstInitVal
     {NodeType::CONST_DEF,
-     collector<TokenType::IDENFR>() +
-         (collector<TokenType::LBRACK>() + collector<NodeType::CONST_EXP>() + collector<TokenType::RBRACK>()) *
-             SEVERAL +
-         collector<TokenType::ASSIGN>() + collector<NodeType::CONST_INIT_VAL>()},
+     TOKEN(IDENFR) + (TOKEN(LBRACK) + NODE(CONST_EXP) + TOKEN(RBRACK)) * SEVERAL + TOKEN(ASSIGN) +
+         NODE(CONST_INIT_VAL)},
 
     // ConstInitVal -> ConstExp | '{' [ConstInitVal {',' ConstInitVal}] '}'
     {NodeType::CONST_INIT_VAL,
-     collector<NodeType::CONST_EXP>() |
-         (collector<TokenType::LBRACE>() +
-          (collector<NodeType::CONST_INIT_VAL>() +
-           (collector<TokenType::COMMA>() + collector<NodeType::CONST_INIT_VAL>()) * SEVERAL) *
-              OPTION +
-          collector<TokenType::RBRACE>())},
+     NODE(CONST_EXP) |
+         (TOKEN(LBRACE) + (NODE(CONST_INIT_VAL) + (TOKEN(COMMA) + NODE(CONST_INIT_VAL)) * SEVERAL) * OPTION +
+          TOKEN(RBRACE))},
 
     // VarDecl -> BType VarDef {',' VarDef} ';'
-    {NodeType::VAR_DECL,
-     collector<NodeType::B_TYPE>() + collector<NodeType::VAR_DEF>() +
-         (collector<TokenType::COMMA>() + collector<NodeType::VAR_DEF>()) * SEVERAL + collector<TokenType::SEMICN>()},
+    {NodeType::VAR_DECL, NODE(B_TYPE) + NODE(VAR_DEF) + (TOKEN(COMMA) + NODE(VAR_DEF)) * SEVERAL + TOKEN(SEMICN)},
 
     // VarDef -> Ident {'[' ConstExp ']'} ['=' InitVal]
     {NodeType::VAR_DEF,
-     collector<TokenType::IDENFR>() +
-         (collector<TokenType::LBRACK>() + collector<NodeType::CONST_EXP>() + collector<TokenType::RBRACK>()) *
-             SEVERAL +
-         (collector<TokenType::ASSIGN>() + collector<NodeType::INIT_VAL>()) * OPTION},
+     TOKEN(IDENFR) + (TOKEN(LBRACK) + NODE(CONST_EXP) + TOKEN(RBRACK)) * SEVERAL +
+         (TOKEN(ASSIGN) + NODE(INIT_VAL)) * OPTION},
 
     // InitVal -> Exp | '{' [InitVal {',' InitVal}] '}'
     {NodeType::INIT_VAL,
-     collector<NodeType::EXP>() | (collector<TokenType::LBRACE>() +
-                                   (collector<NodeType::INIT_VAL>() +
-                                    (collector<TokenType::COMMA>() + collector<NodeType::INIT_VAL>()) * SEVERAL) *
-                                       OPTION +
-                                   collector<TokenType::RBRACE>())},
+     NODE(EXP) |
+         (TOKEN(LBRACE) + (NODE(INIT_VAL) + (TOKEN(COMMA) + NODE(INIT_VAL)) * SEVERAL) * OPTION + TOKEN(RBRACE))},
 
     // FuncType -> 'void' | 'int' | 'float'
-    {NodeType::FUNC_TYPE,
-     collector<TokenType::VOIDTK>() | collector<TokenType::INTTK>() | collector<TokenType::FLOATTK>()},
+    {NodeType::FUNC_TYPE, TOKEN(VOIDTK) | TOKEN(INTTK) | TOKEN(FLOATTK)},
 
     // FuncFParams -> FuncFParam {',' FuncFParam}
-    {NodeType::FUNC_F_PARAMS,
-     collector<NodeType::FUNC_F_PARAM>() +
-         (collector<TokenType::COMMA>() + collector<NodeType::FUNC_F_PARAM>()) * SEVERAL},
+    {NodeType::FUNC_F_PARAMS, NODE(FUNC_F_PARAM) + (TOKEN(COMMA) + NODE(FUNC_F_PARAM)) * SEVERAL},
 
     // FuncFParam -> BType Ident ['[' ']' {'[' Exp ']'}]
     {NodeType::FUNC_F_PARAM,
-     collector<NodeType::B_TYPE>() + collector<TokenType::IDENFR>() +
-         (collector<TokenType::LBRACK>() + collector<TokenType::RBRACK>() +
-          (collector<TokenType::LBRACK>() + collector<NodeType::EXP>() + collector<TokenType::RBRACK>()) * SEVERAL) *
-             OPTION},
+     NODE(B_TYPE) + TOKEN(IDENFR) +
+         (TOKEN(LBRACK) + TOKEN(RBRACK) + (TOKEN(LBRACK) + NODE(EXP) + TOKEN(RBRACK)) * SEVERAL) * OPTION},
 
     // Block -> '{' {BlockItem} '}'
-    {NodeType::BLOCK,
-     collector<TokenType::LBRACE>() + (collector<NodeType::BLOCK_ITEM>()) * SEVERAL + collector<TokenType::RBRACE>()},
+    {NodeType::BLOCK, TOKEN(LBRACE) + (NODE(BLOCK_ITEM)) * SEVERAL + TOKEN(RBRACE)},
 
     // BlockItem -> Decl | Stmt
-    {NodeType::BLOCK_ITEM, collector<NodeType::DECL>() | collector<NodeType::STMT>()},
+    {NodeType::BLOCK_ITEM, NODE(DECL) | NODE(STMT)},
 
     // Stmt → LVal '=' Exp ';' | [Exp] ';' | Block
     // | 'if' '( Cond ')' Stmt [ 'else' Stmt ]
@@ -93,85 +75,60 @@ const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
     // | 'break' ';' | 'continue' ';'
     // | 'return' [Exp] ';'
     {NodeType::STMT,
-     (collector<NodeType::LVAL>() + collector<TokenType::ASSIGN>() + collector<NodeType::EXP>() +
-      collector<TokenType::SEMICN>()) |
-         ((collector<NodeType::EXP>()) * OPTION + collector<TokenType::SEMICN>()) | (collector<NodeType::BLOCK>()) |
-         (collector<TokenType::IFTK>() + collector<TokenType::LPARENT>() + collector<NodeType::COND>() +
-          collector<TokenType::RPARENT>() + collector<NodeType::STMT>() +
-          (collector<TokenType::ELSETK>() + collector<NodeType::STMT>()) * OPTION) |
-         (collector<TokenType::WHILETK>() + collector<TokenType::LPARENT>() + collector<NodeType::COND>() +
-          collector<TokenType::RPARENT>() + collector<NodeType::STMT>()) |
-         (collector<TokenType::BREAKTK>() + collector<TokenType::SEMICN>()) |
-         (collector<TokenType::CONTINUETK>() + collector<TokenType::SEMICN>()) |
-         (collector<TokenType::RETURNTK>() + (collector<NodeType::EXP>()) * OPTION + collector<TokenType::SEMICN>())},
+     (NODE(LVAL) + TOKEN(ASSIGN) + NODE(EXP) + TOKEN(SEMICN)) | ((NODE(EXP)) * OPTION + TOKEN(SEMICN)) | (NODE(BLOCK)) |
+         (TOKEN(IFTK) + TOKEN(LPARENT) + NODE(COND) + TOKEN(RPARENT) + NODE(STMT) +
+          (TOKEN(ELSETK) + NODE(STMT)) * OPTION) |
+         (TOKEN(WHILETK) + TOKEN(LPARENT) + NODE(COND) + TOKEN(RPARENT) + NODE(STMT)) |
+         (TOKEN(BREAKTK) + TOKEN(SEMICN)) | (TOKEN(CONTINUETK) + TOKEN(SEMICN)) |
+         (TOKEN(RETURNTK) + (NODE(EXP)) * OPTION + TOKEN(SEMICN))},
 
     // Exp -> AddExp
-    {NodeType::EXP, collector<NodeType::ADD_EXP>()},
+    {NodeType::EXP, NODE(ADD_EXP)},
 
     // Cond -> LOrExp
-    {NodeType::COND, collector<NodeType::LOR_EXP>()},
+    {NodeType::COND, NODE(LOR_EXP)},
 
     // LVal -> Ident {'[' Exp ']'}
-    {NodeType::LVAL,
-     collector<TokenType::IDENFR>() +
-         (collector<TokenType::LBRACK>() + collector<NodeType::EXP>() + collector<TokenType::RBRACK>()) * SEVERAL},
+    {NodeType::LVAL, TOKEN(IDENFR) + (TOKEN(LBRACK) + NODE(EXP) + TOKEN(RBRACK)) * SEVERAL},
 
     // PrimaryExp -> '(' Exp ')' | LVal | Number
-    {NodeType::PRIMARY_EXP,
-     (collector<TokenType::LPARENT>() + collector<NodeType::EXP>() + collector<TokenType::RPARENT>()) |
-         collector<NodeType::LVAL>() | collector<NodeType::NUMBER>()},
+    {NodeType::PRIMARY_EXP, (TOKEN(LPARENT) + NODE(EXP) + TOKEN(RPARENT)) | NODE(LVAL) | NODE(NUMBER)},
 
     // Number -> IntConst | floatConst
-    {NodeType::NUMBER, collector<TokenType::INTCON>() | collector<TokenType::FLOATCON>()},
+    {NodeType::NUMBER, TOKEN(INTCON) | TOKEN(FLOATCON)},
 
     // UnaryExp -> PrimaryExp | Ident '(' [FuncRParams] ')' | UnaryOp UnaryExp
     {NodeType::UNARY_EXP,
-     collector<NodeType::PRIMARY_EXP>() |
-         (collector<TokenType::IDENFR>() + collector<TokenType::LPARENT>() +
-          (collector<NodeType::FUNC_R_PARAMS>()) * OPTION + collector<TokenType::RPARENT>()) |
-         (collector<NodeType::UNARY_OP>() + collector<NodeType::UNARY_EXP>())},
+     NODE(PRIMARY_EXP) | (TOKEN(IDENFR) + TOKEN(LPARENT) + (NODE(FUNC_R_PARAMS)) * OPTION + TOKEN(RPARENT)) |
+         (NODE(UNARY_OP) + NODE(UNARY_EXP))},
 
     // UnaryOp -> '+' | '-' | '!'
-    {NodeType::UNARY_OP, collector<TokenType::PLUS>() | collector<TokenType::MINU>() | collector<TokenType::NOT>()},
+    {NodeType::UNARY_OP, TOKEN(PLUS) | TOKEN(MINU) | TOKEN(NOT)},
 
     // FuncRParams -> Exp {',' Exp}
-    {NodeType::FUNC_R_PARAMS,
-     collector<NodeType::EXP>() + (collector<TokenType::COMMA>() + collector<NodeType::EXP>()) * SEVERAL},
+    {NodeType::FUNC_R_PARAMS, NODE(EXP) + (TOKEN(COMMA) + NODE(EXP)) * SEVERAL},
 
     // MulExp -> UnaryExp {('*' | '/' | '%') UnaryExp}
-    {NodeType::MUL_EXP,
-     collector<NodeType::UNARY_EXP>() +
-         ((collector<TokenType::MULT>() | collector<TokenType::DIV>() | collector<TokenType::MOD>()) +
-          collector<NodeType::UNARY_EXP>()) *
-             SEVERAL},
+    {NodeType::MUL_EXP, NODE(UNARY_EXP) + ((TOKEN(MULT) | TOKEN(DIV) | TOKEN(MOD)) + NODE(UNARY_EXP)) * SEVERAL},
 
     // AddExp -> MulExp {('+' | '-') MulExp}
-    {NodeType::ADD_EXP,
-     collector<NodeType::MUL_EXP>() +
-         ((collector<TokenType::PLUS>() | collector<TokenType::MINU>()) + collector<NodeType::MUL_EXP>()) * SEVERAL},
+    {NodeType::ADD_EXP, NODE(MUL_EXP) + ((TOKEN(PLUS) | TOKEN(MINU)) + NODE(MUL_EXP)) * SEVERAL},
 
     // RelExp -> AddExp {('<' | '>' | '<=' | '>=') AddExp}
     {NodeType::REL_EXP,
-     collector<NodeType::ADD_EXP>() + ((collector<TokenType::LSS>() | collector<TokenType::GRE>() |
-                                        collector<TokenType::LEQ>() | collector<TokenType::GEQ>()) +
-                                       collector<NodeType::ADD_EXP>()) *
-                                          SEVERAL},
+     NODE(ADD_EXP) + ((TOKEN(LSS) | TOKEN(GRE) | TOKEN(LEQ) | TOKEN(GEQ)) + NODE(ADD_EXP)) * SEVERAL},
 
     // EqExp -> RelExp {('==' | '!=') RelExp}
-    {NodeType::EQ_EXP,
-     collector<NodeType::REL_EXP>() +
-         ((collector<TokenType::EQL>() | collector<TokenType::NEQ>()) + collector<NodeType::REL_EXP>()) * SEVERAL},
+    {NodeType::EQ_EXP, NODE(REL_EXP) + ((TOKEN(EQL) | TOKEN(NEQ)) + NODE(REL_EXP)) * SEVERAL},
 
     // LAndExp -> EqExp {'&&' EqExp}
-    {NodeType::LAND_EXP,
-     collector<NodeType::EQ_EXP>() + (collector<TokenType::AND>() + collector<NodeType::EQ_EXP>()) * SEVERAL},
+    {NodeType::LAND_EXP, NODE(EQ_EXP) + (TOKEN(AND) + NODE(EQ_EXP)) * SEVERAL},
 
     // LOrExp -> LAndExp {'||' LAndExp}
-    {NodeType::LOR_EXP,
-     collector<NodeType::LAND_EXP>() + (collector<TokenType::OR>() + collector<NodeType::LAND_EXP>()) * SEVERAL},
+    {NodeType::LOR_EXP, NODE(LAND_EXP) + (TOKEN(OR) + NODE(LAND_EXP)) * SEVERAL},
 
     // ConstExp -> AddExp
-    {NodeType::CONST_EXP, collector<NodeType::ADD_EXP>()},
+    {NodeType::CONST_EXP, NODE(ADD_EXP)},
 
 };
 }  // namespace frontend::grammar
