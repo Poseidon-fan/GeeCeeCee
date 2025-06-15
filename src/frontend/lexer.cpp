@@ -188,4 +188,9 @@ void Lexer::commit() {
     logger::DEBUG("[Lexer::commit] commit, cur stack size: ", branches.size());
 }
 
+bool Lexer::is_end() {
+    return branches.empty() &&
+           std::all_of(cur_loc.begin(), cur_loc.end(), [](unsigned char c) { return std::isspace(c); });
+}
+
 }  // namespace frontend::lexer

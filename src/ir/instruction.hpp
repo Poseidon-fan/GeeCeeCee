@@ -130,5 +130,7 @@ private:
         : Instruction(FloatType::get(), InstructionType::FNEG, parent_block, name) {}
 };
 
+class Alloca : public Instruction {};
+
 }  // namespace ir
 #endif

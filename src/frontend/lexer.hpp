@@ -77,6 +77,8 @@ public:
     // commit the current branch, if any, and remove it from the stack
     void commit();
 
+    [[nodiscard]] bool is_end();
+
 private:
     [[nodiscard]] std::optional<Token> next_token();
     [[nodiscard]] bool skip_whitespace();
