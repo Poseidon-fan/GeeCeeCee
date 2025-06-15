@@ -10,9 +10,9 @@
 // implementation for `create` method
 namespace ir {
 std::shared_ptr<Ret> Ret::create(const std::shared_ptr<BasicBlock> &parent_block,
-                                 std::shared_ptr<Value> &val,
+                                 const std::shared_ptr<Value> &val,
                                  std::string name) {
-    std::shared_ptr<Ret> ret(new Ret(parent_block, val, name));
+    std::shared_ptr<Ret> ret(new Ret(parent_block, val->get_type(), name));
     ret->add_operand(val);
     val->add_user(ret);
     return ret;
@@ -91,6 +91,43 @@ std::shared_ptr<Alloca> Alloca::create(const std::shared_ptr<BasicBlock> &parent
     return alloca_;
 }
 
+std::shared_ptr<Load> Load::create(const std::shared_ptr<BasicBlock> &parent_block,
+                                   const std::shared_ptr<Value> &addr,
+                                   std::string name) {
+    std::shared_ptr<Load> load(
+        new Load(parent_block, std::dynamic_pointer_cast<PointerType>(addr->get_type())->get_reference_type(), name));
+    load->add_operand(addr);
+    addr->add_user(load);
+    return load;
+}
+
+std::shared_ptr<Store> Store::create(const std::shared_ptr<BasicBlock> &parent_block,
+                                     const std::shared_ptr<Value> &val,
+                                     const std::shared_ptr<Value> &addr,
+                                     std::string name) {
+    std::shared_ptr<Store> store(new Store(parent_block, name));
+    store->add_operand(val);
+    store->add_operand(addr);
+    val->add_user(store);
+    addr->add_user(store);
+    return store;
+}
+
+std::shared_ptr<ICmp> ICmp::create(const std::shared_ptr<BasicBlock> &parent_block,
+                                   ICmpType cmp_type,
+                                   const std::shared_ptr<Value> &left,
+                                   const std::shared_ptr<Value> &right,
+                                   std::string name) {
+    assert(left->get_type() == right->get_type());
+    assert(left->get_type()->get_type_id() == Type::TypeID::INTEGER_ID);
+    std::shared_ptr<ICmp> icmp(new ICmp(parent_block, cmp_type, name));
+    icmp->add_operand(left);
+    icmp->add_operand(right);
+    left->add_user(icmp);
+    right->add_user(icmp);
+    return icmp;
+}
+
 }  // namespace ir
 
 // implementation for `to_string` method
@@ -130,9 +167,45 @@ std::string Alloca::to_string() const {
     return name + " = alloca " + std::dynamic_pointer_cast<PointerType>(type)->get_reference_type()->to_string();
 }
 
+std::string Load::to_string() const {
+    auto addr = operands[0];
+    return name + " = load " +
+           std::dynamic_pointer_cast<PointerType>(addr->get_type())->get_reference_type()->to_string() + ", " +
+           addr->get_type()->to_string() + " " + addr->get_name();
+}
+
 }  // namespace ir
 
 // implementation for other method
 namespace ir {
 constexpr bool Br::is_cond_branch() const { return operands.size() == 3; }
+
+ICmp::ICmpType operator~(ICmp::ICmpType cmp_type) {
+    using ICmpType = ICmp::ICmpType;
+    switch (cmp_type) {
+        case ICmpType::EQ:
+            return ICmpType::NE;
+        case ICmpType::NE:
+            return ICmpType::EQ;
+        case ICmpType::UGT:
+            return ICmpType::ULE;
+        case ICmpType::UGE:
+            return ICmpType::ULT;
+        case ICmpType::ULT:
+            return ICmpType::UGE;
+        case ICmpType::ULE:
+            return ICmpType::UGT;
+        case ICmpType::SGT:
+            return ICmpType::SLE;
+        case ICmpType::SGE:
+            return ICmpType::SLT;
+        case ICmpType::SLT:
+            return ICmpType::SGE;
+        case ICmpType::SLE:
+            return ICmpType::SGT;
+        default:
+            throw std::runtime_error("invalid ICmpType");
+    }
+}
+
 }  // namespace ir

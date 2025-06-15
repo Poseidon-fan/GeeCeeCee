@@ -10,7 +10,7 @@ class Ret : public Instruction {
 public:
     // return a value
     [[nodiscard]] inline static std::shared_ptr<Ret> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                            std::shared_ptr<Value> &val,
+                                                            const std::shared_ptr<Value> &val,
                                                             std::string name = "");
     // return void
     [[nodiscard]] inline static std::shared_ptr<Ret> create(const std::shared_ptr<BasicBlock> &parent_block,
@@ -19,8 +19,10 @@ public:
     std::string to_string() const override;
 
 private:
-    explicit Ret(const std::shared_ptr<BasicBlock> &parent_block, std::shared_ptr<Value> &val, std::string name = "")
-        : Instruction(val->get_type(), InstructionType::RET, parent_block, name), is_void(false) {}
+    explicit Ret(const std::shared_ptr<BasicBlock> &parent_block,
+                 const std::shared_ptr<Type> &val_type,
+                 std::string name = "")
+        : Instruction(val_type, InstructionType::RET, parent_block, name), is_void(false) {}
     explicit Ret(const std::shared_ptr<BasicBlock> &parent_block, std::string name = "")
         : Instruction(VoidType::get(), InstructionType::RET, parent_block, name), is_void(true) {}
 
@@ -143,6 +145,57 @@ private:
                     const std::shared_ptr<Type> &content_type,
                     std::string name = "")
         : Instruction(PointerType::get(content_type), InstructionType::ALLOCA, parent_block, name) {}
+};
+
+class Load : public Instruction {
+public:
+    [[nodiscard]] inline static std::shared_ptr<Load> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                             const std::shared_ptr<Value> &addr,
+                                                             std::string name = "");
+
+    std::string to_string() const override;
+
+private:
+    explicit Load(const std::shared_ptr<BasicBlock> &parent_block,
+                  const std::shared_ptr<Type> &type,
+                  std::string name = "")
+        : Instruction(type, InstructionType::LOAD, parent_block, name) {}
+};
+
+class Store : public Instruction {
+public:
+    [[nodiscard]] inline static std::shared_ptr<Store> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                              const std::shared_ptr<Value> &val,
+                                                              const std::shared_ptr<Value> &addr,
+                                                              std::string name = "");
+
+    std::string to_string() const override;
+
+private:
+    explicit Store(const std::shared_ptr<BasicBlock> &parent_block, std::string name = "")
+        : Instruction(VoidType::get(), InstructionType::STORE, parent_block, name) {}
+};
+
+class ICmp : public Instruction {
+public:
+    enum class ICmpType { EQ, NE, UGT, UGE, ULT, ULE, SGT, SGE, SLT, SLE };
+    friend ICmpType operator~(ICmpType cmp_type);
+
+public:
+    [[nodiscard]] inline static std::shared_ptr<ICmp> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                             ICmpType cmp_type,
+                                                             const std::shared_ptr<Value> &left,
+                                                             const std::shared_ptr<Value> &right,
+                                                             std::string name = "");
+
+    std::string to_string() const override;
+
+private:
+    explicit ICmp(const std::shared_ptr<BasicBlock> &parent_block, ICmpType cmp_type, std::string name)
+        : Instruction(IntegerType::get(1), InstructionType::ICMP, parent_block, name), cmp_type(cmp_type) {}
+
+private:
+    ICmpType cmp_type;
 };
 
 }  // namespace ir
