@@ -100,7 +100,7 @@ private:
     std::string_view text;
     std::string_view cur_loc;
     size_t cur_line;
-    std::stack<std::pair<std::string_view, size_t>> branches; // <loc, line>
+    std::stack<std::pair<std::string_view, size_t>> branches;  // <loc, line>, for backtracking
 };
 }  // namespace frontend::lexer
 

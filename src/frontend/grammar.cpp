@@ -226,7 +226,7 @@ GrammarNodeCollector operator*(const GrammarNodeCollector &gen, const CollectorO
                                std::make_move_iterator(result.value().begin()),
                                std::make_move_iterator(result.value().end()));
                 }
-                return res;
+                return std::move(res);
             }
         }
     };
