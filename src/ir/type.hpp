@@ -5,6 +5,11 @@
 #include <string>
 #include <vector>
 namespace ir {
+
+// LLVm type, all the types are derived from this class.
+// To instance a type, use the static method `get()`, which uses the cache to avoid duplicate instances,
+// all the types are singleton, which means that there is only one instance of each type.
+// `Type` uses shared_ptr to manage its lifetime.
 class Type {
 public:
     enum class TypeID { VOID_ID, LABEL_ID, INTEGER_ID, FLOAT_ID, FUNCTION_ID, POINTER_ID, ARRAY_ID };

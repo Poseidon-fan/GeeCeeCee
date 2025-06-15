@@ -43,3 +43,6 @@ cmake-build-debug/
 
 # mac .DS_Store
 .DS_Store
+
+# log directory
+**/log/
