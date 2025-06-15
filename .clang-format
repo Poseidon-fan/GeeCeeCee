@@ -17,4 +17,4 @@ PointerAlignment: Right
 DerivePointerAlignment: false
 ColumnLimit: 120
 PackConstructorInitializers: BinPack
-SpaceAfterTemplateKeyword: true               # 不限制列宽（可选，防止影响换行行为）
+SpaceAfterTemplateKeyword: true
