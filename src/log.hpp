@@ -9,16 +9,14 @@
 
 #define ENABLE_LOG
 
-namespace logger::color {
-constexpr const char *RED = "\033[31m";
-constexpr const char *GREEN = "\033[32m";
-constexpr const char *YELLOW = "\033[33m";
-constexpr const char *CYAN = "\033[36m";
-constexpr const char *RESET = "\033[0m";
-}  // namespace logger::color
+#ifdef _WIN32
+#include <windows.h>
+#ifdef ERROR
+    #undef ERROR
+#endif
+#endif
 
 namespace logger {
-using namespace ::logger::color;
 namespace fs = std::filesystem;
 
 enum class LogLevel { DEBUG, INFO, WARN, ERROR };
@@ -33,30 +31,126 @@ inline void set_log_level(LogLevel level) { get_cur_log_level() = level; }
 
 inline LogLevel get_log_level() { return get_cur_log_level(); }
 
+// --- Platform-specific color handling ---
+#ifdef _WIN32
+namespace detail {
+class WinColorManager {
+public:
+    WinColorManager() : m_hConsole(GetStdHandle(STD_OUTPUT_HANDLE)) {
+        if (m_hConsole != INVALID_HANDLE_VALUE) {
+            CONSOLE_SCREEN_BUFFER_INFO info;
+            if (GetConsoleScreenBufferInfo(m_hConsole, &info)) {
+                m_defaultAttributes = info.wAttributes;
+            }
+        }
+    }
+
+    void set_color(LogLevel level) const {
+        if (m_hConsole == INVALID_HANDLE_VALUE) return;
+
+        WORD attributes;
+        switch (level) {
+            case LogLevel::DEBUG:
+                attributes = FOREGROUND_BLUE | FOREGROUND_GREEN;  // Cyan
+                break;
+            case LogLevel::INFO:
+                attributes = FOREGROUND_GREEN;
+                break;
+            case LogLevel::WARN:
+                attributes = FOREGROUND_RED | FOREGROUND_GREEN;  // Yellow
+                break;
+            case LogLevel::ERROR:
+                attributes = FOREGROUND_RED;
+                break;
+            default:
+                attributes = m_defaultAttributes;
+                break;
+        }
+        if (level != LogLevel::INFO) {
+            attributes |= FOREGROUND_INTENSITY;
+        }
+        SetConsoleTextAttribute(m_hConsole, attributes);
+    }
+
+    void reset_color() const {
+        if (m_hConsole != INVALID_HANDLE_VALUE) {
+            SetConsoleTextAttribute(m_hConsole, m_defaultAttributes);
+        }
+    }
+
+private:
+    HANDLE m_hConsole;
+    WORD m_defaultAttributes = 7;  // Default to gray
+};
+
+// Global instance to manage colors
+inline const WinColorManager win_color_manager;
+
+}  // namespace detail
+#else
+// For non-Windows systems, we keep the ANSI color codes
+namespace color {
+constexpr const char *RED = "\033[31m";
+constexpr const char *GREEN = "\033[32m";
+constexpr const char *YELLOW = "\033[33m";
+constexpr const char *CYAN = "\033[36m";
+constexpr const char *RESET = "\033[0m";
+}  // namespace color
+#endif
+
 template <typename... Args>
 inline void log(
     LogLevel level, const char *level_str, const char *color, const char *file, int line, const Args &...args) {
     if (level < get_cur_log_level()) {
         return;
     }
-    std::ostringstream oss;
+
+#ifdef _WIN32
+    detail::win_color_manager.set_color(level);
+
+    std::cout << "[" << level_str << "] ";
     try {
         auto rel_path = fs::relative(fs::path(file), fs::current_path());
-        oss << color << "[" << level_str << "] " << rel_path.string() << ":" << line << " ";
+        std::cout << rel_path.string() << ":" << line << " ";
     } catch (...) {
-        // downgrade to absolute path
-        oss << color << "[" << level_str << "] " << file << ":" << line << " ";
+        std::cout << file << ":" << line << " ";
+    }
+    std::ostringstream oss;
+    (oss << ... << args);
+    std::cout << oss.str();
+    detail::win_color_manager.reset_color();
+    std::cout << std::endl;
+
+#else
+    // --- 非 Windows 修正后的实现 ---
+    using namespace logger::color;
+    std::ostringstream oss;
+    oss << color;
+    oss << "[" << level_str << "] ";
+    try {
+        auto rel_path = fs::relative(fs::path(file), fs::current_path());
+        oss << rel_path.string() << ":" << line << " ";
+    } catch (...) {
+        oss << file << ":" << line << " ";
     }
     (oss << ... << args);
     oss << RESET << std::endl;
     std::cout << oss.str();
+#endif
 }
-#ifdef ENABLE_LOG
-#define DEBUG(...) log(logger::LogLevel::DEBUG, "DEBUG", logger::CYAN, __FILE__, __LINE__, __VA_ARGS__)
-#define INFO(...) log(logger::LogLevel::INFO, "INFO ", logger::GREEN, __FILE__, __LINE__, __VA_ARGS__)
-#define WARN(...) log(logger::LogLevel::WARN, "WARN ", logger::YELLOW, __FILE__, __LINE__, __VA_ARGS__)
-#define ERROR(...) log(logger::LogLevel::ERROR, "ERROR", logger::RED, __FILE__, __LINE__, __VA_ARGS__)
 
+#ifdef ENABLE_LOG
+#ifdef _WIN32
+#define DEBUG(...) log(logger::LogLevel::DEBUG, "DEBUG", nullptr, __FILE__, __LINE__, __VA_ARGS__)
+#define INFO(...)  log(logger::LogLevel::INFO,  "INFO ", nullptr, __FILE__, __LINE__, __VA_ARGS__)
+#define WARN(...)  log(logger::LogLevel::WARN,  "WARN ", nullptr, __FILE__, __LINE__, __VA_ARGS__)
+#define ERROR(...) log(logger::LogLevel::ERROR, "ERROR", nullptr, __FILE__, __LINE__, __VA_ARGS__)
+#else
+#define DEBUG(...) log(logger::LogLevel::DEBUG, "DEBUG", logger::color::CYAN,   __FILE__, __LINE__, __VA_ARGS__)
+#define INFO(...)  log(logger::LogLevel::INFO,  "INFO ", logger::color::GREEN,  __FILE__, __LINE__, __VA_ARGS__)
+#define WARN(...)  log(logger::LogLevel::WARN,  "WARN ", logger::color::YELLOW, __FILE__, __LINE__, __VA_ARGS__)
+#define ERROR(...) log(logger::LogLevel::ERROR, "ERROR", logger::color::RED,    __FILE__, __LINE__, __VA_ARGS__)
+#endif
 #else
 #define DEBUG(...)
 #define INFO(...)
