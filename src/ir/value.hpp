@@ -122,7 +122,7 @@ public:
         // Conversion instructions
         TRUNC, ZEXT, SEXT, FPTOUI, FPTOSI, UITOFP, SITOFP,
         // Functional instructions
-        ICMP, FCMP, PHI, SELECT, CALL
+        ICMP, FCMP, PHI, SELECT, CALL, MEMSET,
     };
     // clang-format on
     friend std::ostream &operator<<(std::ostream &os, const InstructionType &type);
