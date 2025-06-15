@@ -97,9 +97,9 @@ const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
     // Number -> IntConst | floatConst
     {NodeType::NUMBER, TOKEN(INTCON) | TOKEN(FLOATCON)},
 
-    // UnaryExp -> PrimaryExp | Ident '(' [FuncRParams] ')' | UnaryOp UnaryExp
+    // UnaryExp -> Ident '(' [FuncRParams] ')' | PrimaryExp | UnaryOp UnaryExp
     {NodeType::UNARY_EXP,
-     NODE(PRIMARY_EXP) | (TOKEN(IDENFR) + TOKEN(LPARENT) + (NODE(FUNC_R_PARAMS)) * OPTION + TOKEN(RPARENT)) |
+     (TOKEN(IDENFR) + TOKEN(LPARENT) + NODE(FUNC_R_PARAMS) * OPTION + TOKEN(RPARENT)) | NODE(PRIMARY_EXP) |
          (NODE(UNARY_OP) + NODE(UNARY_EXP))},
 
     // UnaryOp -> '+' | '-' | '!'

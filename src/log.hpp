@@ -79,7 +79,7 @@ inline std::string log_to_file(std::string_view file_name, std::string_view cont
     // Create parent directories if they don't exist
     std::filesystem::create_directories(log_file_path.parent_path());
 
-    // Open and write to file using FILE API
+    // Open and write to file
     std::ofstream ofs(log_file_path, std::ios::app | std::ios::binary);
     if (!ofs.is_open()) {
         throw std::runtime_error("Failed to open log file: " + log_file_path.string());
