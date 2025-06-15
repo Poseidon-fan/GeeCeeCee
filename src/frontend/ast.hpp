@@ -12,7 +12,7 @@ namespace frontend::ast_type {
 // clang-format off
 enum class NodeType {
     COMP_UNIT, DECL, CONST_DECL, VAR_DECL, B_TYPE, CONST_DEF, CONST_INIT_VAL,
-    VAR_DEF, FUNC_DEF, INIT_VAL, FUNC_TYPE, FUNC_F_PARAMS, FUNC_F_PARAM, BLOCK,
+    VAR_DEF, FUNC_DEF, MAIN_FUNC_DEF, INIT_VAL, FUNC_TYPE, FUNC_F_PARAMS, FUNC_F_PARAM, BLOCK,
     BLOCK_ITEM, STMT, EXP, COND, LVAL, PRIMARY_EXP, NUMBER,
     UNARY_EXP, UNARY_OP, FUNC_R_PARAMS, MUL_EXP, ADD_EXP, REL_EXP, EQ_EXP,
     LAND_EXP, LOR_EXP, CONST_EXP
@@ -23,6 +23,7 @@ inline std::ostream &operator<<(std::ostream &os, const NodeType &type) {
     const static std::unordered_map<NodeType, std::string> node_type_to_string_map{
         {NodeType::COMP_UNIT, "CompUnit"},
         {NodeType::FUNC_DEF, "FuncDef"},
+        {NodeType::MAIN_FUNC_DEF, "MainFuncDef"},
         {NodeType::DECL, "Decl"},
         {NodeType::CONST_DECL, "ConstDecl"},
         {NodeType::VAR_DECL, "VarDecl"},
@@ -133,6 +134,7 @@ GrammarNodeCollector collector() {
 template <NodeType type>
 GrammarNodeCollector collector() {
     return [](Lexer *lexer) -> std::optional<std::vector<GrammarNode>> {
+        logger::DEBUG("[GrammarNodeCollector::collector] collecting node type ", type);
         auto node = generator<type>()(lexer);
         if (!node.has_value()) {
             return std::nullopt;

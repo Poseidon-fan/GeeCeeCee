@@ -11,8 +11,8 @@ constexpr auto SEVERAL = CollectorOperator::SEVERAL;
 #define TOKEN(token) collector<TokenType::token>()
 
 const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
-    // CompUnit -> {Decl | FuncDef}
-    {NodeType::COMP_UNIT, (NODE(DECL) | NODE(FUNC_DEF)) * SEVERAL},
+    // CompUnit -> {Decl | FuncDef} MainFuncDef
+    {NodeType::COMP_UNIT, (NODE(DECL) | NODE(FUNC_DEF)) * SEVERAL + NODE(MAIN_FUNC_DEF)},
 
     // Decl -> ConstDecl | VarDecl
     {NodeType::DECL, NODE(CONST_DECL) | NODE(VAR_DECL)},
@@ -20,6 +20,10 @@ const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
     // FuncDef -> FuncType Ident '(' [FuncFParams] ')' Block
     {NodeType::FUNC_DEF,
      NODE(FUNC_TYPE) + TOKEN(IDENFR) + TOKEN(LPARENT) + (NODE(FUNC_F_PARAMS)) * OPTION + TOKEN(RPARENT) + NODE(BLOCK)},
+
+    // MainFuncDef -> 'int' 'main' '(' ')' Block
+    {NodeType::MAIN_FUNC_DEF,
+     TOKEN(INTTK) + TOKEN(MAINTK) + TOKEN(LPARENT) + TOKEN(RPARENT) + NODE(BLOCK)},
 
     // ConstDecl -> 'const' BType ConstDef {',' ConstDef} ';'
     {NodeType::CONST_DECL,
