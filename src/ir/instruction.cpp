@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <unordered_map>
 
 #include "value.hpp"
 // implementation for `create` method
@@ -98,7 +99,7 @@ std::string Br::to_string() const {
 template <Instruction::InstructionType ty>
 std::string BinaryInstructionImpl<ty>::to_string() const {
     extern std::unordered_map<InstructionType, std::string> INS_TYPE_TO_STRING_MAP;  // NOLINT
-    return name + " = " + INS_TYPE_TO_STRING_MAP.at(ty) + " " + operands[0].get_name() + ", " + operands[1].get_name();
+    return name + " = " + INS_TYPE_TO_STRING_MAP.at(ty) + " " + operands[0]->get_name() + ", " + operands[1]->get_name();
 }
 
 }  // namespace ir
