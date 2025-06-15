@@ -142,9 +142,12 @@ GrammarNodeCollector operator|(const GrammarNodeCollector &lhs, const GrammarNod
             return {std::move(result.value())};
         } else {
             lexer->rollback();
+            lexer->branch();
             if (auto result = rhs(lexer)) {
+                lexer->commit();
                 return {std::move(result.value())};
             }
+            lexer->rollback();
             return std::nullopt;
         }
     };
