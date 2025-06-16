@@ -94,6 +94,7 @@ private:
 
 class ArrayType : public Type {
 public:
+    std::shared_ptr<Type> get_element_type() const { return element_type; }
     static std::shared_ptr<ArrayType> get(const std::shared_ptr<Type> &element_type, int size);
     std::string to_string() const override;
 

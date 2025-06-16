@@ -96,10 +96,12 @@ private:
 // LLVM BasicBlock
 class BasicBlock : public Value {
 public:
-    explicit BasicBlock(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
+    explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
+        : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
 
 private:
     std::vector<std::shared_ptr<Instruction>> instructions;
+    std::weak_ptr<Function> parent_func;
 };
 
 // LLVM Instruction, base class of all IR instructions

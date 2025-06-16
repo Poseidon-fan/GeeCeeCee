@@ -159,6 +159,31 @@ std::shared_ptr<Call> Call::create(const std::shared_ptr<BasicBlock> &parent_blo
     return call;
 }
 
+std::shared_ptr<Getelementptr> Getelementptr::create(const std::shared_ptr<BasicBlock> &parent_block,
+
+                                                     const std::shared_ptr<Value> &ptr,
+                                                     const std::vector<std::shared_ptr<Value>> &indexes,
+                                                     std::string name) {
+    auto gep_type = ptr->get_type();
+    for (const auto &index : indexes) {
+        if (gep_type->get_type_id() == Type::TypeID::POINTER_ID) {
+            gep_type = std::dynamic_pointer_cast<PointerType>(gep_type)->get_reference_type();
+        } else if (gep_type->get_type_id() == Type::TypeID::ARRAY_ID) {
+            gep_type = std::dynamic_pointer_cast<ArrayType>(gep_type)->get_element_type();
+        } else {
+            __builtin_unreachable();
+        }
+    }
+    auto gep = std::shared_ptr<Getelementptr>(new Getelementptr(parent_block, PointerType::get(gep_type), name));
+    gep->add_operand(ptr);
+    ptr->add_user(gep);
+    for (const auto &index : indexes) {
+        gep->add_operand(index);
+        index->add_user(gep);
+    }
+    return gep;
+}
+
 }  // namespace ir
 
 // implementation for `to_string` method
