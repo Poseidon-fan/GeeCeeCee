@@ -12,7 +12,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #ifdef ERROR
-    #undef ERROR
+#undef ERROR
 #endif
 #endif
 
@@ -122,7 +122,6 @@ inline void log(
     std::cout << std::endl;
 
 #else
-    // --- 非 Windows 修正后的实现 ---
     using namespace logger::color;
     std::ostringstream oss;
     oss << color;
@@ -142,14 +141,14 @@ inline void log(
 #ifdef ENABLE_LOG
 #ifdef _WIN32
 #define DEBUG(...) log(logger::LogLevel::DEBUG, "DEBUG", nullptr, __FILE__, __LINE__, __VA_ARGS__)
-#define INFO(...)  log(logger::LogLevel::INFO,  "INFO ", nullptr, __FILE__, __LINE__, __VA_ARGS__)
-#define WARN(...)  log(logger::LogLevel::WARN,  "WARN ", nullptr, __FILE__, __LINE__, __VA_ARGS__)
+#define INFO(...) log(logger::LogLevel::INFO, "INFO ", nullptr, __FILE__, __LINE__, __VA_ARGS__)
+#define WARN(...) log(logger::LogLevel::WARN, "WARN ", nullptr, __FILE__, __LINE__, __VA_ARGS__)
 #define ERROR(...) log(logger::LogLevel::ERROR, "ERROR", nullptr, __FILE__, __LINE__, __VA_ARGS__)
 #else
-#define DEBUG(...) log(logger::LogLevel::DEBUG, "DEBUG", logger::color::CYAN,   __FILE__, __LINE__, __VA_ARGS__)
-#define INFO(...)  log(logger::LogLevel::INFO,  "INFO ", logger::color::GREEN,  __FILE__, __LINE__, __VA_ARGS__)
-#define WARN(...)  log(logger::LogLevel::WARN,  "WARN ", logger::color::YELLOW, __FILE__, __LINE__, __VA_ARGS__)
-#define ERROR(...) log(logger::LogLevel::ERROR, "ERROR", logger::color::RED,    __FILE__, __LINE__, __VA_ARGS__)
+#define DEBUG(...) log(logger::LogLevel::DEBUG, "DEBUG", logger::color::CYAN, __FILE__, __LINE__, __VA_ARGS__)
+#define INFO(...) log(logger::LogLevel::INFO, "INFO ", logger::color::GREEN, __FILE__, __LINE__, __VA_ARGS__)
+#define WARN(...) log(logger::LogLevel::WARN, "WARN ", logger::color::YELLOW, __FILE__, __LINE__, __VA_ARGS__)
+#define ERROR(...) log(logger::LogLevel::ERROR, "ERROR", logger::color::RED, __FILE__, __LINE__, __VA_ARGS__)
 #endif
 #else
 #define DEBUG(...)
