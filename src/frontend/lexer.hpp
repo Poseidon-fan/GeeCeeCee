@@ -51,7 +51,20 @@ class Lexer {
     class Iterator;
 
 public:
-    explicit Lexer(std::string_view text) : text(text), cur_loc(text), cur_line(1) {}
+    explicit Lexer(std::string_view text) : text(text), cur_loc(text), cur_line(1) {
+#ifdef ENABLE_LOG
+        // output token list
+        std::ostringstream oss;
+        for (const auto &token : *this) {
+            oss << token << std::endl;
+        }
+        auto path = logger::log_to_file("token_list.txt", oss.str());
+        // reset cur loc and line
+        cur_loc = text;
+        cur_line = 1;
+        logger::INFO("token list is saved to ", path);
+#endif
+    }
 
     // Iterator interface
     [[nodiscard]] inline Iterator begin() { return Iterator(this, next_token()); }
