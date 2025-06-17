@@ -68,7 +68,7 @@ MatchResult Matcher::try_match_int_const(std::string_view text) {
 }
 
 MatchResult Matcher::try_match_float_const(std::string_view text) {
-    if (text.empty() || !std::isdigit(text[0])) {
+    if (text.empty() || (!std::isdigit(text[0]) && text[0] != '.')) {
         return std::nullopt;
     }
     auto cur_loc = text;
@@ -80,7 +80,7 @@ MatchResult Matcher::try_match_float_const(std::string_view text) {
     cur_loc = std::find_if(cur_loc.cbegin(), cur_loc.cend(), [has_hex](char ch) {
         return !::isdigit(ch) && ch != '.' && (!has_hex || ::tolower(ch) < 'a' || ::tolower(ch) > 'f');
     });
-    if (std::tolower(cur_loc[0]) == 'e' || std::tolower(cur_loc[0]) == 'p') {
+    if (!cur_loc.empty() && (std::tolower(cur_loc[0]) == 'e' || std::tolower(cur_loc[0]) == 'p')) {
         cur_loc.remove_prefix(1);
         if (cur_loc[0] == '+' || cur_loc[0] == '-') {
             cur_loc.remove_prefix(1);
