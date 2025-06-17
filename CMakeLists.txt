@@ -10,4 +10,3 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 file(GLOB_RECURSE SOURCES "src/*.cpp")
 
 add_executable(compiler ${SOURCES})
-

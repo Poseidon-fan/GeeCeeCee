@@ -10,7 +10,7 @@
 
 namespace frontend::token_type {
 // clang-format off
-enum class TokenType { 
+enum class TokenType {
     // identifier
     IDENFR,
 
@@ -88,8 +88,8 @@ constexpr const static auto DELIMITER_KEYWORDS = []() {
     };
     // clang-format off
     // sort to match long word whith priority
-    std::sort(keywords.begin(), keywords.end(), [](const auto &a, const auto &b) { 
-        return a.first.size() > b.first.size(); 
+    std::sort(keywords.begin(), keywords.end(), [](const auto &a, const auto &b) {
+        return a.first.size() > b.first.size();
     });
     // clang-format on
     return keywords;
