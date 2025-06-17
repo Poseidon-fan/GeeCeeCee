@@ -149,12 +149,12 @@ bool Lexer::skip_comment() {
         return true;
     }
     if (cur_loc.substr(0, 2) == "/*") {
-        auto end_index = cur_loc.find("*/");
+        const auto end_index = cur_loc.find("*/", 2);
         if (end_index == std::string_view::npos) {
-            logger::ERROR("[Lexer::skip_comment] error: missing '*/' in comment block");
+            logger::ERROR("[Lexer::skip_comment] error: missing '*/' in comment block at line ", cur_line);
             return false;
         }
-        auto comment = cur_loc.substr(0, end_index);
+        const auto comment = cur_loc.substr(0, end_index);
         cur_line += std::count(comment.cbegin(), comment.cend(), '\n');
         cur_loc.remove_prefix(end_index + 2);
         return true;
