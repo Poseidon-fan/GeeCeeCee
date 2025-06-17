@@ -164,7 +164,7 @@ bool Lexer::skip_comment() {
 
 void Lexer::branch() {
     branches.push({cur_loc, cur_line});
-    //logger::DEBUG("[Lexer::branch] branch at line ", cur_line, ", cur stack size: ", branches.size());
+    // logger::DEBUG("[Lexer::branch] branch at line ", cur_line, ", cur stack size: ", branches.size());
 }
 
 void Lexer::rollback() {
@@ -176,7 +176,7 @@ void Lexer::rollback() {
     cur_loc = saved_loc;
     cur_line = saved_line;
     branches.pop();
-    //logger::DEBUG("[Lexer::rollback] rollback to line ", cur_line, ", cur stack size: ", branches.size());
+    // logger::DEBUG("[Lexer::rollback] rollback to line ", cur_line, ", cur stack size: ", branches.size());
 }
 
 void Lexer::commit() {

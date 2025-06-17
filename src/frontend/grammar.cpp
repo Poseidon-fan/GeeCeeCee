@@ -22,8 +22,7 @@ const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
      NODE(FUNC_TYPE) + TOKEN(IDENFR) + TOKEN(LPARENT) + (NODE(FUNC_F_PARAMS)) * OPTION + TOKEN(RPARENT) + NODE(BLOCK)},
 
     // MainFuncDef -> 'int' 'main' '(' ')' Block
-    {NodeType::MAIN_FUNC_DEF,
-     TOKEN(INTTK) + TOKEN(MAINTK) + TOKEN(LPARENT) + TOKEN(RPARENT) + NODE(BLOCK)},
+    {NodeType::MAIN_FUNC_DEF, TOKEN(INTTK) + TOKEN(MAINTK) + TOKEN(LPARENT) + TOKEN(RPARENT) + NODE(BLOCK)},
 
     // ConstDecl -> 'const' BType ConstDef {',' ConstDef} ';'
     {NodeType::CONST_DECL,
