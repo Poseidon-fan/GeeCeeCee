@@ -21,9 +21,9 @@ class SymbolTable {
 public:
     void enter_scope();
     void exit_scope();
-    void insert(std::string name, SymbolType type, const std::shared_ptr<ir::Value> &val);
+    void insert(std::string name, SymbolType type, const std::shared_ptr<ir::Value> &val) const;
     [[nodiscard]] std::optional<SymbolContent> lookup(std::string name);
-    void remove(const std::string &name);
+    void remove(const std::string &name) const;
 
     SymbolTable() { enter_scope(); }
 
@@ -45,7 +45,7 @@ class Visitor {
 public:
     explicit Visitor(Module *module) : module(module) {}
 
-    void visit(ASTNodePtr &comp_unit);
+    void visit(const ASTNodePtr &comp_unit);
 
 private:
     // Visit a specific ASTNode type and return a value.
@@ -65,6 +65,7 @@ private:
     SymbolTable symbol_table;
     std::shared_ptr<BasicBlock> cur_basic_block;
     std::shared_ptr<Function> cur_function;
+    std::shared_ptr<Type> cur_type;
 };
 }  // namespace frontend::visitor
 

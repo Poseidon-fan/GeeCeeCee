@@ -88,6 +88,8 @@ public:
         }
     }
 
+    std::vector<GrammarNode> &get_children() { return children; }
+
 private:
     NodeType type;
     std::vector<GrammarNode> children;
