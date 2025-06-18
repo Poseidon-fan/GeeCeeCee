@@ -1,4 +1,6 @@
 #include "frontend/parser.hpp"
+#include "frontend/visitor.hpp"
+#include "ir/module.hpp"
 #include "log.hpp"
 
 int main(int argc, char *argv[]) {
@@ -23,12 +25,14 @@ int main(int argc, char *argv[]) {
     buffer << file.rdbuf();
     std::string source_code = buffer.str();
 
-    logger::set_log_level(logger::LogLevel::ERROR);
+    logger::set_log_level(logger::LogLevel::DEBUG);
     frontend::lexer::Lexer lexer(source_code);
     auto parser = frontend::parser::Parser(&lexer);
     auto res = parser.parse();
-    // auto comp_unit = std::move(std::get<frontend::ast::ASTNodePtr>(res));
-    // std::cout << comp_unit->print_tree() << std::endl;
+    auto comp_unit = std::move(std::get<frontend::ast::ASTNodePtr>(res));
+    auto *module = new ir::Module();
+    frontend::visitor::Visitor visitor(module);
+    visitor.visit(comp_unit);
 
     return 0;
 }

@@ -1,3 +1,6 @@
+#ifndef GEECEECEE_FRONTEND_AST_HPP
+#define GEECEECEE_FRONTEND_AST_HPP
+
 #include <functional>
 #include <memory>
 #include <optional>
@@ -74,10 +77,16 @@ using GrammarNode = std::variant<ASTNodePtr, TokenPtr>;
 class ASTNode {
 public:
     explicit ASTNode(NodeType type) : type(type) {}
-
+    inline NodeType get_type() const { return type; }
     inline void set_children(std::vector<GrammarNode> &&children) { this->children = std::move(children); }
-
     std::string print_tree(int indent = 0, bool is_last = true, const std::vector<bool> &last_stack = {}) const;
+
+    template <typename Func>
+    void for_each_child(Func &&func) {
+        for (auto &child : children) {
+            std::invoke(std::forward<Func>(func), child);
+        }
+    }
 
 private:
     NodeType type;
@@ -146,3 +155,4 @@ GrammarNodeCollector collector() {
 }
 
 }  // namespace frontend::grammar
+#endif

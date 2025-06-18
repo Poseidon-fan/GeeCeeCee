@@ -98,6 +98,7 @@ public:
     explicit Token(TokenType type, std::string content, size_t line)
         : type(type), content(std::move(content)), line(line) {}
     [[nodiscard]] inline bool is_type(const TokenType &t) const { return type == t; }
+    [[nodiscard]] inline TokenType get_type() const { return type; }
     [[nodiscard]] inline const std::string &get_content() const { return content; }
     [[nodiscard]] inline size_t get_line() const { return line; }
 
