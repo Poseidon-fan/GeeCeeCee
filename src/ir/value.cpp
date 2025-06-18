@@ -1,8 +1,13 @@
 #include "value.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <memory>
 #include <ostream>
+#include <string>
 #include <unordered_map>
+
+#include "type.hpp"
 namespace ir {
 int Value::generate_id() {
     static int cnt = 0;
@@ -64,6 +69,42 @@ const std::unordered_map<InstructionType, std::string> INS_TYPE_TO_STRING_MAP = 
 std::ostream &operator<<(std::ostream &os, const InstructionType &type) {
     os << INS_TYPE_TO_STRING_MAP.at(type);
     return os;
+}
+
+}  // namespace ir
+
+namespace ir {
+std::string Function::to_string() const {
+    std::string res = "define ";
+    res += std::dynamic_pointer_cast<FunctionType>(type)->get_return_type()->to_string();
+    res += " " + name + "(";
+    for (size_t i = 0; i < arguments.size(); i++) {
+        res += arguments[i]->to_string();
+        if (i != arguments.size() - 1) {
+            res += ", ";
+        }
+    }
+    res += ")\n";
+    for (const auto &basic_block : basic_blocks) {
+        res += basic_block->to_string();
+    }
+    res += "}\n\n";
+    return res;
+}
+
+std::string GlobalVariable::to_string() const {
+    // TODO
+    return "global variable todo !";
+}
+
+std::string Argument::to_string() const { return type->to_string() + " " + name; }
+
+std::string BasicBlock::to_string() const {
+    std::string res = name.substr(1) + ":\n";
+    for (const auto &ins : instructions) {
+        res += ins->to_string() + "\n";
+    }
+    return res;
 }
 
 }  // namespace ir

@@ -64,6 +64,8 @@ class Function : public User {
 public:
     Function(const std::shared_ptr<Type> &type, std::string name = "") : User(type, std::move(name)) {}
 
+    std::string to_string() const override;
+
 private:
     std::vector<std::shared_ptr<Argument>> arguments;
     std::vector<std::shared_ptr<BasicBlock>> basic_blocks;
@@ -78,6 +80,8 @@ public:
                             std::string name = "")
         : User(type, std::move(name)), init_value(init_value), is_const(is_const) {}
 
+    std::string to_string() const override;
+
 private:
     std::shared_ptr<Constant> init_value;
     bool is_const;
@@ -89,6 +93,8 @@ public:
     void set_parent(std::shared_ptr<Function> parent_func) { this->parent_func = parent_func; }
     explicit Argument(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
 
+    std::string to_string() const override;
+
 private:
     std::weak_ptr<Function> parent_func;
 };
@@ -98,6 +104,8 @@ class BasicBlock : public Value {
 public:
     explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
         : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
+
+    std::string to_string() const override;
 
 private:
     std::vector<std::shared_ptr<Instruction>> instructions;
