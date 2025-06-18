@@ -189,6 +189,8 @@ void Lexer::commit() {
 }
 
 bool Lexer::is_end() {
+    while (skip_comment() || skip_whitespace()) {
+    }
     return branches.empty() &&
            std::all_of(cur_loc.begin(), cur_loc.end(), [](unsigned char c) { return std::isspace(c); });
 }
