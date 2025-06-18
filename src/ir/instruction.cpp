@@ -312,7 +312,7 @@ ICmp::ICmpType operator~(ICmp::ICmpType cmp_type) {
         case ICmpType::SLE:
             return ICmpType::SGT;
         default:
-            throw std::runtime_error("invalid ICmpType");
+            __builtin_unreachable();
     }
 }
 
@@ -348,7 +348,7 @@ FCmp::FCmpType operator~(FCmp::FCmpType cmp_type) {
         case FCmpType::UNO:
             return FCmpType::UGT;
         default:
-            throw std::runtime_error("invalid FCmpType");
+            __builtin_unreachable();
     }
 }
 

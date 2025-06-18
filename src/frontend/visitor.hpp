@@ -19,6 +19,10 @@ public:
     void visit(ASTNodePtr &comp_unit);
 
 private:
+    // Visit a specific ASTNode type and return a value.
+    // `node_type`: The type of the ASTNode to visit.
+    // `value`: The type of the value returned by the visitor. It must be a type that inherits from `Value`.
+    // `is_list`: A boolean flag indicating whether the returned value is a list.
     template <NodeType node_type, typename value, bool is_list>
     auto visit(ASTNodePtr &)
         -> std::enable_if_t<std::is_base_of_v<Value, value>,

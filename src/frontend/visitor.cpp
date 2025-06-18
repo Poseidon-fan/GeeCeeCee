@@ -19,7 +19,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
 namespace frontend::visitor {
 void Visitor::visit(ASTNodePtr &comp_unit) {
     // clang-format off
-    comp_unit->for_each_child([this](auto &child) {
+    comp_unit->for_each_child([this](auto &&child) {
         std::visit(overloaded{
             [this](ASTNodePtr &node) {
                 if (node->get_type() == NodeType::FUNC_DEF) {
@@ -28,10 +28,12 @@ void Visitor::visit(ASTNodePtr &comp_unit) {
                     module->add_global_variables(visit<NodeType::DECL, GlobalVariable, true>(node));
                 } else {
                     logger::ERROR("[Visitor::visit] node type", node->get_type(), " is invalid for CompUnit");
+                    __builtin_unreachable();
                 }
             },
             [](TokenPtr &) {
                 logger::ERROR("[Visitor::visit] token is invalid for CompUnit");
+                __builtin_unreachable();
             }},
     child);
     });
