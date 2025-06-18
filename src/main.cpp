@@ -25,7 +25,7 @@ int main(int argc, char *argv[]) {
     buffer << file.rdbuf();
     std::string source_code = buffer.str();
 
-    logger::set_log_level(logger::LogLevel::DEBUG);
+    logger::set_log_level(logger::LogLevel::INFO);
     frontend::lexer::Lexer lexer(source_code);
     auto parser = frontend::parser::Parser(&lexer);
     auto res = parser.parse();
