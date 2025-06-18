@@ -98,6 +98,8 @@ constexpr const char *RESET = "\033[0m";
 }  // namespace color
 #endif
 
+inline void noop() {}
+
 template <typename... Args>
 inline void log(
     LogLevel level, const char *level_str, const char *color, const char *file, int line, const Args &...args) {
@@ -151,11 +153,10 @@ inline void log(
 #define ERROR(...) log(logger::LogLevel::ERROR, "ERROR", logger::color::RED, __FILE__, __LINE__, __VA_ARGS__)
 #endif
 #else
-#define DEBUG(...)
-#define INFO(...)
-#define WARN(...)
-#define ERROR(...)
-
+#define DEBUG(...) noop()
+#define INFO(...) noop()
+#define WARN(...) noop()
+#define ERROR(...) noop()
 #endif
 
 inline const auto LAUNCH_TIME = std::chrono::system_clock::now();
