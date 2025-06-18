@@ -188,6 +188,8 @@ GrammarNodeCollector operator*(const GrammarNodeCollector &gen, const CollectorO
                 }
                 return std::move(res);
             }
+            default:
+                __builtin_unreachable();
         }
     };
 }
