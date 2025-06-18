@@ -1,10 +1,39 @@
 #include "visitor.hpp"
 
 #include <memory>
+#include <optional>
 #include <variant>
 
 #include "../util.hpp"
 #include "ast.hpp"
+
+namespace frontend::symbol_table {
+void SymbolTable::enter_scope() {
+    scopes.emplace_back(std::make_unique<std::unordered_map<std::string, SymbolContent>>());
+}
+void SymbolTable::exit_scope() {
+    if (scopes.size() <= 1) {
+        logger::ERROR("[SymbolTable::exit_scope] can not exit global scope");
+        throw std::runtime_error("[SymbolTable::exit_scope] can not exit global scope");
+    }
+    scopes.pop_back();
+}
+
+std::optional<SymbolTable::SymbolContent> SymbolTable::lookup(std::string name) {
+    for (auto it = scopes.rbegin(); it != scopes.rend(); ++it) {
+        if (auto found = (*it)->find(name); found != (*it)->end()) {
+            return found->second;
+        }
+    }
+    return std::nullopt;
+}
+
+void SymbolTable::insert(std::string name, SymbolType type, const std::shared_ptr<ir::Value> &val) {
+    auto p = std::make_pair(val, type);
+    scopes.back()->emplace(name, p);
+}
+void SymbolTable::remove(const std::string &name) { scopes.back()->erase(name); }
+}  // namespace frontend::symbol_table
 
 namespace frontend::visitor {
 

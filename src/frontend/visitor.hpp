@@ -3,10 +3,40 @@
 
 #include <list>
 #include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 #include <type_traits>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 #include "../ir/mod.hpp"
 #include "ast.hpp"
+
+namespace frontend::symbol_table {
+enum class SymbolType { CON, VAR, FUNC };
+class SymbolTable {
+    using SymbolContent = std::pair<std::shared_ptr<ir::Value>, SymbolType>;
+
+public:
+    void enter_scope();
+    void exit_scope();
+    void insert(std::string name, SymbolType type, const std::shared_ptr<ir::Value> &val);
+    [[nodiscard]] std::optional<SymbolContent> lookup(std::string name);
+    void remove(const std::string &name);
+
+    SymbolTable() { enter_scope(); }
+
+private:
+    /*
+     * vector: layer. specifically, the 0th layer is the global scope.
+     * map: symbol name -> symbol result
+     */
+    std::vector<std::unique_ptr<std::unordered_map<std::string, SymbolContent>>> scopes;
+};
+}  // namespace frontend::symbol_table
 
 namespace frontend::visitor {
 using namespace ast;
