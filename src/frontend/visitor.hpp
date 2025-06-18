@@ -39,6 +39,7 @@ private:
 namespace frontend::visitor {
 using namespace ast;
 using namespace ir;
+using namespace symbol_table;
 
 class Visitor {
 public:
@@ -61,6 +62,7 @@ private:
 
 private:
     Module *module;
+    SymbolTable symbol_table;
     std::shared_ptr<BasicBlock> cur_basic_block;
     std::shared_ptr<Function> cur_function;
 };

@@ -38,7 +38,7 @@ void SymbolTable::remove(const std::string &name) { scopes.back()->erase(name); 
 namespace frontend::visitor {
 
 template <>
-std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(ASTNodePtr &node) {
+std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(ASTNodePtr &func_def) {
     // TODO
     logger::INFO("visit FUNC_DEF");
     return nullptr;
