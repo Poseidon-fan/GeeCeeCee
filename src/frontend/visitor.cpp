@@ -114,15 +114,6 @@ std::shared_ptr<BasicBlock> Visitor::visit<NodeType::BLOCK, BasicBlock, false>(A
 
 template <>
 std::shared_ptr<Value> Visitor::visit<NodeType::STMT, Value, false>(ASTNodePtr &stmt) {
-    // Stmt -> LVal '=' Exp ';'
-    // Stmt -> [Exp] ';'
-    // Stmt -> Block
-    // Stmt -> 'if' '( Cond ')' Stmt [ 'else' Stmt ]
-    // Stmt -> 'while' '(' Cond ')' Stmt
-    // Stmt -> 'break' ';'
-    // Stmt -> 'continue' ';'
-    // Stmt -> 'return' [Exp] ';'
-
     if (std::holds_alternative<ASTNodePtr>(stmt->get_children().front())) {
         auto &child = std::get<ASTNodePtr>(stmt->get_children().front());
         if (child->get_type() == NodeType::LVAL) {
@@ -206,6 +197,12 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
     // add function
     auto func = std::make_shared<Function>(func_type, func_name);
     cur_function = func;
+    symbol_table.insert(func_name, SymbolType::FUNC, func);
+
+    // add basic block
+    auto basic_block = std::make_shared<BasicBlock>(cur_function, "entry");
+    cur_function->add_basic_block(basic_block);
+    cur_basic_block = basic_block;
 
     // FuncFParams
     if (std::holds_alternative<ASTNodePtr>(children[3])) {
