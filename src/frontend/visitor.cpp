@@ -75,9 +75,65 @@ std::list<std::shared_ptr<Argument>> Visitor::visit<NodeType::FUNC_F_PARAMS, Arg
 }
 
 template <>
+std::shared_ptr<BasicBlock> Visitor::visit<NodeType::STMT, BasicBlock, false>(ASTNodePtr &stmt) {
+    // Stmt -> LVal '=' Exp ';' | [Exp] ';' | Block
+    // | 'if' '( Cond ')' Stmt [ 'else' Stmt ]
+    // | 'while' '(' Cond ')' Stmt
+    // | 'break' ';' | 'continue' ';'
+    // | 'return' [Exp] ';'
+    logger::INFO("visit STMT");
+    return nullptr;
+}
+
+template <>
+std::shared_ptr<BasicBlock> Visitor::visit<NodeType::BLOCK_ITEM, BasicBlock, false>(ASTNodePtr &block_item) {
+    // BlockItem -> Decl | Stmt
+
+    // clang-format off
+    block_item->for_each_child([this](auto &&child) {
+        std::visit(overloaded{
+            [this](ASTNodePtr &node) {
+                if (node->get_type() == NodeType::DECL) {
+                    // Decl
+                    visit<NodeType::DECL, GlobalVariable, true>(node);
+                } else {
+                    // Stmt
+                    visit<NodeType::STMT, BasicBlock, false>(node);
+                }
+            },
+            [](TokenPtr &token) {
+                logger::ERROR("[Visitor::visit] Unexpected token type: ", token->get_type(), " when visiting BlockItem");
+                __builtin_unreachable();
+            }
+        }, child);
+    });
+    // clang-format on
+
+    return nullptr;
+}
+
+template <>
 std::shared_ptr<BasicBlock> Visitor::visit<NodeType::BLOCK, BasicBlock, false>(ASTNodePtr &block) {
     // Block -> '{' {BlockItem} '}'
-    logger::INFO("visit BLOCK");
+
+    // clang-format off
+    block->for_each_child([this](auto &&child) {
+        std::visit(overloaded{
+            [this](ASTNodePtr &node) {
+                // BlockItem
+                visit<NodeType::BLOCK_ITEM, BasicBlock, false>(node);
+            },
+            [](TokenPtr &token) {
+                if (token->get_type() != token_type::TokenType::LBRACE &&
+                    token->get_type() != token_type::TokenType::RBRACE) {
+                    logger::ERROR("[Visitor::visit] Unexpected token type: ", token->get_type(), " when visiting Block");
+                    __builtin_unreachable();
+                }
+            }
+        }, child);
+    });
+    // clang-format on
+
     return nullptr;
 }
 
@@ -109,6 +165,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
         func->add_arguments(func_f_params_vec);
     }
 
+    // Block
     const auto &block_node = std::get<ASTNodePtr>(children.back());
     auto basic_block = visit<NodeType::BLOCK, BasicBlock, false>(const_cast<ASTNodePtr &>(block_node));
 

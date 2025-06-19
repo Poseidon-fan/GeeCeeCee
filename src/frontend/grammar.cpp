@@ -69,7 +69,7 @@ const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
     // BlockItem -> Decl | Stmt
     {NodeType::BLOCK_ITEM, NODE(DECL) | NODE(STMT)},
 
-    // Stmt → LVal '=' Exp ';' | [Exp] ';' | Block
+    // Stmt -> LVal '=' Exp ';' | [Exp] ';' | Block
     // | 'if' '( Cond ')' Stmt [ 'else' Stmt ]
     // | 'while' '(' Cond ')' Stmt
     // | 'break' ';' | 'continue' ';'
