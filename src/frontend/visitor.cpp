@@ -182,9 +182,6 @@ std::shared_ptr<Value> Visitor::visit<NodeType::BLOCK_ITEM, Value, false>(ASTNod
 
 template <>
 std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(ASTNodePtr &func_def) {
-    // enter a new scope
-    symbol_table.enter_scope();
-
     // FuncDef -> FuncType Ident '(' [FuncFParams] ')' Block
     auto &children = func_def->get_children();
 
@@ -204,6 +201,9 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
     cur_function->add_basic_block(basic_block);
     cur_basic_block = basic_block;
 
+    // enter a new scope
+    symbol_table.enter_scope();
+
     // FuncFParams
     if (std::holds_alternative<ASTNodePtr>(children[3])) {
         auto &node = std::get<ASTNodePtr>(children[3]);
@@ -214,7 +214,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
 
     // Block
     const auto &block_node = std::get<ASTNodePtr>(children.back());
-    auto basic_block = visit<NodeType::BLOCK, BasicBlock, false>(const_cast<ASTNodePtr &>(block_node));
+    visit<NodeType::BLOCK, BasicBlock, false>(const_cast<ASTNodePtr &>(block_node));
 
     // exit scope
     symbol_table.exit_scope();
