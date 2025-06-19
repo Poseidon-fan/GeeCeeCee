@@ -50,18 +50,82 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::CONST_DEF, GlobalVariab
 }
 
 template <>
+std::shared_ptr<Argument> Visitor::visit<NodeType::FUNC_F_PARAM, Argument, false>(ASTNodePtr &func_f_param) {
+    // FuncFParam -> BType Ident ['[' ']' {'[' Exp ']'}]
+    logger::INFO("visit FUNC_F_PARAM");
+    return nullptr;
+}
+
+template <>
+std::list<std::shared_ptr<Argument>> Visitor::visit<NodeType::FUNC_F_PARAMS, Argument, true>(
+    ASTNodePtr &func_f_params) {
+    // FuncFParams -> FuncFParam {',' FuncFParam}
+    const auto &children = func_f_params->get_children();
+    std::list<std::shared_ptr<Argument>> result_list;
+
+    for (auto it = children.begin(); it != children.end(); ++it) {
+        // if type of it is ASTNodePtr, then it is a FuncFParam
+        if (std::holds_alternative<ASTNodePtr>(*it)) {
+            const auto &node = std::get<ASTNodePtr>(*it);
+            result_list.push_back(visit<NodeType::FUNC_F_PARAM, Argument, false>(const_cast<ASTNodePtr &>(node)));
+        }
+    }
+
+    return result_list;
+}
+
+template <>
+std::shared_ptr<BasicBlock> Visitor::visit<NodeType::BLOCK, BasicBlock, false>(ASTNodePtr &block) {
+    // Block -> '{' {BlockItem} '}'
+    logger::INFO("visit BLOCK");
+    return nullptr;
+}
+
+template <>
 std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(ASTNodePtr &func_def) {
-    // TODO
-    logger::INFO("visit FUNC_DEF");
+    // enter a new scope
+    symbol_table.enter_scope();
+
+    // FuncDef -> FuncType Ident '(' [FuncFParams] ')' Block
+    auto &children = func_def->get_children();
+
+    // FuncType -> 'void' | 'int' | 'float'
+    auto func_type = parseType(std::get<ASTNodePtr>(children[0]));
+
+    // Ident
+    auto func_name = std::get<TokenPtr>(children[1])->get_content();
+
+    // add function
+    auto func = std::make_shared<Function>(func_type, func_name);
+    module->add_function(func);
+    cur_function = func;
+
+    // FuncFParams
+    if (std::holds_alternative<ASTNodePtr>(children[3])) {
+        auto &node = std::get<ASTNodePtr>(children[3]);
+        auto func_f_params = visit<NodeType::FUNC_F_PARAMS, Argument, true>(node);
+        std::vector func_f_params_vec(func_f_params.begin(), func_f_params.end());
+
+        func->add_arguments(func_f_params_vec);
+    }
+
+    const auto &block_node = std::get<ASTNodePtr>(children.back());
+    auto basic_block = visit<NodeType::BLOCK, BasicBlock, false>(const_cast<ASTNodePtr &>(block_node));
+
+    // exit scope
+    symbol_table.exit_scope();
+
     return nullptr;
 }
 
 template <>
 std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, GlobalVariable, true>(
     ASTNodePtr &const_decl) {
+    // ConstDecl -> 'const' BType ConstDef {',' ConstDef} ';'
     std::list<std::shared_ptr<GlobalVariable>> result_list;
     const auto &children = const_decl->get_children();
 
+    // 'const'
     if (std::holds_alternative<TokenPtr>(children[0])) {
         const TokenPtr &token = std::get<TokenPtr>(children[0]);
         if (token->get_type() != token_type::TokenType::CONSTTK) {
@@ -70,32 +134,10 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, 
         }
     }
 
-    std::shared_ptr<Type> base_ir_type = nullptr;
-    try {
-        const ASTNodePtr &b_type_node = std::get<ASTNodePtr>(children[1]);
-        if (b_type_node->get_type() != NodeType::B_TYPE) {
-            logger::ERROR("[Visitor::visit] Expected B_TYPE node, but got ", b_type_node->get_type());
-            __builtin_unreachable();
-        }
+    // BType
+    cur_type = parseType(std::get<ASTNodePtr>(children[1]));
 
-        const auto &b_type_children = b_type_node->get_children();
-        const TokenPtr &type_token = std::get<TokenPtr>(b_type_children.front());
-        const token_type::TokenType token_type = type_token->get_type();
-
-        if (token_type == token_type::TokenType::INTTK) {
-            base_ir_type = IntegerType::get(32);
-        } else if (token_type == token_type::TokenType::FLOATTK) {
-            base_ir_type = FloatType::get();
-        } else {
-            logger::ERROR("[Visitor::visit] Unsupported token type for BType: ", token_type);
-            __builtin_unreachable();
-        }
-        cur_type = base_ir_type;
-    } catch (const std::bad_variant_access e) {
-        logger::ERROR("[Visitor::visit] AST structure error while parsing BType: ", e.what());
-        __builtin_unreachable();
-    }
-
+    // ConstDef
     for (size_t i = 2; i < children.size(); i += 2) {
         const auto &child = children[i];
         if (std::holds_alternative<ASTNodePtr>(child)) {
@@ -116,40 +158,24 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, 
 template <>
 std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, GlobalVariable, true>(
     ASTNodePtr &var_decl) {
+    // VarDecl -> BType VarDef {',' VarDef} ';'
     std::list<std::shared_ptr<GlobalVariable>> result_list;
-    const auto &children = var_decl->get_children();
-    std::shared_ptr<Type> base_ir_type = nullptr;
+    auto &children = var_decl->get_children();
 
-    try {
-        const ASTNodePtr &b_type_node = std::get<ASTNodePtr>(children[0]);
-        if (b_type_node->get_type() != NodeType::B_TYPE) {
-            logger::ERROR("[Visitor::visit] Expected B_TYPE node, but got ", b_type_node->get_type());
-            __builtin_unreachable();
-        }
-
-        const auto &b_type_children = b_type_node->get_children();
-        const TokenPtr &type_token = std::get<TokenPtr>(b_type_children.front());
-        const token_type::TokenType token_type = type_token->get_type();
-
-        if (token_type == token_type::TokenType::INTTK) {
-            base_ir_type = IntegerType::get(32);
-        } else if (token_type == token_type::TokenType::FLOATTK) {
-            base_ir_type = FloatType::get();
-        } else {
-            logger::ERROR("[Visitor::visit] Unsupported token type for BType: ", token_type);
-            __builtin_unreachable();
-        }
-        cur_type = base_ir_type;
-    } catch (const std::bad_variant_access e) {
-        logger::ERROR("[Visitor::visit] AST structure error while parsing BType: ", e.what());
+    // BType
+    const ASTNodePtr &b_type_node = std::get<ASTNodePtr>(children[0]);
+    if (b_type_node->get_type() != NodeType::B_TYPE) {
+        logger::ERROR("[Visitor::visit] Expected B_TYPE node, but got ", b_type_node->get_type());
         __builtin_unreachable();
     }
+    cur_type = parseType(b_type_node);
+
     for (size_t i = 1; i < children.size(); i += 2) {
-        const auto &child = children[i];
+        auto &child = children[i];
         if (std::holds_alternative<ASTNodePtr>(child)) {
-            const ASTNodePtr &node = std::get<ASTNodePtr>(child);
+            ASTNodePtr &node = std::get<ASTNodePtr>(child);
             if (node->get_type() == NodeType::VAR_DEF) {
-                auto global_var = this->visit<NodeType::VAR_DEF, GlobalVariable, false>(const_cast<ASTNodePtr &>(node));
+                auto global_var = this->visit<NodeType::VAR_DEF, GlobalVariable, false>(node);
                 if (global_var) {
                     result_list.push_back(global_var);
                 }
@@ -199,4 +225,20 @@ void Visitor::visit(const ASTNodePtr &comp_unit) {
     });
     // clang-format on
 }
+
+std::shared_ptr<Type> Visitor::parseType(const ASTNodePtr &type_node) {
+    if (type_node->get_type() != NodeType::B_TYPE && type_node->get_type() != NodeType::FUNC_TYPE) {
+        logger::ERROR("[Visitor::parseType] Expected B_TYPE or FUNC_TYPE node, but got ", type_node->get_type());
+    }
+
+    switch (std::get<TokenPtr>(type_node->get_children().front())->get_type()) {
+        case token_type::TokenType::INTTK:
+            return IntegerType::get(32);
+        case token_type::TokenType::FLOATTK:
+            return FloatType::get();
+        default:
+            return VoidType::get();
+    }
+}
+
 }  // namespace frontend::visitor

@@ -74,6 +74,11 @@ std::ostream &operator<<(std::ostream &os, const InstructionType &type) {
 }  // namespace ir
 
 namespace ir {
+void Function::add_arguments(std::vector<std::shared_ptr<Argument>> arguments) {
+    this->arguments = std::move(arguments);
+}
+void Function::add_basic_block(const std::shared_ptr<BasicBlock> &basic_block) { basic_blocks.push_back(basic_block); }
+
 std::string Function::to_string() const {
     std::string res = "define ";
     res += std::dynamic_pointer_cast<FunctionType>(type)->get_return_type()->to_string();

@@ -81,10 +81,10 @@ public:
     inline void set_children(std::vector<GrammarNode> &&children) { this->children = std::move(children); }
     std::string print_tree(int indent = 0, bool is_last = true, const std::vector<bool> &last_stack = {}) const;
 
-    template <typename Func>
-    void for_each_child(Func &&func) {
+    template <typename Father>
+    void for_each_child(Father &&father) {
         for (auto &child : children) {
-            std::invoke(std::forward<Func>(func), child);
+            std::invoke(std::forward<Father>(father), child);
         }
     }
 
