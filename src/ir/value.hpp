@@ -1,5 +1,6 @@
 #ifndef GEECEECEE_IR_VALUE_HPP
 #define GEECEECEE_IR_VALUE_HPP
+#include <list>
 #include <memory>
 #include <ostream>
 #include <string>
@@ -63,7 +64,7 @@ protected:
 class Function : public User {
 public:
     Function(const std::shared_ptr<Type> &type, std::string name = "") : User(type, std::move(name)) {}
-    void add_arguments(std::vector<std::shared_ptr<Argument>> arguments);
+    void add_arguments(std::list<std::shared_ptr<Argument>> arguments);
     void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block);
 
     std::string to_string() const override;

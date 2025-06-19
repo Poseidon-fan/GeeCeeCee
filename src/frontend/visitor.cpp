@@ -75,41 +75,16 @@ std::list<std::shared_ptr<Argument>> Visitor::visit<NodeType::FUNC_F_PARAMS, Arg
 }
 
 template <>
-std::shared_ptr<BasicBlock> Visitor::visit<NodeType::STMT, BasicBlock, false>(ASTNodePtr &stmt) {
-    // Stmt -> LVal '=' Exp ';' | [Exp] ';' | Block
-    // | 'if' '( Cond ')' Stmt [ 'else' Stmt ]
-    // | 'while' '(' Cond ')' Stmt
-    // | 'break' ';' | 'continue' ';'
-    // | 'return' [Exp] ';'
-    logger::INFO("visit STMT");
+std::shared_ptr<Instruction> Visitor::visit<NodeType::ADD_EXP, Instruction, false>(ASTNodePtr &add_exp) {
+    // AddExp -> MulExp {('+' | '-') MulExp}
+    logger::INFO("visit ADD_EXP");
     return nullptr;
 }
 
 template <>
-std::shared_ptr<BasicBlock> Visitor::visit<NodeType::BLOCK_ITEM, BasicBlock, false>(ASTNodePtr &block_item) {
-    // BlockItem -> Decl | Stmt
-
-    // clang-format off
-    block_item->for_each_child([this](auto &&child) {
-        std::visit(overloaded{
-            [this](ASTNodePtr &node) {
-                if (node->get_type() == NodeType::DECL) {
-                    // Decl
-                    visit<NodeType::DECL, GlobalVariable, true>(node);
-                } else {
-                    // Stmt
-                    visit<NodeType::STMT, BasicBlock, false>(node);
-                }
-            },
-            [](TokenPtr &token) {
-                logger::ERROR("[Visitor::visit] Unexpected token type: ", token->get_type(), " when visiting BlockItem");
-                __builtin_unreachable();
-            }
-        }, child);
-    });
-    // clang-format on
-
-    return nullptr;
+std::shared_ptr<Instruction> Visitor::visit<NodeType::EXP, Instruction, false>(ASTNodePtr &exp) {
+    // Exp -> AddExp
+    return visit<NodeType::ADD_EXP, Instruction, false>(std::get<ASTNodePtr>(exp->get_children().front()));
 }
 
 template <>
@@ -121,7 +96,7 @@ std::shared_ptr<BasicBlock> Visitor::visit<NodeType::BLOCK, BasicBlock, false>(A
         std::visit(overloaded{
             [this](ASTNodePtr &node) {
                 // BlockItem
-                visit<NodeType::BLOCK_ITEM, BasicBlock, false>(node);
+                visit<NodeType::BLOCK_ITEM, Value, false>(node);
             },
             [](TokenPtr &token) {
                 if (token->get_type() != token_type::TokenType::LBRACE &&
@@ -129,6 +104,83 @@ std::shared_ptr<BasicBlock> Visitor::visit<NodeType::BLOCK, BasicBlock, false>(A
                     logger::ERROR("[Visitor::visit] Unexpected token type: ", token->get_type(), " when visiting Block");
                     __builtin_unreachable();
                 }
+            }
+        }, child);
+    });
+    // clang-format on
+
+    return nullptr;
+}
+
+template <>
+std::shared_ptr<Value> Visitor::visit<NodeType::STMT, Value, false>(ASTNodePtr &stmt) {
+    // Stmt -> LVal '=' Exp ';'
+    // Stmt -> [Exp] ';'
+    // Stmt -> Block
+    // Stmt -> 'if' '( Cond ')' Stmt [ 'else' Stmt ]
+    // Stmt -> 'while' '(' Cond ')' Stmt
+    // Stmt -> 'break' ';'
+    // Stmt -> 'continue' ';'
+    // Stmt -> 'return' [Exp] ';'
+
+    if (std::holds_alternative<ASTNodePtr>(stmt->get_children().front())) {
+        auto &child = std::get<ASTNodePtr>(stmt->get_children().front());
+        if (child->get_type() == NodeType::LVAL) {
+            // LVal '=' Exp ';'
+            logger::INFO("visit LVal Stmt");
+        } else if (child->get_type() == NodeType::EXP) {
+            // [Exp] ';'
+            return visit<NodeType::EXP, Instruction, false>(child);
+        } else if (child->get_type() == NodeType::BLOCK) {
+            // Block
+            return visit<NodeType::BLOCK, BasicBlock, false>(child);
+        } else {
+            logger::ERROR("[Visitor::visit] Unexpected node type: ", child->get_type(), " when visiting Stmt");
+        }
+    } else {
+        auto &child = std::get<TokenPtr>(stmt->get_children().front());
+        if (child->get_type() == token_type::TokenType::IFTK) {
+            // 'if' '( Cond ')' Stmt [ 'else' Stmt ]
+            logger::INFO("visit If Stmt");
+        } else if (child->get_type() == token_type::TokenType::WHILETK) {
+            // 'while' '(' Cond ')' Stmt
+            logger::INFO("visit While Stmt");
+        } else if (child->get_type() == token_type::TokenType::BREAKTK) {
+            // 'break' ';'
+            logger::INFO("visit Break Stmt");
+        } else if (child->get_type() == token_type::TokenType::CONTINUETK) {
+            // 'continue' ';'
+            logger::INFO("visit Continue Stmt");
+        } else if (child->get_type() == token_type::TokenType::RETURNTK) {
+            // 'return' [Exp] ';'
+            logger::INFO("visit Return Stmt");
+        } else {
+            logger::ERROR("[Visitor::visit] Unexpected token type: ", child->get_type(), " when visiting Stmt");
+        }
+    }
+
+    return nullptr;
+}
+
+template <>
+std::shared_ptr<Value> Visitor::visit<NodeType::BLOCK_ITEM, Value, false>(ASTNodePtr &block_item) {
+    // BlockItem -> Decl | Stmt
+
+    // clang-format off
+    block_item->for_each_child([this](auto &&child) {
+        std::visit(overloaded{
+            [this](ASTNodePtr &node) {
+                if (node->get_type() == NodeType::DECL) {
+                    // Decl
+                    visit<NodeType::DECL, GlobalVariable, true>(node);
+                } else {
+                    // Stmt
+                    visit<NodeType::STMT, Value, false>(node);
+                }
+            },
+            [](TokenPtr &token) {
+                logger::ERROR("[Visitor::visit] Unexpected token type: ", token->get_type(), " when visiting BlockItem");
+                __builtin_unreachable();
             }
         }, child);
     });
@@ -153,16 +205,14 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
 
     // add function
     auto func = std::make_shared<Function>(func_type, func_name);
-    module->add_function(func);
     cur_function = func;
 
     // FuncFParams
     if (std::holds_alternative<ASTNodePtr>(children[3])) {
         auto &node = std::get<ASTNodePtr>(children[3]);
         auto func_f_params = visit<NodeType::FUNC_F_PARAMS, Argument, true>(node);
-        std::vector func_f_params_vec(func_f_params.begin(), func_f_params.end());
 
-        func->add_arguments(func_f_params_vec);
+        func->add_arguments(func_f_params);
     }
 
     // Block
