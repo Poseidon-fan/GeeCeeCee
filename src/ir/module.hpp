@@ -14,6 +14,16 @@ public:
     void add_global_variables(std::list<std::shared_ptr<GlobalVariable>> gvs) {
         global_variables.insert(global_variables.end(), gvs.begin(), gvs.end());
     }
+    std::string to_string() const {
+        std::string str;
+        for (const auto &func : functions) {
+            str += func->to_string();
+        }
+        for (const auto &gv : global_variables) {
+            str += gv->to_string();
+        }
+        return str;
+    };
 
 private:
     std::vector<std::shared_ptr<Function>> functions;

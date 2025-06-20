@@ -272,7 +272,8 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
     auto &children = func_def->get_children();
 
     // FuncType -> 'void' | 'int' | 'float'
-    auto func_type = parse_type(std::get<ASTNodePtr>(children[0]));
+    auto return_type = parse_type(std::get<ASTNodePtr>(children[0]));
+    auto func_type = FunctionType::get(return_type, std::vector<std::shared_ptr<Type>>());
 
     // Ident
     auto func_name = std::get<TokenPtr>(children[1])->get_content();
@@ -283,7 +284,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
     symbol_table.insert(func_name, SymbolType::FUNC, func);
 
     // add basic block
-    auto basic_block = std::make_shared<BasicBlock>(cur_function, "entry");
+    auto basic_block = std::make_shared<BasicBlock>(cur_function);
     cur_function->add_basic_block(basic_block);
     cur_basic_block = basic_block;
 
@@ -305,7 +306,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
     // exit scope
     symbol_table.exit_scope();
 
-    return nullptr;
+    return func;
 }
 
 template <>
@@ -426,6 +427,12 @@ void Visitor::visit(const ASTNodePtr &comp_unit) {
     child);
     });
     // clang-format on
+
+#ifdef ENABLE_LOG
+    auto content = module->to_string();
+    auto path = logger::log_to_file("llvm.txt", content);
+    logger::INFO("llvm is saved to ", path);
+#endif
 }
 
 std::shared_ptr<Type> Visitor::parse_type(const ASTNodePtr &type_node) {

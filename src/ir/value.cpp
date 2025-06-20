@@ -105,7 +105,7 @@ std::string GlobalVariable::to_string() const {
 std::string Argument::to_string() const { return type->to_string() + " " + name; }
 
 std::string BasicBlock::to_string() const {
-    std::string res = name.substr(1) + ":\n";
+    std::string res = name.substr(0) + ":\n";
     for (const auto &ins : instructions) {
         res += ins->to_string() + "\n";
     }
