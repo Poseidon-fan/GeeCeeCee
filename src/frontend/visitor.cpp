@@ -82,7 +82,7 @@ std::shared_ptr<Instruction> Visitor::visit<NodeType::ADD_EXP, Instruction, fals
 }
 
 template <>
-std::shared_ptr<Instruction> Visitor::visit<NodeType::EXP, Instruction, false>(ASTNodePtr &exp) {
+std::shared_ptr<Value> Visitor::visit<NodeType::EXP, Value, false>(ASTNodePtr &exp) {
     // Exp -> AddExp
     return visit<NodeType::ADD_EXP, Instruction, false>(std::get<ASTNodePtr>(exp->get_children().front()));
 }
@@ -143,13 +143,31 @@ std::shared_ptr<Value> Visitor::visit<NodeType::STMT, Value, false>(ASTNodePtr &
             // 'continue' ';'
             logger::INFO("visit Continue Stmt");
         } else if (child->get_type() == token_type::TokenType::RETURNTK) {
-            // 'return' [Exp] ';'
-            logger::INFO("visit Return Stmt");
+            // 'return' Exp ';'
+            if (std::holds_alternative<ASTNodePtr>(stmt->get_children().back())) {
+                auto &exp = std::get<ASTNodePtr>(stmt->get_children().back());
+                auto exp_value = visit<NodeType::EXP, Value, false>(exp);
+
+                // convert exp_value to function type
+                auto cur_func_type = cur_function->get_type();
+                auto converted_value = make_conversion(exp_value, cur_func_type, cur_basic_block);
+
+                return Ret::create(cur_basic_block, converted_value);
+            }
+            // 'return' ';'
+            return Ret::create(cur_basic_block);
         } else {
             logger::ERROR("[Visitor::visit] Unexpected token type: ", child->get_type(), " when visiting Stmt");
         }
     }
 
+    return nullptr;
+}
+
+template <>
+std::shared_ptr<Value> Visitor::visit<NodeType::DECL, Value, false>(ASTNodePtr &decl) {
+    // Decl -> ConstDecl | VarDecl
+    logger::INFO("visit Local Decl");
     return nullptr;
 }
 
@@ -163,7 +181,7 @@ std::shared_ptr<Value> Visitor::visit<NodeType::BLOCK_ITEM, Value, false>(ASTNod
             [this](ASTNodePtr &node) {
                 if (node->get_type() == NodeType::DECL) {
                     // Decl
-                    visit<NodeType::DECL, GlobalVariable, true>(node);
+                    visit<NodeType::DECL, Value, true>(node);
                 } else {
                     // Stmt
                     visit<NodeType::STMT, Value, false>(node);
@@ -186,7 +204,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
     auto &children = func_def->get_children();
 
     // FuncType -> 'void' | 'int' | 'float'
-    auto func_type = parseType(std::get<ASTNodePtr>(children[0]));
+    auto func_type = parse_type(std::get<ASTNodePtr>(children[0]));
 
     // Ident
     auto func_name = std::get<TokenPtr>(children[1])->get_content();
@@ -239,7 +257,7 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, 
     }
 
     // BType
-    cur_type = parseType(std::get<ASTNodePtr>(children[1]));
+    cur_type = parse_type(std::get<ASTNodePtr>(children[1]));
 
     // ConstDef
     for (size_t i = 2; i < children.size(); i += 2) {
@@ -272,7 +290,7 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, Gl
         logger::ERROR("[Visitor::visit] Expected B_TYPE node, but got ", b_type_node->get_type());
         __builtin_unreachable();
     }
-    cur_type = parseType(b_type_node);
+    cur_type = parse_type(b_type_node);
 
     for (size_t i = 1; i < children.size(); i += 2) {
         auto &child = children[i];
@@ -291,18 +309,30 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, Gl
 
 template <>
 std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::DECL, GlobalVariable, true>(ASTNodePtr &decl) {
-    auto &child_variant = decl->get_children().front();
-    ASTNodePtr &node = std::get<ASTNodePtr>(child_variant);
+    // Decl -> ConstDecl | VarDecl
 
-    if (node->get_type() == NodeType::CONST_DECL) {
-        return visit<NodeType::CONST_DECL, GlobalVariable, true>(node);
-    }
-    if (node->get_type() == NodeType::VAR_DECL) {
-        return visit<NodeType::VAR_DECL, GlobalVariable, true>(node);
-    }
+    // clang-format off
+    std::list<std::shared_ptr<GlobalVariable>> result_list;
+    decl->for_each_child([this, &result_list](auto &&child) {
+        std::visit(overloaded{
+            [this, &result_list](ASTNodePtr &node) {
+                if (node->get_type() == NodeType::CONST_DECL) {
+                    auto const_vars = visit<NodeType::CONST_DECL, GlobalVariable, true>(node);
+                    result_list.splice(result_list.end(), const_vars);
+                } else {
+                    auto var_vars = visit<NodeType::VAR_DECL, GlobalVariable, true>(node);
+                    result_list.splice(result_list.end(), var_vars);
+                }
+            },
+            [](const TokenPtr &token) {
+                logger::ERROR("[Visitor::visit] unexpected token type ", token->get_type(), " in Decl");
+                __builtin_unreachable();
+            }
+        }, child);
+    });
+    //clang-format on
 
-    logger::ERROR("[Visitor::visit] node type ", node->get_type(), " is invalid for Decl");
-    __builtin_unreachable();
+    return result_list;
 }
 }  // namespace frontend::visitor
 
@@ -330,7 +360,7 @@ void Visitor::visit(const ASTNodePtr &comp_unit) {
     // clang-format on
 }
 
-std::shared_ptr<Type> Visitor::parseType(const ASTNodePtr &type_node) {
+std::shared_ptr<Type> Visitor::parse_type(const ASTNodePtr &type_node) {
     if (type_node->get_type() != NodeType::B_TYPE && type_node->get_type() != NodeType::FUNC_TYPE) {
         logger::ERROR("[Visitor::parseType] Expected B_TYPE or FUNC_TYPE node, but got ", type_node->get_type());
     }
@@ -342,6 +372,22 @@ std::shared_ptr<Type> Visitor::parseType(const ASTNodePtr &type_node) {
             return FloatType::get();
         default:
             return VoidType::get();
+    }
+}
+
+std::shared_ptr<Value> Visitor::make_conversion(std::shared_ptr<Value> from,
+                                                std::shared_ptr<Type> to,
+                                                std::shared_ptr<BasicBlock> basic_block) {
+    if (from->get_type() == to) {
+        return from;
+    }
+    if (to == IntegerType::get(32)) {
+        return FPToSI::create(basic_block, from, to);
+    } else if (to == FloatType::get()) {
+        return SIToFP::create(basic_block, from, to);
+    } else {
+        logger::ERROR("[Visitor::make_conversion] conversion from ", from->get_type(), " to ", to, " is not supported");
+        __builtin_unreachable();
     }
 }
 

@@ -61,9 +61,9 @@ protected:
 };
 
 // LLVM Function
-class Function : public User {
+class Function : public Value {
 public:
-    Function(const std::shared_ptr<Type> &type, std::string name = "") : User(type, std::move(name)) {}
+    Function(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
     void add_arguments(std::list<std::shared_ptr<Argument>> arguments);
     void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block);
 
@@ -75,13 +75,13 @@ private:
 };
 
 // LLVM GlobalVariable
-class GlobalVariable : public User {
+class GlobalVariable : public Value {
 public:
     explicit GlobalVariable(const std::shared_ptr<Type> &type,
                             const std::shared_ptr<Constant> &init_value,
                             bool is_const,
                             std::string name = "")
-        : User(type, std::move(name)), init_value(init_value), is_const(is_const) {}
+        : Value(type, std::move(name)), init_value(init_value), is_const(is_const) {}
 
     std::string to_string() const override;
 

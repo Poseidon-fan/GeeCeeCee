@@ -59,7 +59,10 @@ private:
         logger::ERROR("[Visitor::visit<", node_type, ">] method not implemented");
         __builtin_unreachable();
     }
-    static std::shared_ptr<Type> parseType(const ASTNodePtr &type_node);
+    static std::shared_ptr<Type> parse_type(const ASTNodePtr &type_node);
+    static std::shared_ptr<Value> make_conversion(std::shared_ptr<Value> from,
+                                                  std::shared_ptr<Type> to,
+                                                  std::shared_ptr<BasicBlock> basic_block);
 
 private:
     Module *module;

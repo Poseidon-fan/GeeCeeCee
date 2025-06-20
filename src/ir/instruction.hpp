@@ -93,32 +93,32 @@ using Or = BinaryInstructionImpl<Instruction::InstructionType::OR>;
 using Xor = BinaryInstructionImpl<Instruction::InstructionType::XOR>;
 
 template <Instruction::InstructionType ty>
-class ConversionInstrcutionImpl : public Instruction {
+class ConversionInstructionImpl : public Instruction {
     static_assert(ty >= InstructionType::TRUNC && ty <= InstructionType::SITOFP);
 
 public:
-    [[nodiscard]] inline static std::shared_ptr<ConversionInstrcutionImpl<ty>> create(
+    [[nodiscard]] static std::shared_ptr<ConversionInstructionImpl> create(
         const std::shared_ptr<BasicBlock> &parent_block,
         const std::shared_ptr<Value> &val,
         const std::shared_ptr<Type> &target_type,
-        std::string name);
+        std::string name = "");
 
     std::string to_string() const override;
 
 private:
-    explicit ConversionInstrcutionImpl(const std::shared_ptr<BasicBlock> &parent_block,
+    explicit ConversionInstructionImpl(const std::shared_ptr<BasicBlock> &parent_block,
                                        const std::shared_ptr<Type> &type,
                                        std::string name = "")
         : Instruction(type, ty, parent_block, name) {}
 };
 
-using Trunc = ConversionInstrcutionImpl<Instruction::InstructionType::TRUNC>;
-using ZExt = ConversionInstrcutionImpl<Instruction::InstructionType::ZEXT>;
-using SExt = ConversionInstrcutionImpl<Instruction::InstructionType::SEXT>;
-using FPToUI = ConversionInstrcutionImpl<Instruction::InstructionType::FPTOUI>;
-using FPToSI = ConversionInstrcutionImpl<Instruction::InstructionType::FPTOSI>;
-using UIToFP = ConversionInstrcutionImpl<Instruction::InstructionType::UITOFP>;
-using SIToFP = ConversionInstrcutionImpl<Instruction::InstructionType::SITOFP>;
+using Trunc = ConversionInstructionImpl<Instruction::InstructionType::TRUNC>;
+using ZExt = ConversionInstructionImpl<Instruction::InstructionType::ZEXT>;
+using SExt = ConversionInstructionImpl<Instruction::InstructionType::SEXT>;
+using FPToUI = ConversionInstructionImpl<Instruction::InstructionType::FPTOUI>;
+using FPToSI = ConversionInstructionImpl<Instruction::InstructionType::FPTOSI>;
+using UIToFP = ConversionInstructionImpl<Instruction::InstructionType::UITOFP>;
+using SIToFP = ConversionInstructionImpl<Instruction::InstructionType::SITOFP>;
 
 class FNeg : public Instruction {
 public:
