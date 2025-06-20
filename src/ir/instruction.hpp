@@ -10,12 +10,12 @@ namespace ir {
 class Ret : public Instruction {
 public:
     // return a value
-    [[nodiscard]] inline static std::shared_ptr<Ret> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                            const std::shared_ptr<Value> &val,
-                                                            std::string name = "");
+    [[nodiscard]] static std::shared_ptr<Ret> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                     const std::shared_ptr<Value> &val,
+                                                     std::string name = "");
     // return void
-    [[nodiscard]] inline static std::shared_ptr<Ret> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                            std::string name = "");
+    [[nodiscard]] static std::shared_ptr<Ret> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                     std::string name = "");
 
     std::string to_string() const override;
 
@@ -34,15 +34,15 @@ private:
 class Br : public Instruction {
 public:
     // unconditional jump
-    [[nodiscard]] inline static std::shared_ptr<Br> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                           const std::shared_ptr<BasicBlock> &target,
-                                                           std::string name);
+    [[nodiscard]] static std::shared_ptr<Br> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                    const std::shared_ptr<BasicBlock> &target,
+                                                    std::string name);
     // conditional jump
-    [[nodiscard]] inline static std::shared_ptr<Br> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                           const std::shared_ptr<Value> &cond,
-                                                           const std::shared_ptr<BasicBlock> &true_target,
-                                                           const std::shared_ptr<BasicBlock> &false_target,
-                                                           std::string name = "");
+    [[nodiscard]] static std::shared_ptr<Br> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                    const std::shared_ptr<Value> &cond,
+                                                    const std::shared_ptr<BasicBlock> &true_target,
+                                                    const std::shared_ptr<BasicBlock> &false_target,
+                                                    std::string name = "");
 
     [[nodiscard]] constexpr bool is_cond_branch() const;
     std::string to_string() const override;
@@ -58,13 +58,25 @@ class BinaryInstructionImpl : public Instruction {
     static_assert(ty >= InstructionType::ADD && ty <= InstructionType::XOR);
 
 public:
-    [[nodiscard]] inline static std::shared_ptr<BinaryInstructionImpl<ty>> create(
+    [[nodiscard]] static std::shared_ptr<BinaryInstructionImpl<ty>> create(
         const std::shared_ptr<BasicBlock> &parent_block,
         const std::shared_ptr<Value> &left,
         const std::shared_ptr<Value> &right,
-        std::string name = "");
+        std::string name = "") {
+        std::shared_ptr<BinaryInstructionImpl<ty>> ins(
+            new BinaryInstructionImpl<ty>(parent_block, left->get_type(), name));
+        ins->add_operand(left);
+        ins->add_operand(right);
+        left->add_user(ins);
+        right->add_user(ins);
+        return ins;
+    }
 
-    std::string to_string() const override;
+    std::string to_string() const override {
+        extern std::unordered_map<InstructionType, std::string> INS_TYPE_TO_STRING_MAP;  // NOLINT
+        return name + " = " + INS_TYPE_TO_STRING_MAP.at(ty) + " " + operands[0]->get_name() + ", " +
+               operands[1]->get_name();
+    }
 
 private:
     explicit BinaryInstructionImpl(const std::shared_ptr<BasicBlock> &parent_block,
@@ -101,9 +113,15 @@ public:
         const std::shared_ptr<BasicBlock> &parent_block,
         const std::shared_ptr<Value> &val,
         const std::shared_ptr<Type> &target_type,
-        std::string name = "");
+        std::string name = "") {
+        std::shared_ptr<ConversionInstructionImpl<ty>> ins(
+            new ConversionInstructionImpl<ty>(parent_block, target_type, name));
+        ins->add_operand(val);
+        val->add_user(ins);
+        return ins;
+    }
 
-    std::string to_string() const override;
+    std::string to_string() const override { return "todo"; }
 
 private:
     explicit ConversionInstructionImpl(const std::shared_ptr<BasicBlock> &parent_block,
@@ -122,9 +140,9 @@ using SIToFP = ConversionInstructionImpl<Instruction::InstructionType::SITOFP>;
 
 class FNeg : public Instruction {
 public:
-    [[nodiscard]] inline static std::shared_ptr<FNeg> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                             const std::shared_ptr<Value> &val,
-                                                             std::string name = "");
+    [[nodiscard]] static std::shared_ptr<FNeg> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                      const std::shared_ptr<Value> &val,
+                                                      std::string name = "");
 
     std::string to_string() const override;
 
@@ -135,9 +153,9 @@ private:
 
 class Alloca : public Instruction {
 public:
-    [[nodiscard]] inline static std::shared_ptr<Alloca> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                               const std::shared_ptr<Type> &content_type,
-                                                               std::string name = "");
+    [[nodiscard]] static std::shared_ptr<Alloca> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                        const std::shared_ptr<Type> &content_type,
+                                                        std::string name = "");
 
     std::string to_string() const override;
 
@@ -150,9 +168,9 @@ private:
 
 class Load : public Instruction {
 public:
-    [[nodiscard]] inline static std::shared_ptr<Load> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                             const std::shared_ptr<Value> &addr,
-                                                             std::string name = "");
+    [[nodiscard]] static std::shared_ptr<Load> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                      const std::shared_ptr<Value> &addr,
+                                                      std::string name = "");
 
     std::string to_string() const override;
 
@@ -165,10 +183,10 @@ private:
 
 class Store : public Instruction {
 public:
-    [[nodiscard]] inline static std::shared_ptr<Store> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                              const std::shared_ptr<Value> &val,
-                                                              const std::shared_ptr<Value> &addr,
-                                                              std::string name = "");
+    [[nodiscard]] static std::shared_ptr<Store> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                       const std::shared_ptr<Value> &val,
+                                                       const std::shared_ptr<Value> &addr,
+                                                       std::string name = "");
 
     std::string to_string() const override;
 
@@ -183,11 +201,11 @@ public:
     friend ICmpType operator~(ICmpType cmp_type);
 
 public:
-    [[nodiscard]] inline static std::shared_ptr<ICmp> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                             ICmpType cmp_type,
-                                                             const std::shared_ptr<Value> &left,
-                                                             const std::shared_ptr<Value> &right,
-                                                             std::string name = "");
+    [[nodiscard]] static std::shared_ptr<ICmp> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                      ICmpType cmp_type,
+                                                      const std::shared_ptr<Value> &left,
+                                                      const std::shared_ptr<Value> &right,
+                                                      std::string name = "");
 
     std::string to_string() const override;
 
@@ -210,11 +228,11 @@ public:
     friend FCmpType operator~(FCmpType cmp_type);
 
 public:
-    [[nodiscard]] inline static std::shared_ptr<FCmp> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                             FCmpType cmp_type,
-                                                             const std::shared_ptr<Value> &left,
-                                                             const std::shared_ptr<Value> &right,
-                                                             std::string name = "");
+    [[nodiscard]] static std::shared_ptr<FCmp> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                      FCmpType cmp_type,
+                                                      const std::shared_ptr<Value> &left,
+                                                      const std::shared_ptr<Value> &right,
+                                                      std::string name = "");
 
     std::string to_string() const override;
 
@@ -228,10 +246,10 @@ private:
 
 class Call : public Instruction {
 public:
-    [[nodiscard]] inline static std::shared_ptr<Call> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                             const std::shared_ptr<Function> &function,
-                                                             const std::vector<std::shared_ptr<Value>> &args,
-                                                             std::string name = "");
+    [[nodiscard]] static std::shared_ptr<Call> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                      const std::shared_ptr<Function> &function,
+                                                      const std::vector<std::shared_ptr<Value>> &args,
+                                                      std::string name = "");
 
     std::string to_string() const override;
 
@@ -244,13 +262,12 @@ private:
 
 class Getelementptr : public Instruction {
 public:
-    [[nodiscard]] inline static std::shared_ptr<Getelementptr> create(
-        const std::shared_ptr<BasicBlock> &parent_block,
-        const std::shared_ptr<Value> &ptr,
-        const std::vector<std::shared_ptr<Value>> &indexes,
-        std::string name = "");
+    [[nodiscard]] static std::shared_ptr<Getelementptr> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                               const std::shared_ptr<Value> &ptr,
+                                                               const std::vector<std::shared_ptr<Value>> &indexes,
+                                                               std::string name = "");
 
-    std::string to_string() const override;
+    std::string to_string() const override { return "todo"; }
 
 private:
     explicit Getelementptr(const std::shared_ptr<BasicBlock> &parent_block,
