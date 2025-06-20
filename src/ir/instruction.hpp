@@ -2,6 +2,7 @@
 #define GEECEECEE_IR_INSTRUCTION_HPP
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "type.hpp"

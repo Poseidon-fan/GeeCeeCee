@@ -112,4 +112,11 @@ std::string BasicBlock::to_string() const {
     return res;
 }
 
+std::string ConstantInt::to_string() const {
+    std::string res = "constant ";
+    res += type->to_string();
+    res += " " + std::to_string(val);
+    return res;
+}
+
 }  // namespace ir

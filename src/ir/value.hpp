@@ -163,6 +163,8 @@ class ConstantInt : public Constant {
 public:
     ConstantInt(const std::shared_ptr<Type> &type, int val, std::string name = "")
         : Constant(type, std::move(name)), val(val) {}
+    int get_val() { return val; }
+    std::string to_string() const override;
 
 private:
     int val;

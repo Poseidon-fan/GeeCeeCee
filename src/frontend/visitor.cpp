@@ -50,31 +50,6 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::CONST_DEF, GlobalVariab
 }
 
 template <>
-std::shared_ptr<Argument> Visitor::visit<NodeType::FUNC_F_PARAM, Argument, false>(ASTNodePtr &func_f_param) {
-    // FuncFParam -> BType Ident ['[' ']' {'[' Exp ']'}]
-    logger::INFO("visit FUNC_F_PARAM");
-    return nullptr;
-}
-
-template <>
-std::list<std::shared_ptr<Argument>> Visitor::visit<NodeType::FUNC_F_PARAMS, Argument, true>(
-    ASTNodePtr &func_f_params) {
-    // FuncFParams -> FuncFParam {',' FuncFParam}
-    const auto &children = func_f_params->get_children();
-    std::list<std::shared_ptr<Argument>> result_list;
-
-    for (auto it = children.begin(); it != children.end(); ++it) {
-        // if type of it is ASTNodePtr, then it is a FuncFParam
-        if (std::holds_alternative<ASTNodePtr>(*it)) {
-            const auto &node = std::get<ASTNodePtr>(*it);
-            result_list.push_back(visit<NodeType::FUNC_F_PARAM, Argument, false>(const_cast<ASTNodePtr &>(node)));
-        }
-    }
-
-    return result_list;
-}
-
-template <>
 std::shared_ptr<Instruction> Visitor::visit<NodeType::ADD_EXP, Instruction, false>(ASTNodePtr &add_exp) {
     // AddExp -> MulExp {('+' | '-') MulExp}
     logger::INFO("visit ADD_EXP");
@@ -82,9 +57,28 @@ std::shared_ptr<Instruction> Visitor::visit<NodeType::ADD_EXP, Instruction, fals
 }
 
 template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::ADD_EXP, Constant, false>(ASTNodePtr &add_exp) {
+    // AddExp -> MulExp {('+' | '-') MulExp}
+    logger::INFO("visit ADD_EXP");
+    return std::make_shared<ConstantInt>(IntegerType::get(32), 0);
+}
+
+template <>
 std::shared_ptr<Value> Visitor::visit<NodeType::EXP, Value, false>(ASTNodePtr &exp) {
     // Exp -> AddExp
     return visit<NodeType::ADD_EXP, Instruction, false>(std::get<ASTNodePtr>(exp->get_children().front()));
+}
+
+template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::EXP, Constant, false>(ASTNodePtr &const_exp) {
+    // Exp -> AddExp
+    return visit<NodeType::ADD_EXP, Constant, false>(std::get<ASTNodePtr>(const_exp->get_children().front()));
+}
+
+template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::CONST_EXP, Constant, false>(ASTNodePtr &const_exp) {
+    // ConstExp -> Exp
+    return visit<NodeType::EXP, Constant, false>(std::get<ASTNodePtr>(const_exp->get_children().front()));
 }
 
 template <>
@@ -121,7 +115,7 @@ std::shared_ptr<Value> Visitor::visit<NodeType::STMT, Value, false>(ASTNodePtr &
             logger::INFO("visit LVal Stmt");
         } else if (child->get_type() == NodeType::EXP) {
             // [Exp] ';'
-            return visit<NodeType::EXP, Instruction, false>(child);
+            return visit<NodeType::EXP, Value, false>(child);
         } else if (child->get_type() == NodeType::BLOCK) {
             // Block
             return visit<NodeType::BLOCK, BasicBlock, false>(child);
@@ -165,10 +159,10 @@ std::shared_ptr<Value> Visitor::visit<NodeType::STMT, Value, false>(ASTNodePtr &
 }
 
 template <>
-std::shared_ptr<Value> Visitor::visit<NodeType::DECL, Value, false>(ASTNodePtr &decl) {
+std::list<std::shared_ptr<Value>> Visitor::visit<NodeType::DECL, Value, true>(ASTNodePtr &decl) {
     // Decl -> ConstDecl | VarDecl
     logger::INFO("visit Local Decl");
-    return nullptr;
+    return {};
 }
 
 template <>
@@ -196,6 +190,80 @@ std::shared_ptr<Value> Visitor::visit<NodeType::BLOCK_ITEM, Value, false>(ASTNod
     // clang-format on
 
     return nullptr;
+}
+
+template <>
+std::shared_ptr<Argument> Visitor::visit<NodeType::FUNC_F_PARAM, Argument, false>(ASTNodePtr &func_f_param) {
+    // FuncFParam -> BType Ident ['[' ']' {'[' Exp ']'}]
+    std::string arg_name;
+    std::shared_ptr<Type> arg_type;
+    std::list<std::shared_ptr<ConstantInt>> dims;
+    bool is_array = false;
+
+    // clang-format off
+    func_f_param->for_each_child([this, &arg_type, &arg_name, &dims, &is_array](auto &&child) {
+        std::visit(overloaded{
+            [this, &arg_type, &dims](ASTNodePtr &node) {
+                if (node->get_type() == NodeType::B_TYPE) {
+                    // BType
+                    arg_type = parse_type(node);
+                }else if (node->get_type() == NodeType::EXP) {
+                    // Exp
+                    auto exp = std::dynamic_pointer_cast<ConstantInt>(visit<NodeType::EXP, Constant, false>(node));
+                    dims.push_back(exp);
+                }
+            },
+            [&arg_name, &is_array](TokenPtr &token) {
+                if (token->get_type() == token_type::TokenType::IDENFR) {
+                    arg_name = token->get_content();
+                }else if (token->get_type() == token_type::TokenType::LBRACK) {
+                    // '['
+                    is_array = true;
+                }
+            }},
+            child);
+    });
+    // clang-format on
+
+    if (arg_name.empty() || !arg_type) {
+        logger::ERROR("[Visitor::visit] Incomplete FUNC_F_PARAM node");
+        return nullptr;
+    }
+
+    if (is_array) {
+        for (auto &dim : dims) {
+            arg_type = ArrayType::get(arg_type, dim->get_val());
+        }
+        // TODO: check
+        arg_type = PointerType::get(arg_type);
+    }
+
+    return std::make_shared<Argument>(arg_type, arg_name);
+}
+
+template <>
+std::list<std::shared_ptr<Argument>> Visitor::visit<NodeType::FUNC_F_PARAMS, Argument, true>(
+    ASTNodePtr &func_f_params) {
+    // FuncFParams -> FuncFParam {',' FuncFParam}
+    std::list<std::shared_ptr<Argument>> result_list;
+
+    // clang-format off
+    func_f_params->for_each_child([this, &result_list](auto &&child) {
+        std::visit(overloaded{
+            [this, &result_list](ASTNodePtr &node) {
+                result_list.push_back(visit<NodeType::FUNC_F_PARAM, Argument, false>(node));
+            },
+            [](TokenPtr &token) {
+                if (token->get_type() != token_type::TokenType::COMMA) {
+                    logger::ERROR("[Visitor::visit] Unexpected token type: ", token->get_type(), " when visiting FUNC_F_PARAMS");
+                    __builtin_unreachable();
+                }
+            }
+        }, child);
+    });
+    // clang-format on
+
+    return result_list;
 }
 
 template <>
@@ -249,7 +317,7 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, 
 
     // 'const'
     if (std::holds_alternative<TokenPtr>(children[0])) {
-        const TokenPtr &token = std::get<TokenPtr>(children[0]);
+        const auto &token = std::get<TokenPtr>(children[0]);
         if (token->get_type() != token_type::TokenType::CONSTTK) {
             logger::ERROR("[Visitor::visit] Expected CONSTTK token, but got ", token->get_type());
             __builtin_unreachable();
@@ -263,7 +331,7 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, 
     for (size_t i = 2; i < children.size(); i += 2) {
         const auto &child = children[i];
         if (std::holds_alternative<ASTNodePtr>(child)) {
-            const ASTNodePtr &node = std::get<ASTNodePtr>(child);
+            const auto &node = std::get<ASTNodePtr>(child);
             if (node->get_type() == NodeType::CONST_DEF) {
                 auto global_var =
                     this->visit<NodeType::CONST_DEF, GlobalVariable, false>(const_cast<ASTNodePtr &>(node));
@@ -295,7 +363,7 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, Gl
     for (size_t i = 1; i < children.size(); i += 2) {
         auto &child = children[i];
         if (std::holds_alternative<ASTNodePtr>(child)) {
-            ASTNodePtr &node = std::get<ASTNodePtr>(child);
+            auto &node = std::get<ASTNodePtr>(child);
             if (node->get_type() == NodeType::VAR_DEF) {
                 auto global_var = this->visit<NodeType::VAR_DEF, GlobalVariable, false>(node);
                 if (global_var) {
