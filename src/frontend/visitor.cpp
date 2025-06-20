@@ -107,53 +107,103 @@ std::shared_ptr<BasicBlock> Visitor::visit<NodeType::BLOCK, BasicBlock, false>(A
 }
 
 template <>
-std::shared_ptr<Value> Visitor::visit<NodeType::STMT, Value, false>(ASTNodePtr &stmt) {
-    if (std::holds_alternative<ASTNodePtr>(stmt->get_children().front())) {
-        auto &child = std::get<ASTNodePtr>(stmt->get_children().front());
-        if (child->get_type() == NodeType::LVAL) {
-            // LVal '=' Exp ';'
-            logger::INFO("visit LVal Stmt");
-        } else if (child->get_type() == NodeType::EXP) {
-            // [Exp] ';'
-            return visit<NodeType::EXP, Value, false>(child);
-        } else if (child->get_type() == NodeType::BLOCK) {
-            // Block
-            return visit<NodeType::BLOCK, BasicBlock, false>(child);
-        } else {
-            logger::ERROR("[Visitor::visit] Unexpected node type: ", child->get_type(), " when visiting Stmt");
-        }
-    } else {
-        auto &child = std::get<TokenPtr>(stmt->get_children().front());
-        if (child->get_type() == token_type::TokenType::IFTK) {
-            // 'if' '( Cond ')' Stmt [ 'else' Stmt ]
-            logger::INFO("visit If Stmt");
-        } else if (child->get_type() == token_type::TokenType::WHILETK) {
-            // 'while' '(' Cond ')' Stmt
-            logger::INFO("visit While Stmt");
-        } else if (child->get_type() == token_type::TokenType::BREAKTK) {
-            // 'break' ';'
-            logger::INFO("visit Break Stmt");
-        } else if (child->get_type() == token_type::TokenType::CONTINUETK) {
-            // 'continue' ';'
-            logger::INFO("visit Continue Stmt");
-        } else if (child->get_type() == token_type::TokenType::RETURNTK) {
-            // 'return' Exp ';'
-            if (std::holds_alternative<ASTNodePtr>(stmt->get_children().back())) {
-                auto &exp = std::get<ASTNodePtr>(stmt->get_children().back());
-                auto exp_value = visit<NodeType::EXP, Value, false>(exp);
+std::shared_ptr<Value> Visitor::visit<NodeType::LVAL_STMT, Value, false>(ASTNodePtr &lval_stmt) {
+    // LValStmt -> LVal '=' AddExp
+    logger::INFO("visit LVAL_STMT");
+    return nullptr;
+}
 
-                // convert exp_value to function type
-                auto cur_func_type = cur_function->get_type();
-                auto converted_value = make_conversion(exp_value, cur_func_type, cur_basic_block);
+template <>
+std::shared_ptr<Value> Visitor::visit<NodeType::EXP_STMT, Value, false>(ASTNodePtr &exp_stmt) {
+    // ExpStmt -> [Exp] ';'
+    logger::INFO("visit EXP_STMT");
+    return nullptr;
+}
 
-                return Ret::create(cur_basic_block, converted_value);
-            }
-            // 'return' ';'
-            return Ret::create(cur_basic_block);
-        } else {
-            logger::ERROR("[Visitor::visit] Unexpected token type: ", child->get_type(), " when visiting Stmt");
-        }
+template <>
+std::shared_ptr<Value> Visitor::visit<NodeType::BLOCK_STMT, Value, false>(ASTNodePtr &block_stmt) {
+    // BlockStmt -> Block
+    return visit<NodeType::BLOCK, BasicBlock, false>(std::get<ASTNodePtr>(block_stmt->get_children().front()));
+}
+
+template <>
+std::shared_ptr<Value> Visitor::visit<NodeType::IF_STMT, Value, false>(ASTNodePtr &if_stmt) {
+    // IfStmt -> 'if' '(' Exp ')' Stmt [else Stmt]
+    logger::INFO("visit IF_STMT");
+    return nullptr;
+}
+
+template <>
+std::shared_ptr<Value> Visitor::visit<NodeType::WHILE_STMT, Value, false>(ASTNodePtr &while_stmt) {
+    // WhileStmt -> 'while' '(' Exp ')' Stmt
+    logger::INFO("visit WHILE_STMT");
+    return nullptr;
+}
+
+template <>
+std::shared_ptr<Value> Visitor::visit<NodeType::BREAK_STMT, Value, false>(ASTNodePtr &break_stmt) {
+    // BreakStmt -> 'break' ';'
+    logger::INFO("visit BREAK_STMT");
+    return nullptr;
+}
+
+template <>
+std::shared_ptr<Value> Visitor::visit<NodeType::CONTINUE_STMT, Value, false>(ASTNodePtr &continue_stmt) {
+    // ContinueStmt -> 'continue' ';'
+    logger::INFO("visit CONTINUE_STMT");
+    return nullptr;
+}
+
+template <>
+std::shared_ptr<Value> Visitor::visit<NodeType::RETURN_STMT, Value, false>(ASTNodePtr &return_stmt) {
+    // ReturnStmt -> 'return' Exp ';'
+    if (std::holds_alternative<ASTNodePtr>(return_stmt->get_children().back())) {
+        auto &exp = std::get<ASTNodePtr>(return_stmt->get_children().back());
+        auto exp_value = visit<NodeType::EXP, Value, false>(exp);
+
+        // convert exp_value to function type
+        auto cur_func_type = cur_function->get_type();
+        auto converted_value = make_conversion(exp_value, cur_func_type, cur_basic_block);
+
+        return Ret::create(cur_basic_block, converted_value);
     }
+    // 'return' ';'
+    return Ret::create(cur_basic_block);
+}
+
+template <>
+std::shared_ptr<Value> Visitor::visit<NodeType::STMT, Value, false>(ASTNodePtr &stmt) {
+    // clang-format off
+    stmt->for_each_child([this](auto &&child) {
+        std::visit(overloaded{
+            [this](ASTNodePtr &node) {
+                if (node->get_type() == NodeType::LVAL_STMT) {
+                    visit<NodeType::LVAL_STMT, Value, false>(node);
+                } else if (node->get_type() == NodeType::EXP_STMT) {
+                    visit<NodeType::EXP_STMT, Value, false>(node);
+                } else if (node->get_type() == NodeType::BLOCK_STMT) {
+                    visit<NodeType::BLOCK_STMT, Value, false>(node);
+                } else if (node->get_type() == NodeType::IF_STMT) {
+                    visit<NodeType::IF_STMT, Value, false>(node);
+                } else if (node->get_type() == NodeType::WHILE_STMT) {
+                    visit<NodeType::WHILE_STMT, Value, false>(node);
+                } else if (node->get_type() == NodeType::BREAK_STMT) {
+                    visit<NodeType::BREAK_STMT, Value, false>(node);
+                } else if (node->get_type() == NodeType::CONTINUE_STMT) {
+                    visit<NodeType::CONTINUE_STMT, Value, false>(node);
+                } else if (node->get_type() == NodeType::RETURN_STMT) {
+                    visit<NodeType::RETURN_STMT, Value, false>(node);
+                } else {
+                    logger::ERROR("[Visitor::visit] Unexpected node type: ", node->get_type(), " when visiting Stmt");
+                    __builtin_unreachable();
+                }
+            },
+            [](TokenPtr &token) {
+                logger::ERROR("[Visitor::visit] Unexpected token type: ", token->get_type(), " when visiting Stmt");
+                    __builtin_unreachable();
+            }
+        }, child);
+    });
 
     return nullptr;
 }
@@ -207,7 +257,7 @@ std::shared_ptr<Argument> Visitor::visit<NodeType::FUNC_F_PARAM, Argument, false
                 if (node->get_type() == NodeType::B_TYPE) {
                     // BType
                     arg_type = parse_type(node);
-                }else if (node->get_type() == NodeType::EXP) {
+                } else if (node->get_type() == NodeType::EXP) {
                     // Exp
                     auto exp = std::dynamic_pointer_cast<ConstantInt>(visit<NodeType::EXP, Constant, false>(node));
                     dims.push_back(exp);
@@ -216,7 +266,7 @@ std::shared_ptr<Argument> Visitor::visit<NodeType::FUNC_F_PARAM, Argument, false
             [&arg_name, &is_array](TokenPtr &token) {
                 if (token->get_type() == token_type::TokenType::IDENFR) {
                     arg_name = token->get_content();
-                }else if (token->get_type() == token_type::TokenType::LBRACK) {
+                } else if (token->get_type() == token_type::TokenType::LBRACK) {
                     // '['
                     is_array = true;
                 }

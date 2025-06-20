@@ -69,18 +69,35 @@ const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
     // BlockItem -> Decl | Stmt
     {NodeType::BLOCK_ITEM, NODE(DECL) | NODE(STMT)},
 
-    // Stmt -> LVal '=' Exp ';' | [Exp] ';' | Block
-    // | 'if' '( Cond ')' Stmt [ 'else' Stmt ]
-    // | 'while' '(' Cond ')' Stmt
-    // | 'break' ';' | 'continue' ';'
-    // | 'return' [Exp] ';'
+    // Stmt -> LValStmt | ExpStmt | BlockStmt | IfStmt | WhileStmt | BreakStmt | ContinueStmt | ReturnStmt
     {NodeType::STMT,
-     (NODE(LVAL) + TOKEN(ASSIGN) + NODE(EXP) + TOKEN(SEMICN)) | ((NODE(EXP)) * OPTION + TOKEN(SEMICN)) | (NODE(BLOCK)) |
-         (TOKEN(IFTK) + TOKEN(LPARENT) + NODE(COND) + TOKEN(RPARENT) + NODE(STMT) +
-          (TOKEN(ELSETK) + NODE(STMT)) * OPTION) |
-         (TOKEN(WHILETK) + TOKEN(LPARENT) + NODE(COND) + TOKEN(RPARENT) + NODE(STMT)) |
-         (TOKEN(BREAKTK) + TOKEN(SEMICN)) | (TOKEN(CONTINUETK) + TOKEN(SEMICN)) |
-         (TOKEN(RETURNTK) + (NODE(EXP)) * OPTION + TOKEN(SEMICN))},
+     NODE(LVAL_STMT) | NODE(EXP_STMT) | NODE(BLOCK_STMT) | NODE(IF_STMT) | NODE(WHILE_STMT) | NODE(BREAK_STMT) |
+         NODE(CONTINUE_STMT) | NODE(RETURN_STMT)},
+
+    // LValStmt -> LVal '=' Exp ';'
+    {NodeType::LVAL_STMT, NODE(LVAL) + TOKEN(ASSIGN) + NODE(EXP) + TOKEN(SEMICN)},
+
+    // ExpStmt -> [Exp] ';'
+    {NodeType::EXP_STMT, (NODE(EXP)) * OPTION + TOKEN(SEMICN)},
+
+    // BlockStmt -> Block
+    {NodeType::BLOCK_STMT, NODE(BLOCK)},
+
+    // IfStmt -> 'if' '( Cond ')' Stmt [ 'else' Stmt ]
+    {NodeType::IF_STMT,
+     TOKEN(IFTK) + TOKEN(LPARENT) + NODE(COND) + TOKEN(RPARENT) + NODE(STMT) + (TOKEN(ELSETK) + NODE(STMT)) * OPTION},
+
+    // WhileStmt -> 'while' '(' Cond ')' Stmt
+    {NodeType::WHILE_STMT, TOKEN(WHILETK) + TOKEN(LPARENT) + NODE(COND) + TOKEN(RPARENT) + NODE(STMT)},
+
+    // BreakStmt -> 'break' ';'
+    {NodeType::BREAK_STMT, TOKEN(BREAKTK) + TOKEN(SEMICN)},
+
+    // ContinueStmt -> 'continue' ';'
+    {NodeType::CONTINUE_STMT, TOKEN(CONTINUETK) + TOKEN(SEMICN)},
+
+    // ReturnStmt -> 'return' [Exp] ';'
+    {NodeType::RETURN_STMT, TOKEN(RETURNTK) + (NODE(EXP)) * OPTION + TOKEN(SEMICN)},
 
     // Exp -> AddExp
     {NodeType::EXP, NODE(ADD_EXP)},
