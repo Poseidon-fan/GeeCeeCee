@@ -2,8 +2,11 @@
 
 #include <memory>
 #include <ostream>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
+
+#include "../log.hpp"
 namespace ir {
 std::ostream &operator<<(std::ostream &os, const Type &type) {
     os << type.to_string();
@@ -17,6 +20,11 @@ std::shared_ptr<VoidType> VoidType::get() {
 
 std::shared_ptr<LabelType> LabelType::get() {
     static std::shared_ptr<LabelType> instance(new LabelType());
+    return instance;
+}
+
+std::shared_ptr<PlaceholderType> PlaceholderType::get() {
+    static std::shared_ptr<PlaceholderType> instance(new PlaceholderType());
     return instance;
 }
 
@@ -91,6 +99,11 @@ std::string PointerType::to_string() const { return reference_type->to_string() 
 
 std::string ArrayType::to_string() const {
     return "[" + std::to_string(size) + " x " + element_type->to_string() + "]";
+}
+
+std::string PlaceholderType::to_string() const {
+    logger::ERROR("[PlaceholderType::to_string] placeholder type can not be accessed");
+    throw std::runtime_error("placeholder type can not be accessed");
 }
 
 }  // namespace ir

@@ -22,10 +22,10 @@ class Constant;
 class Value {
 public:
     std::shared_ptr<Type> get_type() { return type; }
-
     void add_user(std::shared_ptr<User> user);
-
     std::string get_name() { return name; }
+    void set_name(std::string name) { this->name = std::move(name); }
+    void set_type(const std::shared_ptr<Type> &type) { this->type = type; }
 
 public:
     virtual std::string to_string() const = 0;
@@ -66,6 +66,11 @@ public:
     Function(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
     void add_arguments(std::list<std::shared_ptr<Argument>> arguments);
     void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block);
+    void set_arguments(std::vector<std::shared_ptr<Argument>> &&arguments) { this->arguments = arguments; }
+    std::vector<std::shared_ptr<Argument>> &get_arguments() { return arguments; }
+    void set_basic_blocks(std::vector<std::shared_ptr<BasicBlock>> &&basic_blocks) {
+        this->basic_blocks = basic_blocks;
+    }
 
     std::string to_string() const override;
 
@@ -105,6 +110,9 @@ private:
 // LLVM BasicBlock
 class BasicBlock : public Value {
 public:
+    void add_instructions(std::list<std::shared_ptr<Instruction>> instructions) {
+        this->instructions.insert(this->instructions.end(), instructions.begin(), instructions.end());
+    }
     explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
         : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
 

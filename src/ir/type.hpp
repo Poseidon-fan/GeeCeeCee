@@ -12,7 +12,7 @@ namespace ir {
 // `Type` uses shared_ptr to manage its lifetime.
 class Type {
 public:
-    enum class TypeID { VOID_ID, LABEL_ID, INTEGER_ID, FLOAT_ID, FUNCTION_ID, POINTER_ID, ARRAY_ID };
+    enum class TypeID { VOID_ID, LABEL_ID, INTEGER_ID, FLOAT_ID, FUNCTION_ID, POINTER_ID, ARRAY_ID, PLACEHOLDER_ID };
 
 public:
     TypeID get_type_id() const { return id; }
@@ -103,6 +103,16 @@ private:
     int size;
     ArrayType(std::shared_ptr<Type> element_type, int size)
         : Type(TypeID::ARRAY_ID), element_type(std::move(element_type)), size(size) {}
+};
+
+// temp type, must be set later
+class PlaceholderType : public Type {
+public:
+    static std::shared_ptr<PlaceholderType> get();
+    std::string to_string() const override;
+
+private:
+    PlaceholderType() : Type(TypeID::PLACEHOLDER_ID) {}
 };
 
 }  // namespace ir

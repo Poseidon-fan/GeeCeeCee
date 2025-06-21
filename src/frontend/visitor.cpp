@@ -1,8 +1,11 @@
 #include "visitor.hpp"
 
+#include <list>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <variant>
+#include <vector>
 
 #include "../util.hpp"
 #include "ast.hpp"
@@ -82,15 +85,27 @@ std::shared_ptr<Constant> Visitor::visit<NodeType::CONST_EXP, Constant, false>(A
 }
 
 template <>
-std::shared_ptr<BasicBlock> Visitor::visit<NodeType::BLOCK, BasicBlock, false>(ASTNodePtr &block) {
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBlock, true>(ASTNodePtr &block) {
     // Block -> '{' {BlockItem} '}'
+    cur_basic_block = std::make_shared<BasicBlock>();
+    // alloca for function arguments
+    if (!func_arg_init) {
+        for (auto &arg : cur_function->get_arguments()) {
+            auto alloca = Alloca::create(cur_basic_block, arg->get_type(), "");  // TODO set name
+            auto store = Store::create(cur_basic_block, arg, alloca);
+            cur_basic_block->add_instructions({alloca, store});
+            // TODO insert argument to symbol table
+        }
+        func_arg_init = true;
+    }
 
+    std::list<std::shared_ptr<BasicBlock>> basic_block_list;
     // clang-format off
-    block->for_each_child([this](auto &&child) {
+    block->for_each_child([this, &basic_block_list](auto &&child) {
         std::visit(overloaded{
-            [this](ASTNodePtr &node) {
+            [this, &basic_block_list](ASTNodePtr &node) {
                 // BlockItem
-                visit<NodeType::BLOCK_ITEM, Value, false>(node);
+                // TODO
             },
             [](TokenPtr &token) {
                 if (token->get_type() != token_type::TokenType::LBRACE &&
@@ -102,8 +117,7 @@ std::shared_ptr<BasicBlock> Visitor::visit<NodeType::BLOCK, BasicBlock, false>(A
         }, child);
     });
     // clang-format on
-
-    return nullptr;
+    return basic_block_list;
 }
 
 template <>
@@ -216,33 +230,6 @@ std::list<std::shared_ptr<Value>> Visitor::visit<NodeType::DECL, Value, true>(AS
 }
 
 template <>
-std::shared_ptr<Value> Visitor::visit<NodeType::BLOCK_ITEM, Value, false>(ASTNodePtr &block_item) {
-    // BlockItem -> Decl | Stmt
-
-    // clang-format off
-    block_item->for_each_child([this](auto &&child) {
-        std::visit(overloaded{
-            [this](ASTNodePtr &node) {
-                if (node->get_type() == NodeType::DECL) {
-                    // Decl
-                    visit<NodeType::DECL, Value, true>(node);
-                } else {
-                    // Stmt
-                    visit<NodeType::STMT, Value, false>(node);
-                }
-            },
-            [](TokenPtr &token) {
-                logger::ERROR("[Visitor::visit] Unexpected token type: ", token->get_type(), " when visiting BlockItem");
-                __builtin_unreachable();
-            }
-        }, child);
-    });
-    // clang-format on
-
-    return nullptr;
-}
-
-template <>
 std::shared_ptr<Argument> Visitor::visit<NodeType::FUNC_F_PARAM, Argument, false>(ASTNodePtr &func_f_param) {
     // FuncFParam -> BType Ident ['[' ']' {'[' Exp ']'}]
     std::string arg_name;
@@ -321,42 +308,39 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
     // FuncDef -> FuncType Ident '(' [FuncFParams] ')' Block
     auto &children = func_def->get_children();
 
-    // FuncType -> 'void' | 'int' | 'float'
-    auto return_type = parse_type(std::get<ASTNodePtr>(children[0]));
-    auto func_type = FunctionType::get(return_type, std::vector<std::shared_ptr<Type>>());
+    // make a fake function type to initialize the function and insert to symbol table
+    // fill the func type after construct the arguments
+    const auto func_name = std::get<TokenPtr>(children[1])->get_content();
+    cur_function = std::make_shared<Function>(PlaceholderType::get(), func_name);
+    symbol_table.insert(func_name, SymbolType::FUNC, cur_function);
 
-    // Ident
-    auto func_name = std::get<TokenPtr>(children[1])->get_content();
-
-    // add function
-    auto func = std::make_shared<Function>(func_type, func_name);
-    cur_function = func;
-    symbol_table.insert(func_name, SymbolType::FUNC, func);
-
-    // add basic block
-    auto basic_block = std::make_shared<BasicBlock>(cur_function);
-    cur_function->add_basic_block(basic_block);
-    cur_basic_block = basic_block;
+    // visit arguments
+    auto arguments = children.size() == 6
+                         ? visit<NodeType::FUNC_F_PARAMS, Argument, true>(std::get<ASTNodePtr>(children[3]))
+                         : std::list<std::shared_ptr<Argument>>();
+    // get param types
+    std::vector<std::shared_ptr<Type>> param_types;
+    param_types.reserve(arguments.size());
+    std::transform(
+        arguments.begin(), arguments.end(), std::back_inserter(param_types), [](auto &arg) { return arg->get_type(); });
+    const auto return_type = parse_type(std::get<ASTNodePtr>(children[0]));
+    const auto func_type = FunctionType::get(return_type, param_types);
+    cur_function->set_type(func_type);
+    cur_function->set_arguments(std::vector<std::shared_ptr<Argument>>(arguments.begin(), arguments.end()));
 
     // enter a new scope
     symbol_table.enter_scope();
-
-    // FuncFParams
-    if (std::holds_alternative<ASTNodePtr>(children[3])) {
-        auto &node = std::get<ASTNodePtr>(children[3]);
-        auto func_f_params = visit<NodeType::FUNC_F_PARAMS, Argument, true>(node);
-
-        func->add_arguments(func_f_params);
-    }
+    func_arg_init = false;
 
     // Block
-    const auto &block_node = std::get<ASTNodePtr>(children.back());
-    visit<NodeType::BLOCK, BasicBlock, false>(const_cast<ASTNodePtr &>(block_node));
+    auto basic_block_list = visit<NodeType::BLOCK, BasicBlock, true>(std::get<ASTNodePtr>(children.back()));
+    cur_function->set_basic_blocks(
+        std::vector<std::shared_ptr<BasicBlock>>(basic_block_list.begin(), basic_block_list.end()));
 
     // exit scope
     symbol_table.exit_scope();
 
-    return func;
+    return cur_function;
 }
 
 template <>
@@ -495,14 +479,17 @@ std::shared_ptr<Type> Visitor::parse_type(const ASTNodePtr &type_node) {
             return IntegerType::get(32);
         case token_type::TokenType::FLOATTK:
             return FloatType::get();
-        default:
+        case token_type::TokenType::VOIDTK:
             return VoidType::get();
+        default:
+            logger::ERROR("unexpected token type ", std::get<TokenPtr>(type_node->get_children().front())->get_type());
+            __builtin_unreachable();
     }
 }
 
-std::shared_ptr<Value> Visitor::make_conversion(std::shared_ptr<Value> from,
-                                                std::shared_ptr<Type> to,
-                                                std::shared_ptr<BasicBlock> basic_block) {
+std::shared_ptr<Value> Visitor::make_conversion(const std::shared_ptr<Value> &from,
+                                                const std::shared_ptr<Type> &to,
+                                                const std::shared_ptr<BasicBlock> &basic_block) {
     if (from->get_type() == to) {
         return from;
     }

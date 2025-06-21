@@ -53,16 +53,16 @@ private:
     // `value`: The type of the value returned by the visitor. It must be a type that inherits from `Value`.
     // `is_list`: A boolean flag indicating whether the returned value is a list.
     template <NodeType node_type, typename value, bool is_list>
-    auto visit(ASTNodePtr &)
+    [[nodiscard]] auto visit(ASTNodePtr &)
         -> std::enable_if_t<std::is_base_of_v<Value, value>,
                             std::conditional_t<is_list, std::list<std::shared_ptr<value>>, std::shared_ptr<value>>> {
         logger::ERROR("[Visitor::visit<", node_type, ">] method not implemented");
         __builtin_unreachable();
     }
     static std::shared_ptr<Type> parse_type(const ASTNodePtr &type_node);
-    static std::shared_ptr<Value> make_conversion(std::shared_ptr<Value> from,
-                                                  std::shared_ptr<Type> to,
-                                                  std::shared_ptr<BasicBlock> basic_block);
+    static std::shared_ptr<Value> make_conversion(const std::shared_ptr<Value> &from,
+                                                  const std::shared_ptr<Type> &to,
+                                                  const std::shared_ptr<BasicBlock> &basic_block);
 
 private:
     Module *module;
@@ -70,6 +70,7 @@ private:
     std::shared_ptr<BasicBlock> cur_basic_block;
     std::shared_ptr<Function> cur_function;
     std::shared_ptr<Type> cur_type;
+    bool func_arg_init;
 };
 }  // namespace frontend::visitor
 

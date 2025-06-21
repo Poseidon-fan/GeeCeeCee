@@ -33,6 +33,7 @@ int main(int argc, char *argv[]) {
     auto *module = new ir::Module();
     frontend::visitor::Visitor visitor(module);
     visitor.visit(comp_unit);
+    delete module;
 
     return 0;
 }
