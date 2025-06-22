@@ -80,6 +80,7 @@ using Token = token::Token;
 using ASTNodePtr = std::unique_ptr<ASTNode>;
 using TokenPtr = std::unique_ptr<Token>;
 using GrammarNode = std::variant<ASTNodePtr, TokenPtr>;
+using GrammarNodeIterator = std::vector<GrammarNode>::const_iterator;
 
 class ASTNode {
 public:

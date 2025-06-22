@@ -1,6 +1,7 @@
 #ifndef GEECEECEE_FRONTEND_VISITOR_HPP
 #define GEECEECEE_FRONTEND_VISITOR_HPP
 
+#include <cassert>
 #include <list>
 #include <memory>
 #include <optional>
@@ -63,6 +64,18 @@ private:
     static std::shared_ptr<Value> make_conversion(const std::shared_ptr<Value> &from,
                                                   const std::shared_ptr<Type> &to,
                                                   const std::shared_ptr<BasicBlock> &basic_block);
+
+    // calculate the type of a variable, based on `cur_b_type`
+    // pass an iterator range of `GrammarNode`
+    std::shared_ptr<Type> get_var_type(GrammarNodeIterator begin, GrammarNodeIterator end);
+
+    // calculate exp constant value
+    template <NodeType node_type, typename value_type>
+    auto cal_exp_val(const ASTNodePtr &) -> value_type {
+        static_assert(std::is_same_v<value_type, int> || std::is_same_v<value_type, float>);
+        logger::ERROR("[Visitor::cal_exp_val] unimplemented node type: ", node_type);
+        __builtin_unreachable();
+    }
 
     std::string gen_var_cnt();
     std::string gen_label_cnt();

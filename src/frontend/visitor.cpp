@@ -1,5 +1,7 @@
 #include "visitor.hpp"
 
+#include <__fwd/variant.h>
+
 #include <cstddef>
 #include <list>
 #include <memory>
@@ -11,7 +13,9 @@
 
 #include "../util.hpp"
 #include "ast.hpp"
+#include "token.hpp"
 
+// symbol tabel related function
 namespace frontend::symbol_table {
 void SymbolTable::enter_scope() {
     scopes.emplace_back(std::make_unique<std::unordered_map<std::string, SymbolContent>>());
@@ -40,6 +44,21 @@ void SymbolTable::insert(std::string name, SymbolType type, const std::shared_pt
 void SymbolTable::remove(const std::string &name) const { scopes.back()->erase(name); }
 }  // namespace frontend::symbol_table
 
+// cal exp value specializations
+namespace frontend::visitor {
+template <>
+int Visitor::cal_exp_val<NodeType::ADD_EXP, int>(const ASTNodePtr &node) {
+    return 10;
+}
+
+template <>
+int Visitor::cal_exp_val<NodeType::CONST_EXP, int>(const ASTNodePtr &node) {
+    return cal_exp_val<NodeType::ADD_EXP, int>(std::get<ASTNodePtr>(node->get_children().front()));
+}
+
+}  // namespace frontend::visitor
+
+// Visitor::visit specializations
 namespace frontend::visitor {
 
 template <>
@@ -140,48 +159,9 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::STMT, Instructi
 template <>
 std::shared_ptr<Argument> Visitor::visit<NodeType::FUNC_F_PARAM, Argument, false>(ASTNodePtr &func_f_param) {
     // FuncFParam -> BType Ident ['[' ']' {'[' Exp ']'}]
-    std::string arg_name;
-    std::shared_ptr<Type> arg_type;
-    std::list<std::shared_ptr<ConstantInt>> dims;
-    bool is_array = false;
-
-    // clang-format off
-    func_f_param->for_each_child([this, &arg_type, &arg_name, &dims, &is_array](auto &&child) {
-        std::visit(overloaded{
-            [this, &arg_type, &dims](ASTNodePtr &node) {
-                if (node->get_type() == NodeType::B_TYPE) {
-                    // BType
-                    arg_type = parse_type(node);
-                } else if (node->get_type() == NodeType::EXP) {
-                    // Exp
-                    auto exp = std::dynamic_pointer_cast<ConstantInt>(visit<NodeType::EXP, Constant, false>(node));
-                    dims.push_back(exp);
-                }
-            },
-            [&arg_name, &is_array](TokenPtr &token) {
-                if (token->get_type() == token_type::TokenType::IDENFR) {
-                    arg_name = token->get_content();
-                } else if (token->get_type() == token_type::TokenType::LBRACK) {
-                    // '['
-                    is_array = true;
-                }
-            }},
-            child);
-    });
-    // clang-format on
-
-    if (arg_name.empty() || !arg_type) {
-        logger::ERROR("[Visitor::visit] Incomplete FUNC_F_PARAM node");
-        return nullptr;
-    }
-
-    if (is_array) {
-        for (auto &dim : dims) {
-            arg_type = ArrayType::get(arg_type, dim->get_val());
-        }
-        // TODO: check
-        arg_type = PointerType::get(arg_type);
-    }
+    cur_b_type = parse_type(std::get<ASTNodePtr>(func_f_param->get_children().front()));
+    std::string arg_name = std::get<TokenPtr>(func_f_param->get_children()[1])->get_content();
+    auto arg_type = get_var_type(func_f_param->get_children().begin() + 2, func_f_param->get_children().end());
 
     return std::make_shared<Argument>(arg_type, arg_name);
 }
@@ -319,6 +299,7 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::DECL, Global
 }
 }  // namespace frontend::visitor
 
+// other helper function
 namespace frontend::visitor {
 void Visitor::visit(const ASTNodePtr &comp_unit) {
     // clang-format off
@@ -381,6 +362,21 @@ std::shared_ptr<Value> Visitor::make_conversion(const std::shared_ptr<Value> &fr
         logger::ERROR("[Visitor::make_conversion] conversion from ", from->get_type(), " to ", to, " is not supported");
         __builtin_unreachable();
     }
+}
+
+std::shared_ptr<Type> Visitor::get_var_type(GrammarNodeIterator begin, GrammarNodeIterator end) {
+    auto res = cur_b_type;
+    for (auto it = std::reverse_iterator(end); it != std::reverse_iterator(begin); ++it) {
+        const auto &grammar_node = *it;
+        if (!std::holds_alternative<TokenPtr>(grammar_node)) continue;
+        if (std::get<TokenPtr>(grammar_node)->get_type() == token_type::TokenType::RBRACK) continue;
+        if (const auto &exp = *(it - 1); std::holds_alternative<TokenPtr>(exp)) {
+            res = PointerType::get(res);
+        } else {
+            res = ArrayType::get(res, cal_exp_val<NodeType::CONST_EXP, int>(std::get<ASTNodePtr>(exp)));
+        }
+    }
+    return res;
 }
 
 static int var_cnt = 0;
