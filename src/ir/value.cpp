@@ -83,7 +83,7 @@ void Function::add_basic_block(const std::shared_ptr<BasicBlock> &basic_block) {
 std::string Function::to_string() const {
     std::string res = "define ";
     res += std::dynamic_pointer_cast<FunctionType>(type)->get_return_type()->to_string();
-    res += " @" + name + "(";
+    res += " " + name + "(";
     for (size_t i = 0; i < arguments.size(); i++) {
         res += arguments[i]->to_string();
         if (i != arguments.size() - 1) {

@@ -64,6 +64,7 @@ constexpr const Visitor::VisitPattern LIST = Visitor::VisitPattern::LIST;
 constexpr const Visitor::VisitPattern SINGLE = Visitor::VisitPattern::SINGLE;
 const std::string VAR_NAME_PREFIX = "%var_";
 const std::string BASIC_BLOCK_NAME_PRFIX = "block_";
+const std::string FUNCTION_NAME_PREFIX = "@";
 
 template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBlock, LIST>(ASTNodePtr &block) {
@@ -208,7 +209,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(A
 
     // make a fake function type to initialize the function and insert to symbol table
     // fill the func type after construct the arguments
-    const auto func_name = std::get<TokenPtr>(children[1])->get_content();
+    const auto func_name = FUNCTION_NAME_PREFIX + std::get<TokenPtr>(children[1])->get_content();
     cur_function = std::make_shared<Function>(PlaceholderType::get(), func_name);
     symbol_table.insert(func_name, SymbolType::FUNC, cur_function);
 
