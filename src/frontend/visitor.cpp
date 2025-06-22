@@ -1,6 +1,5 @@
 #include "visitor.hpp"
 
-#include <cassert>
 #include <cstddef>
 #include <list>
 #include <memory>
@@ -216,6 +215,7 @@ template <>
 std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(ASTNodePtr &func_def) {
     // FuncDef -> FuncType Ident '(' [FuncFParams] ')' Block
     auto &children = func_def->get_children();
+    reset_cnt();
 
     // make a fake function type to initialize the function and insert to symbol table
     // fill the func type after construct the arguments
