@@ -257,33 +257,14 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, 
     ASTNodePtr &const_decl) {
     // ConstDecl -> 'const' BType ConstDef {',' ConstDef} ';'
     std::list<std::shared_ptr<GlobalVariable>> result_list;
-    const auto &children = const_decl->get_children();
-
-    // 'const'
-    if (std::holds_alternative<TokenPtr>(children[0])) {
-        const auto &token = std::get<TokenPtr>(children[0]);
-        if (token->get_type() != token_type::TokenType::CONSTTK) {
-            logger::ERROR("[Visitor::visit] Expected CONSTTK token, but got ", token->get_type());
-            __builtin_unreachable();
-        }
-    }
+    auto &children = const_decl->get_children();
 
     // BType
-    cur_type = parse_type(std::get<ASTNodePtr>(children[1]));
+    cur_b_type = parse_type(std::get<ASTNodePtr>(children[1]));
 
     // ConstDef
     for (size_t i = 2; i < children.size(); i += 2) {
-        const auto &child = children[i];
-        if (std::holds_alternative<ASTNodePtr>(child)) {
-            const auto &node = std::get<ASTNodePtr>(child);
-            if (node->get_type() == NodeType::CONST_DEF) {
-                auto global_var =
-                    this->visit<NodeType::CONST_DEF, GlobalVariable, false>(const_cast<ASTNodePtr &>(node));
-                if (global_var) {
-                    result_list.push_back(global_var);
-                }
-            }
-        }
+        result_list.push_back(visit<NodeType::CONST_DEF, GlobalVariable, false>(std::get<ASTNodePtr>(children[i])));
     }
 
     return result_list;
@@ -298,23 +279,10 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, Gl
 
     // BType
     const ASTNodePtr &b_type_node = std::get<ASTNodePtr>(children[0]);
-    if (b_type_node->get_type() != NodeType::B_TYPE) {
-        logger::ERROR("[Visitor::visit] Expected B_TYPE node, but got ", b_type_node->get_type());
-        __builtin_unreachable();
-    }
-    cur_type = parse_type(b_type_node);
+    cur_b_type = parse_type(b_type_node);
 
     for (size_t i = 1; i < children.size(); i += 2) {
-        auto &child = children[i];
-        if (std::holds_alternative<ASTNodePtr>(child)) {
-            auto &node = std::get<ASTNodePtr>(child);
-            if (node->get_type() == NodeType::VAR_DEF) {
-                auto global_var = this->visit<NodeType::VAR_DEF, GlobalVariable, false>(node);
-                if (global_var) {
-                    result_list.push_back(global_var);
-                }
-            }
-        }
+        result_list.push_back(visit<NodeType::VAR_DEF, GlobalVariable, false>(std::get<ASTNodePtr>(children[i])));
     }
     return result_list;
 }
@@ -331,9 +299,12 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::DECL, Global
                 if (node->get_type() == NodeType::CONST_DECL) {
                     auto const_vars = visit<NodeType::CONST_DECL, GlobalVariable, true>(node);
                     result_list.splice(result_list.end(), const_vars);
-                } else {
+                } else if (node->get_type() == NodeType::VAR_DECL) {
                     auto var_vars = visit<NodeType::VAR_DECL, GlobalVariable, true>(node);
                     result_list.splice(result_list.end(), var_vars);
+                } else {
+                    logger::ERROR("[Visitor::visit] unexpected node type ", node->get_type(), " in Decl");
+                    __builtin_unreachable();
                 }
             },
             [](const TokenPtr &token) {
