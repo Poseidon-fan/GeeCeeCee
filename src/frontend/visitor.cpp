@@ -62,19 +62,23 @@ int Visitor::cal_exp_val<NodeType::CONST_EXP, int>(const ASTNodePtr &node) {
 namespace frontend::visitor {
 constexpr const Visitor::VisitPattern LIST = Visitor::VisitPattern::LIST;
 constexpr const Visitor::VisitPattern SINGLE = Visitor::VisitPattern::SINGLE;
+const std::string VAR_NAME_PREFIX = "%var_";
+const std::string BASIC_BLOCK_NAME_PRFIX = "block_";
 
 template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBlock, LIST>(ASTNodePtr &block) {
     // Block -> '{' {BlockItem} '}'
     symbol_table.enter_scope();
-    cur_basic_block = std::make_shared<BasicBlock>(cur_function, gen_label_cnt());
+    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_NAME_PRFIX + gen_label_cnt());
     // alloca for function arguments
     if (!func_arg_init) {
         for (auto &arg : cur_function->get_arguments()) {
-            auto alloca = Alloca::create(cur_basic_block, arg->get_type(), gen_var_cnt());
+            auto alloca = Alloca::create(cur_basic_block, arg->get_type(), VAR_NAME_PREFIX + gen_var_cnt());
             auto store = Store::create(cur_basic_block, arg, alloca);
             cur_basic_block->add_instructions({alloca, store});
             symbol_table.insert(arg->get_name(), SymbolType::VAR, alloca);
+            // NOTE orginally, argument's name was set as token name, here allocating a new name for it
+            arg->set_name(VAR_NAME_PREFIX + gen_var_cnt());
         }
         func_arg_init = true;
     }
@@ -99,7 +103,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
                             cur_basic_block = nullptr;
                             basic_block_list.splice(basic_block_list.end(),
                                                     visit<NodeType::STMT, BasicBlock, LIST>(item));
-                            cur_basic_block = std::make_shared<BasicBlock>(cur_function, gen_label_cnt());
+                            cur_basic_block =
+                                std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_NAME_PRFIX + gen_label_cnt());
                         } else {
                             // otherwise, generate instructions in current scope
                             cur_basic_block->add_instructions(visit<NodeType::STMT, Instruction, LIST>(item));
@@ -166,7 +171,7 @@ std::shared_ptr<Argument> Visitor::visit<NodeType::FUNC_F_PARAM, Argument, SINGL
     auto arg_type = get_var_type(func_f_param->get_children().begin() + 2, func_f_param->get_children().end());
 
     // NOTE here, tne name of the argument is set to be orginal token name,
-    // it would be rewritten when first entry visit<BLOCK, BasicBlock, true>
+    // it would be rewritten when first entrying visit<BLOCK, BasicBlock, LIST>
     return std::make_shared<Argument>(arg_type, arg_name);
 }
 
