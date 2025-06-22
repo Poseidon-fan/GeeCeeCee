@@ -64,6 +64,10 @@ private:
                                                   const std::shared_ptr<Type> &to,
                                                   const std::shared_ptr<BasicBlock> &basic_block);
 
+    std::string gen_var_cnt();
+    std::string gen_label_cnt();
+    void reset_cnt();
+
 private:
     Module *module;
     SymbolTable symbol_table;

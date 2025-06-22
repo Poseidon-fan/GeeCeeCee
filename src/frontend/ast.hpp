@@ -16,7 +16,7 @@ namespace frontend::ast_type {
 enum class NodeType {
     COMP_UNIT, DECL, CONST_DECL, VAR_DECL, B_TYPE, CONST_DEF, CONST_INIT_VAL, VAR_DEF,
     FUNC_DEF, MAIN_FUNC_DEF, INIT_VAL, FUNC_TYPE, FUNC_F_PARAMS, FUNC_F_PARAM, BLOCK,
-    BLOCK_ITEM, STMT, LVAL_STMT, EXP_STMT, BLOCK_STMT, IF_STMT, WHILE_STMT, BREAK_STMT,
+    BLOCK_ITEM, STMT, ASSIGN_STMT, EXP_STMT, IF_STMT, WHILE_STMT, BREAK_STMT,
     CONTINUE_STMT, RETURN_STMT, EXP, COND, LVAL, PRIMARY_EXP, NUMBER, UNARY_EXP, UNARY_OP,
     FUNC_R_PARAMS, MUL_EXP, ADD_EXP, REL_EXP, EQ_EXP, LAND_EXP, LOR_EXP, CONST_EXP
 };
@@ -42,9 +42,8 @@ inline std::ostream &operator<<(std::ostream &os, const NodeType &type) {
         {NodeType::BLOCK, "Block"},
         {NodeType::BLOCK_ITEM, "BlockItem"},
         {NodeType::STMT, "Stmt"},
-        {NodeType::LVAL_STMT, "LValStmt"},
+        {NodeType::ASSIGN_STMT, "AssignStmt"},
         {NodeType::EXP_STMT, "ExpStmt"},
-        {NodeType::BLOCK_STMT, "BlockStmt"},
         {NodeType::IF_STMT, "IfStmt"},
         {NodeType::WHILE_STMT, "WhileStmt"},
         {NodeType::BREAK_STMT, "BreakStmt"},

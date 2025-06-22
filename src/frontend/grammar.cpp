@@ -69,19 +69,16 @@ const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
     // BlockItem -> Decl | Stmt
     {NodeType::BLOCK_ITEM, NODE(DECL) | NODE(STMT)},
 
-    // Stmt -> LValStmt | ExpStmt | BlockStmt | IfStmt | WhileStmt | BreakStmt | ContinueStmt | ReturnStmt
+    // Stmt -> LValStmt | ExpStmt | Block | IfStmt | WhileStmt | BreakStmt | ContinueStmt | ReturnStmt
     {NodeType::STMT,
-     NODE(LVAL_STMT) | NODE(EXP_STMT) | NODE(BLOCK_STMT) | NODE(IF_STMT) | NODE(WHILE_STMT) | NODE(BREAK_STMT) |
+     NODE(ASSIGN_STMT) | NODE(EXP_STMT) | NODE(BLOCK) | NODE(IF_STMT) | NODE(WHILE_STMT) | NODE(BREAK_STMT) |
          NODE(CONTINUE_STMT) | NODE(RETURN_STMT)},
 
-    // LValStmt -> LVal '=' Exp ';'
-    {NodeType::LVAL_STMT, NODE(LVAL) + TOKEN(ASSIGN) + NODE(EXP) + TOKEN(SEMICN)},
+    // AssignStmt -> LVal '=' Exp ';'
+    {NodeType::ASSIGN_STMT, NODE(LVAL) + TOKEN(ASSIGN) + NODE(EXP) + TOKEN(SEMICN)},
 
     // ExpStmt -> [Exp] ';'
     {NodeType::EXP_STMT, (NODE(EXP)) * OPTION + TOKEN(SEMICN)},
-
-    // BlockStmt -> Block
-    {NodeType::BLOCK_STMT, NODE(BLOCK)},
 
     // IfStmt -> 'if' '( Cond ')' Stmt [ 'else' Stmt ]
     {NodeType::IF_STMT,
