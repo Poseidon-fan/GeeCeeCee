@@ -47,8 +47,100 @@ void SymbolTable::remove(const std::string &name) const { scopes.back()->erase(n
 // cal exp value specializations
 namespace frontend::visitor {
 template <>
+int Visitor::cal_exp_val<NodeType::LVAL, int>(const ASTNodePtr &node) {
+    auto ident = symbol_table.lookup(std::get<TokenPtr>(node->get_children().front())->get_content());
+    return 777;
+}
+
+template <>
+int Visitor::cal_exp_val<NodeType::PRIMARY_EXP, int>(const ASTNodePtr &node) {
+    if (std::holds_alternative<TokenPtr>(node->get_children().front())) {
+        // '(' Exp ')'
+        return cal_exp_val<NodeType::EXP, int>(std::get<ASTNodePtr>(node->get_children()[1]));
+    }
+    auto &child = std::get<ASTNodePtr>(node->get_children().front());
+    if (child->get_type() == NodeType::NUMBER) {
+        auto &token = std::get<TokenPtr>(child->get_children().front());
+        return std::stoi(token->get_content());
+    }
+    return cal_exp_val<NodeType::LVAL, int>(child);
+}
+
+template <>
+int Visitor::cal_exp_val<NodeType::UNARY_EXP, int>(const ASTNodePtr &node) {
+    // UnaryExp -> Ident '(' [FuncRParams] ')' | PrimaryExp | UnaryOp UnaryExp
+    // here, function call can not be evaluated
+    // so, only consider PrimaryExp | UnaryOp UnaryExp
+    auto *first_node = std::get_if<ASTNodePtr>(&node->get_children().front());
+    if (first_node != nullptr && (*first_node)->get_type() == NodeType::UNARY_OP) {
+        auto op = std::get<TokenPtr>((*first_node)->get_children().front())->get_type();
+        auto rhs = cal_exp_val<NodeType::UNARY_EXP, int>(std::get<ASTNodePtr>(node->get_children()[1]));
+        if (op == token::TokenType::PLUS) {
+            return +rhs;
+        } else if (op == token::TokenType::MINU) {
+            return -rhs;
+        } else {
+            logger::ERROR("[Visitor::cal_exp_val<NodeType::UNARY_EXP, int>] unknown operator type, ", op);
+            __builtin_unreachable();
+        }
+    }
+    return cal_exp_val<NodeType::PRIMARY_EXP, int>(std::get<ASTNodePtr>(node->get_children().front()));
+}
+
+template <>
+int Visitor::cal_exp_val<NodeType::MUL_EXP, int>(const ASTNodePtr &node) {
+    int res = 1;
+    auto op = token_type::TokenType::MULT;
+    // clang-format off
+    node->for_each_child([this, &res, &op](auto &&child) {
+        std::visit(overloaded{
+            [&res, &op](const TokenPtr &token) {
+                op = token->get_type();
+            },
+            [&res, &op, this](const ASTNodePtr &node) {
+                auto rhs = cal_exp_val<NodeType::UNARY_EXP, int>(node);
+                if (op == token::TokenType::MULT) {
+                    res *= rhs;
+                } else if (op == token::TokenType::DIV) {
+                    res /= rhs;
+                } else if (op == token::TokenType::MOD) {
+                    res %= rhs;
+                } else {
+                    logger::ERROR("[Visitor::cal_exp_val<NodeType::ADD_EXP, int>] unknown operator type, ", op);
+                    __builtin_unreachable();
+                }
+            }
+        }, child);
+    });
+    // clang-format on
+    return res;
+}
+
+template <>
 int Visitor::cal_exp_val<NodeType::ADD_EXP, int>(const ASTNodePtr &node) {
-    return 10;
+    int res = 0;
+    auto op = token::TokenType::PLUS;
+    // clang-format off
+    node->for_each_child([this, &res, &op](auto &&child) {
+        std::visit(overloaded{
+            [&res, &op](const TokenPtr &token) {
+                op = token->get_type();
+            },
+            [&res, &op, this](const ASTNodePtr &node) {
+                auto rhs = cal_exp_val<NodeType::MUL_EXP, int>(node);
+                if (op == token::TokenType::PLUS) {
+                    res += rhs;
+                } else if (op == token::TokenType::MINU) {
+                    res -= rhs;
+                } else {
+                    logger::ERROR("[Visitor::cal_exp_val<NodeType::ADD_EXP, int>] unknown operator type, ", op);
+                    __builtin_unreachable();
+                }
+            }
+        }, child);
+    });
+    // clang-format on
+    return res;
 }
 
 template <>
