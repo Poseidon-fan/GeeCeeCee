@@ -110,7 +110,7 @@ template <>
 std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::RETURN_STMT, Instruction, true>(
     ASTNodePtr &return_stmt) {
     // ReturnStmt -> 'return' Exp ';'
-    if (std::holds_alternative<ASTNodePtr>(return_stmt->get_children().back())) {
+    if (return_stmt->get_children().size() == 3) {
         // TODO
         logger::WARN("return stmt with exp not implemented");
     }

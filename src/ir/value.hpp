@@ -17,6 +17,8 @@ class BasicBlock;
 class Instruction;
 class Constant;
 
+extern const std::string VAR_NAME_PREFIX;
+
 // LLVM Value, base class of all IR values
 // all other IR values inherit from this class
 class Value {

@@ -9,6 +9,10 @@
 
 #include "type.hpp"
 namespace ir {
+
+const std::string VAR_NAME_PREFIX = "%var_";
+const std::string BASICBLOCK_NAME_PREFIX = "block_";
+
 int Value::generate_id() {
     static int cnt = 0;
     return cnt++;
@@ -105,7 +109,7 @@ std::string GlobalVariable::to_string() const {
 std::string Argument::to_string() const { return type->to_string() + " " + name; }
 
 std::string BasicBlock::to_string() const {
-    std::string res = "block_" + name + ":\n";
+    std::string res = BASICBLOCK_NAME_PREFIX + name + ":\n";
     for (const auto &ins : instructions) {
         res += "\t" + ins->to_string() + "\n";
     }

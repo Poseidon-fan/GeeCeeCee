@@ -138,7 +138,7 @@ std::shared_ptr<Getelementptr> Getelementptr::create(const std::shared_ptr<Basic
                                                      const std::vector<std::shared_ptr<Value>> &indexes,
                                                      std::string name) {
     auto gep_type = ptr->get_type();
-    for (const auto &index : indexes) {
+    for (const auto &_ : indexes) {
         if (gep_type->get_type_id() == Type::TypeID::POINTER_ID) {
             gep_type = std::dynamic_pointer_cast<PointerType>(gep_type)->get_reference_type();
         } else if (gep_type->get_type_id() == Type::TypeID::ARRAY_ID) {
@@ -168,30 +168,31 @@ std::string Ret::to_string() const {
     } else {
         res += type->to_string();
         res += " ";
-        res += operands[0]->get_name();
+        res += VAR_NAME_PREFIX + operands[0]->get_name();
     }
     return res;
 }
 
 std::string Br::to_string() const {
-    if (!is_cond_branch()) return "br label " + operands[0]->get_name();
-    std::string res = "br i1" + operands[0]->get_name();
+    if (!is_cond_branch()) return "br label " + VAR_NAME_PREFIX + operands[0]->get_name();
+    std::string res = "br i1" + VAR_NAME_PREFIX + operands[0]->get_name();
     res += ", label ";
-    res += operands[1]->get_name();
+    res += VAR_NAME_PREFIX + operands[1]->get_name();
     res += ", label ";
-    res += operands[2]->get_name();
+    res += VAR_NAME_PREFIX + operands[2]->get_name();
     return res;
 }
 
-std::string FNeg::to_string() const { return name + " = fneg " + operands[0]->get_name(); }
+std::string FNeg::to_string() const { return name + " = fneg " + VAR_NAME_PREFIX + operands[0]->get_name(); }
 
 std::string Alloca::to_string() const {
-    return name + " = alloca " + std::dynamic_pointer_cast<PointerType>(type)->get_reference_type()->to_string();
+    return VAR_NAME_PREFIX + name + " = alloca " +
+           std::dynamic_pointer_cast<PointerType>(type)->get_reference_type()->to_string();
 }
 
 std::string Load::to_string() const {
     auto addr = operands[0];
-    return name + " = load " +
+    return VAR_NAME_PREFIX + name + " = load " +
            std::dynamic_pointer_cast<PointerType>(addr->get_type())->get_reference_type()->to_string() + ", " +
            type->to_string() + " " + addr->get_name();
 }
@@ -199,8 +200,8 @@ std::string Load::to_string() const {
 std::string Store::to_string() const {
     auto val = operands[0];
     auto addr = operands[1];
-    return "store " + val->get_type()->to_string() + " " + val->get_name() + ", " + addr->get_type()->to_string() +
-           " " + addr->get_name();
+    return "store " + val->get_type()->to_string() + " " + VAR_NAME_PREFIX + val->get_name() + ", " +
+           addr->get_type()->to_string() + " " + VAR_NAME_PREFIX + addr->get_name();
 }
 
 std::string ICmp::to_string() const {
@@ -214,8 +215,9 @@ std::string ICmp::to_string() const {
                                                                                       {ICmpType::SGE, "sge"},
                                                                                       {ICmpType::SLT, "slt"},
                                                                                       {ICmpType::SLE, "sle"}};
-    return name + " = " + "icmp " + icmp_type_to_string_map.at(cmp_type) + " " + operands[0]->get_type()->to_string() +
-           " " + operands[0]->get_name() + ", " + operands[1]->get_name();
+    return VAR_NAME_PREFIX + name + " = " + "icmp " + icmp_type_to_string_map.at(cmp_type) + " " +
+           operands[0]->get_type()->to_string() + " " + VAR_NAME_PREFIX + operands[0]->get_name() + ", " +
+           VAR_NAME_PREFIX + operands[1]->get_name();
 }
 
 std::string FCmp::to_string() const {
@@ -233,15 +235,16 @@ std::string FCmp::to_string() const {
                                                                                       {FCmpType::ULE, "ule"},
                                                                                       {FCmpType::UNE, "une"},
                                                                                       {FCmpType::UNO, "uno"}};
-    return name + " = " + "fcmp " + fcmp_type_to_string_map.at(cmp_type) + " " + operands[0]->get_type()->to_string() +
-           " " + operands[0]->get_name() + ", " + operands[1]->get_name();
+    return VAR_NAME_PREFIX + name + " = " + "fcmp " + fcmp_type_to_string_map.at(cmp_type) + " " +
+           operands[0]->get_type()->to_string() + " " + VAR_NAME_PREFIX + operands[0]->get_name() + ", " +
+           VAR_NAME_PREFIX + operands[1]->get_name();
 }
 
 std::string Call::to_string() const {
-    std::string res = type == VoidType::get() ? "call " : name + " = ";
-    res += type->to_string() + " " + operands[0]->get_name() + "(";
+    std::string res = type == VoidType::get() ? "call " : VAR_NAME_PREFIX + name + " = ";
+    res += type->to_string() + " " + VAR_NAME_PREFIX + operands[0]->get_name() + "(";
     for (size_t i = 1; i < operands.size(); i++) {
-        res += operands[i]->get_type()->to_string() + " " + operands[i]->get_name();
+        res += operands[i]->get_type()->to_string() + " " + VAR_NAME_PREFIX + operands[i]->get_name();
         if (i != operands.size() - 1) res += ", ";
     }
     res += ")";
