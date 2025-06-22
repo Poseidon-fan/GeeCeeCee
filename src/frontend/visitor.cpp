@@ -153,7 +153,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::STMT, Instructi
         case NodeType::EXP_STMT:
             return visit<NodeType::EXP_STMT, Instruction, LIST>(child);
         default:
-            logger::ERROR("[Visitor::visit<STMT, Instruction, true>] Unexpected stmt type: ", stmt->get_type());
+            logger::ERROR("[Visitor::visit<STMT, Instruction, LIST>] Unexpected stmt type: ", stmt->get_type());
             __builtin_unreachable();
     }
 }
