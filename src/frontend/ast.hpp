@@ -1,6 +1,8 @@
 #ifndef GEECEECEE_FRONTEND_AST_HPP
 #define GEECEECEE_FRONTEND_AST_HPP
 
+#include <cassert>
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -90,9 +92,10 @@ public:
     std::string print_tree(int indent = 0, bool is_last = true, const std::vector<bool> &last_stack = {}) const;
 
     template <typename Father>
-    void for_each_child(Father &&father) {
-        for (auto &child : children) {
-            std::invoke(std::forward<Father>(father), child);
+    void for_each_child(Father &&father, size_t from = 0) {
+        assert(from < children.size());
+        for (size_t i = from; i < children.size(); ++i) {
+            std::invoke(std::forward<Father>(father), children[i]);
         }
     }
 

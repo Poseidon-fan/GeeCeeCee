@@ -182,6 +182,8 @@ class ConstantFloat : public Constant {
 public:
     ConstantFloat(const std::shared_ptr<Type> &type, float val, std::string name = "")
         : Constant(type, std::move(name)), val(val) {}
+    float get_val() { return val; }
+    std::string to_string() const override;
 
 private:
     float val;

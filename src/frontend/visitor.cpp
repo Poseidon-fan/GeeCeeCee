@@ -2,11 +2,13 @@
 
 #include <__fwd/variant.h>
 
+#include <cassert>
 #include <cstddef>
 #include <list>
 #include <memory>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -44,7 +46,7 @@ void SymbolTable::insert(std::string name, SymbolType type, const std::shared_pt
 void SymbolTable::remove(const std::string &name) const { scopes.back()->erase(name); }
 }  // namespace frontend::symbol_table
 
-// cal exp value specializations
+// visit exp value specializations
 namespace frontend::visitor {
 template <>
 int Visitor::cal_exp_val<NodeType::LVAL, int>(const ASTNodePtr &node) {
@@ -141,11 +143,6 @@ int Visitor::cal_exp_val<NodeType::ADD_EXP, int>(const ASTNodePtr &node) {
     });
     // clang-format on
     return res;
-}
-
-template <>
-int Visitor::cal_exp_val<NodeType::CONST_EXP, int>(const ASTNodePtr &node) {
-    return cal_exp_val<NodeType::ADD_EXP, int>(std::get<ASTNodePtr>(node->get_children().front()));
 }
 
 }  // namespace frontend::visitor
