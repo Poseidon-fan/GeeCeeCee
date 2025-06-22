@@ -1,14 +1,10 @@
 #include "visitor.hpp"
 
-#include <__fwd/variant.h>
-
-#include <cassert>
 #include <cstddef>
 #include <list>
 #include <memory>
 #include <optional>
 #include <string>
-#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -332,6 +328,120 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(A
 }
 
 template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::INIT_VAL, Constant, SINGLE>(ASTNodePtr &init_val) {
+    // InitVal -> Exp | '{' [InitVal {',' InitVal}] '}'
+    auto &children = init_val->get_children();
+    auto &first_child = children.front();
+
+    if (std::holds_alternative<TokenPtr>(first_child) &&
+        std::get<TokenPtr>(first_child)->get_type() == token_type::TokenType::LBRACE) {
+        std::vector<std::shared_ptr<Constant>> initializers;
+        for (auto &child : children) {
+            if (std::holds_alternative<ASTNodePtr>(child)) {
+                initializers.push_back(visit<NodeType::INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(child)));
+            }
+        }
+
+        if (initializers.empty()) {
+            return nullptr;
+        }
+
+        auto element_type = initializers.front()->get_type();
+        auto array_type = ArrayType::get(element_type, static_cast<int>(initializers.size()));
+
+        return std::make_shared<ConstantArray>(array_type, std::move(initializers));
+    }
+    return visit<NodeType::EXP, Constant, SINGLE>(std::get<ASTNodePtr>(children[0]));
+}
+
+template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::CONST_INIT_VAL, Constant, SINGLE>(ASTNodePtr &const_init_val) {
+    // ConstInitVal -> ConstExp | '{' [ConstInitVal {',' ConstInitVal}] '}'
+    auto &children = const_init_val->get_children();
+    auto &first_child = children.front();
+
+    if (std::holds_alternative<TokenPtr>(first_child) &&
+        std::get<TokenPtr>(first_child)->get_type() == token_type::TokenType::LBRACE) {
+        std::vector<std::shared_ptr<Constant>> initializers;
+        for (auto &child : children) {
+            if (std::holds_alternative<ASTNodePtr>(child)) {
+                initializers.push_back(visit<NodeType::CONST_INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(child)));
+            }
+        }
+
+        if (initializers.empty()) {
+            return nullptr;
+        }
+
+        auto element_type = initializers.front()->get_type();
+        auto array_type = ArrayType::get(element_type, static_cast<int>(initializers.size()));
+
+        return std::make_shared<ConstantArray>(array_type, std::move(initializers));
+    }
+    return visit<NodeType::CONST_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(children[0]));
+}
+
+template <>
+std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::VAR_DEF, GlobalVariable, SINGLE>(ASTNodePtr &var_def) {
+    // VarDef -> Ident {'[' ConstExp ']'} ['=' InitVal]
+
+    // Ident
+    auto ident_name = std::get<TokenPtr>(var_def->get_children()[0])->get_content();
+
+    // type
+    int offset = std::holds_alternative<TokenPtr>(var_def->get_children().back()) ? 0 : -2;
+    auto type = get_var_type(var_def->get_children().begin() + 1, var_def->get_children().end() + offset);
+
+    // InitVal
+    auto init_val = visit<NodeType::INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(var_def->get_children().back()));
+
+    // add to symbol table
+    auto var_value = std::make_shared<GlobalVariable>(type, init_val, false);
+    symbol_table.insert(ident_name, SymbolType::VAR, var_value);
+
+    return var_value;
+}
+
+template <>
+std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::CONST_DEF, GlobalVariable, SINGLE>(ASTNodePtr &const_def) {
+    // ConstDef -> Ident {'[' ConstExp ']'} '=' ConstInitVal
+
+    // Ident
+    auto ident_name = std::get<TokenPtr>(const_def->get_children()[0])->get_content();
+
+    // type
+    auto type = get_var_type(const_def->get_children().begin() + 1, const_def->get_children().end() - 2);
+
+    // ConstInitVal
+    auto const_init_val =
+        visit<NodeType::CONST_INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(const_def->get_children().back()));
+
+    // add to symbol table
+    auto const_value = std::make_shared<GlobalVariable>(type, const_init_val, true);
+    symbol_table.insert(ident_name, SymbolType::CON, const_value);
+
+    return const_value;
+}
+
+template <>
+std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, GlobalVariable, LIST>(
+    ASTNodePtr &var_decl) {
+    // VarDecl -> BType VarDef {',' VarDef} ';'
+    std::list<std::shared_ptr<GlobalVariable>> result_list;
+    auto &children = var_decl->get_children();
+
+    // BType
+    const ASTNodePtr &b_type_node = std::get<ASTNodePtr>(children[0]);
+    cur_b_type = parse_type(b_type_node);
+
+    // VarDef
+    for (size_t i = 1; i < children.size(); i += 2) {
+        result_list.push_back(visit<NodeType::VAR_DEF, GlobalVariable, SINGLE>(std::get<ASTNodePtr>(children[i])));
+    }
+    return result_list;
+}
+
+template <>
 std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, GlobalVariable, LIST>(
     ASTNodePtr &const_decl) {
     // ConstDecl -> 'const' BType ConstDef {',' ConstDef} ';'
@@ -346,23 +456,6 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, 
         result_list.push_back(visit<NodeType::CONST_DEF, GlobalVariable, SINGLE>(std::get<ASTNodePtr>(children[i])));
     }
 
-    return result_list;
-}
-
-template <>
-std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, GlobalVariable, LIST>(
-    ASTNodePtr &var_decl) {
-    // VarDecl -> BType VarDef {',' VarDef} ';'
-    std::list<std::shared_ptr<GlobalVariable>> result_list;
-    auto &children = var_decl->get_children();
-
-    // BType
-    const ASTNodePtr &b_type_node = std::get<ASTNodePtr>(children[0]);
-    cur_b_type = parse_type(b_type_node);
-
-    for (size_t i = 1; i < children.size(); i += 2) {
-        result_list.push_back(visit<NodeType::VAR_DEF, GlobalVariable, SINGLE>(std::get<ASTNodePtr>(children[i])));
-    }
     return result_list;
 }
 
