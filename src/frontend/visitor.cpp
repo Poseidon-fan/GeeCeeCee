@@ -60,9 +60,11 @@ int Visitor::cal_exp_val<NodeType::CONST_EXP, int>(const ASTNodePtr &node) {
 
 // Visitor::visit specializations
 namespace frontend::visitor {
+constexpr const Visitor::VisitPattern LIST = Visitor::VisitPattern::LIST;
+constexpr const Visitor::VisitPattern SINGLE = Visitor::VisitPattern::SINGLE;
 
 template <>
-std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBlock, true>(ASTNodePtr &block) {
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBlock, LIST>(ASTNodePtr &block) {
     // Block -> '{' {BlockItem} '}'
     symbol_table.enter_scope();
     cur_basic_block = std::make_shared<BasicBlock>(cur_function, gen_label_cnt());
@@ -96,15 +98,15 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
                             basic_block_list.push_back(cur_basic_block);
                             cur_basic_block = nullptr;
                             basic_block_list.splice(basic_block_list.end(),
-                                                    visit<NodeType::STMT, BasicBlock, true>(item));
+                                                    visit<NodeType::STMT, BasicBlock, LIST>(item));
                             cur_basic_block = std::make_shared<BasicBlock>(cur_function, gen_label_cnt());
                         } else {
                             // otherwise, generate instructions in current scope
-                            cur_basic_block->add_instructions(visit<NodeType::STMT, Instruction, true>(item));
+                            cur_basic_block->add_instructions(visit<NodeType::STMT, Instruction, LIST>(item));
                         }
                     } else {
                         // Decl generates instructions
-                        cur_basic_block->add_instructions(visit<NodeType::DECL, Instruction, true>(item));
+                        cur_basic_block->add_instructions(visit<NodeType::DECL, Instruction, LIST>(item));
                     }
                 },
                 [](TokenPtr &token) {
@@ -125,7 +127,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
 }
 
 template <>
-std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::RETURN_STMT, Instruction, true>(
+std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::RETURN_STMT, Instruction, LIST>(
     ASTNodePtr &return_stmt) {
     // ReturnStmt -> 'return' Exp ';'
     if (return_stmt->get_children().size() == 3) {
@@ -137,19 +139,19 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::RETURN_STMT, In
 }
 
 template <>
-std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::STMT, Instruction, true>(ASTNodePtr &stmt) {
+std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::STMT, Instruction, LIST>(ASTNodePtr &stmt) {
     auto &child = std::get<ASTNodePtr>(stmt->get_children().front());
     switch (child->get_type()) {
         case NodeType::ASSIGN_STMT:
-            return visit<NodeType::ASSIGN_STMT, Instruction, true>(child);
+            return visit<NodeType::ASSIGN_STMT, Instruction, LIST>(child);
         case NodeType::BREAK_STMT:
-            return visit<NodeType::BREAK_STMT, Instruction, true>(child);
+            return visit<NodeType::BREAK_STMT, Instruction, LIST>(child);
         case NodeType::CONTINUE_STMT:
-            return visit<NodeType::CONTINUE_STMT, Instruction, true>(child);
+            return visit<NodeType::CONTINUE_STMT, Instruction, LIST>(child);
         case NodeType::RETURN_STMT:
-            return visit<NodeType::RETURN_STMT, Instruction, true>(child);
+            return visit<NodeType::RETURN_STMT, Instruction, LIST>(child);
         case NodeType::EXP_STMT:
-            return visit<NodeType::EXP_STMT, Instruction, true>(child);
+            return visit<NodeType::EXP_STMT, Instruction, LIST>(child);
         default:
             logger::ERROR("[Visitor::visit<STMT, Instruction, true>] Unexpected stmt type: ", stmt->get_type());
             __builtin_unreachable();
@@ -157,17 +159,19 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::STMT, Instructi
 }
 
 template <>
-std::shared_ptr<Argument> Visitor::visit<NodeType::FUNC_F_PARAM, Argument, false>(ASTNodePtr &func_f_param) {
+std::shared_ptr<Argument> Visitor::visit<NodeType::FUNC_F_PARAM, Argument, SINGLE>(ASTNodePtr &func_f_param) {
     // FuncFParam -> BType Ident ['[' ']' {'[' Exp ']'}]
     cur_b_type = parse_type(std::get<ASTNodePtr>(func_f_param->get_children().front()));
     std::string arg_name = std::get<TokenPtr>(func_f_param->get_children()[1])->get_content();
     auto arg_type = get_var_type(func_f_param->get_children().begin() + 2, func_f_param->get_children().end());
 
+    // NOTE here, tne name of the argument is set to be orginal token name,
+    // it would be rewritten when first entry visit<BLOCK, BasicBlock, true>
     return std::make_shared<Argument>(arg_type, arg_name);
 }
 
 template <>
-std::list<std::shared_ptr<Argument>> Visitor::visit<NodeType::FUNC_F_PARAMS, Argument, true>(
+std::list<std::shared_ptr<Argument>> Visitor::visit<NodeType::FUNC_F_PARAMS, Argument, LIST>(
     ASTNodePtr &func_f_params) {
     // FuncFParams -> FuncFParam {',' FuncFParam}
     std::list<std::shared_ptr<Argument>> result_list;
@@ -176,7 +180,7 @@ std::list<std::shared_ptr<Argument>> Visitor::visit<NodeType::FUNC_F_PARAMS, Arg
     func_f_params->for_each_child([this, &result_list](auto &&child) {
         std::visit(overloaded{
             [this, &result_list](ASTNodePtr &node) {
-                result_list.push_back(visit<NodeType::FUNC_F_PARAM, Argument, false>(node));
+                result_list.push_back(visit<NodeType::FUNC_F_PARAM, Argument, SINGLE>(node));
             },
             [](TokenPtr &token) {
                 if (token->get_type() != token_type::TokenType::COMMA) {
@@ -192,7 +196,7 @@ std::list<std::shared_ptr<Argument>> Visitor::visit<NodeType::FUNC_F_PARAMS, Arg
 }
 
 template <>
-std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(ASTNodePtr &func_def) {
+std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(ASTNodePtr &func_def) {
     // FuncDef -> FuncType Ident '(' [FuncFParams] ')' Block
     auto &children = func_def->get_children();
     reset_cnt();
@@ -205,7 +209,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
 
     // visit arguments
     auto arguments = children.size() == 6
-                         ? visit<NodeType::FUNC_F_PARAMS, Argument, true>(std::get<ASTNodePtr>(children[3]))
+                         ? visit<NodeType::FUNC_F_PARAMS, Argument, LIST>(std::get<ASTNodePtr>(children[3]))
                          : std::list<std::shared_ptr<Argument>>();
     // get param types
     std::vector<std::shared_ptr<Type>> param_types;
@@ -222,7 +226,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
     func_arg_init = false;
 
     // Block
-    auto basic_block_list = visit<NodeType::BLOCK, BasicBlock, true>(std::get<ASTNodePtr>(children.back()));
+    auto basic_block_list = visit<NodeType::BLOCK, BasicBlock, LIST>(std::get<ASTNodePtr>(children.back()));
     cur_function->set_basic_blocks(
         std::vector<std::shared_ptr<BasicBlock>>(basic_block_list.begin(), basic_block_list.end()));
 
@@ -233,7 +237,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, false>(AS
 }
 
 template <>
-std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, GlobalVariable, true>(
+std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, GlobalVariable, LIST>(
     ASTNodePtr &const_decl) {
     // ConstDecl -> 'const' BType ConstDef {',' ConstDef} ';'
     std::list<std::shared_ptr<GlobalVariable>> result_list;
@@ -244,14 +248,14 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, 
 
     // ConstDef
     for (size_t i = 2; i < children.size(); i += 2) {
-        result_list.push_back(visit<NodeType::CONST_DEF, GlobalVariable, false>(std::get<ASTNodePtr>(children[i])));
+        result_list.push_back(visit<NodeType::CONST_DEF, GlobalVariable, SINGLE>(std::get<ASTNodePtr>(children[i])));
     }
 
     return result_list;
 }
 
 template <>
-std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, GlobalVariable, true>(
+std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, GlobalVariable, LIST>(
     ASTNodePtr &var_decl) {
     // VarDecl -> BType VarDef {',' VarDef} ';'
     std::list<std::shared_ptr<GlobalVariable>> result_list;
@@ -262,13 +266,13 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, Gl
     cur_b_type = parse_type(b_type_node);
 
     for (size_t i = 1; i < children.size(); i += 2) {
-        result_list.push_back(visit<NodeType::VAR_DEF, GlobalVariable, false>(std::get<ASTNodePtr>(children[i])));
+        result_list.push_back(visit<NodeType::VAR_DEF, GlobalVariable, SINGLE>(std::get<ASTNodePtr>(children[i])));
     }
     return result_list;
 }
 
 template <>
-std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::DECL, GlobalVariable, true>(ASTNodePtr &decl) {
+std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::DECL, GlobalVariable, LIST>(ASTNodePtr &decl) {
     // Decl -> ConstDecl | VarDecl
 
     // clang-format off
@@ -277,10 +281,10 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::DECL, Global
         std::visit(overloaded{
             [this, &result_list](ASTNodePtr &node) {
                 if (node->get_type() == NodeType::CONST_DECL) {
-                    auto const_vars = visit<NodeType::CONST_DECL, GlobalVariable, true>(node);
+                    auto const_vars = visit<NodeType::CONST_DECL, GlobalVariable, LIST>(node);
                     result_list.splice(result_list.end(), const_vars);
                 } else if (node->get_type() == NodeType::VAR_DECL) {
-                    auto var_vars = visit<NodeType::VAR_DECL, GlobalVariable, true>(node);
+                    auto var_vars = visit<NodeType::VAR_DECL, GlobalVariable, LIST>(node);
                     result_list.splice(result_list.end(), var_vars);
                 } else {
                     logger::ERROR("[Visitor::visit] unexpected node type ", node->get_type(), " in Decl");
@@ -307,9 +311,9 @@ void Visitor::visit(const ASTNodePtr &comp_unit) {
         std::visit(overloaded{
             [this](ASTNodePtr &node) {
                 if (node->get_type() == NodeType::FUNC_DEF) {
-                    module->add_function(visit<NodeType::FUNC_DEF, Function, false>(node));
+                    module->add_function(visit<NodeType::FUNC_DEF, Function, SINGLE>(node));
                 } else if (node->get_type() == NodeType::DECL) {
-                    module->add_global_variables(visit<NodeType::DECL, GlobalVariable, true>(node));
+                    module->add_global_variables(visit<NodeType::DECL, GlobalVariable, LIST>(node));
                 } else {
                     logger::ERROR("[Visitor::visit] node type", node->get_type(), " is invalid for CompUnit");
                     __builtin_unreachable();
