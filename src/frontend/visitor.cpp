@@ -239,13 +239,75 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::RETURN_STMT, In
 }
 
 template <>
-std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::COND, BasicBlock, LIST>(ASTNodePtr &cond) {
-    // Cond -> LOrExp
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicBlock, LIST>(ASTNodePtr &land_exp) {
+    // LAndExp -> EqExp { '&&' EqExp }
     std::list<std::shared_ptr<BasicBlock>> basic_block_list;
+    auto &children = land_exp->get_children();
+    auto &if_basic_block = true_basic_block;
+    auto &else_basic_block = false_basic_block;
 
-    logger::DEBUG("[Visitor::visit<NodeType::COND, BasicBlock, LIST>] visiting Cond node");
+    for (int i = 0; i < children.size(); i += 2) {
+        std::shared_ptr<BasicBlock> next_basic_block;
+        if (i == children.size() - 1) {
+            // EqExp
+            next_basic_block = if_basic_block;
+        } else {
+            // EqExp '&&' EqExp
+            next_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+            basic_block_list.push_back(next_basic_block);
+        }
+
+        true_basic_block = next_basic_block;
+        false_basic_block = else_basic_block;
+        logger::DEBUG("[Visitor::visit<NodeType::LAND_EXP, BasicBlock, LIST>] visiting LAndExp child ", i);
+        std::shared_ptr<Value> value = nullptr;
+
+        // new Br
+        cur_basic_block->add_instruction(Br::create(cur_basic_block,
+                                                    std::make_shared<ConstantInt>(IntegerType::get(32), 1, "1122"),
+                                                    next_basic_block,
+                                                    else_basic_block,
+                                                    VAR_PREFIX + gen_var_cnt()));
+
+        cur_basic_block = next_basic_block;
+    }
 
     return basic_block_list;
+}
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LOR_EXP, BasicBlock, LIST>(ASTNodePtr &lor_exp) {
+    // LOrExp -> LAndExp { '||' LAndExp }
+    std::list<std::shared_ptr<BasicBlock>> basic_block_list;
+    auto &children = lor_exp->get_children();
+    auto &if_basic_block = true_basic_block;
+    auto &else_basic_block = false_basic_block;
+
+    for (int i = 0; i < children.size(); i += 2) {
+        std::shared_ptr<BasicBlock> next_basic_block;
+        if (i == children.size() - 1) {
+            // ... LAndExp
+            next_basic_block = else_basic_block;
+        } else {
+            // ... LAndExp ...
+            next_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+            basic_block_list.push_back(next_basic_block);
+        }
+        // LAndExp
+        true_basic_block = if_basic_block;
+        false_basic_block = next_basic_block;
+        basic_block_list.splice(basic_block_list.end(),
+                                visit<NodeType::LAND_EXP, BasicBlock, LIST>(std::get<ASTNodePtr>(children[i])));
+        cur_basic_block = next_basic_block;
+    }
+
+    return basic_block_list;
+}
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::COND, BasicBlock, LIST>(ASTNodePtr &cond) {
+    // Cond -> LOrExp
+    return visit<NodeType::LOR_EXP, BasicBlock, LIST>(std::get<ASTNodePtr>(cond->get_children().front()));
 }
 
 template <>
