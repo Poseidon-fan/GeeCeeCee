@@ -128,6 +128,22 @@ std::string GlobalVariable::to_string() const {
     return name + " = global " + ref_type->to_string() + " " + (init_value ? init_value->to_string() : "0");
 }
 
+std::string ConstantArray::to_string() const {
+    std::string res = "[";
+    for (int i = 0; i < std::dynamic_pointer_cast<ArrayType>(type)->get_size(); i++) {
+        res += std::dynamic_pointer_cast<ArrayType>(type)->get_element_type()->to_string();
+        res += " ";
+        if (static_cast<size_t>(i) >= vals.size()) {
+            res += std::dynamic_pointer_cast<ArrayType>(type)->get_element_type() == FloatType::get() ? "0.0" : "0";
+        } else {
+            res += vals[i]->to_string();
+        }
+        if (i != std::dynamic_pointer_cast<ArrayType>(type)->get_size() - 1) res += ", ";
+    }
+    res += "]";
+    return res;
+}
+
 std::string Argument::to_string() const { return type->to_string() + " " + name; }
 
 std::string BasicBlock::to_string() const {

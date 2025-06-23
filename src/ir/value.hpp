@@ -233,7 +233,7 @@ class ConstantArray : public Constant {
 public:
     ConstantArray(const std::shared_ptr<Type> &type, std::vector<std::shared_ptr<Constant>> vals, std::string name = "")
         : Constant(type, std::move(name)), vals(std::move(vals)) {}
-    std::string to_string() const override { return ""; }
+    std::string to_string() const override;
 
     std::vector<std::shared_ptr<Constant>> &get_vals() { return vals; }
 
