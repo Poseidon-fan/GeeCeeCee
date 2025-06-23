@@ -193,7 +193,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
                     if (item->get_type() == NodeType::STMT) {
                         auto &stmt = std::get<ASTNodePtr>(item->get_children().front());
                         if (stmt->get_type() == NodeType::BLOCK || stmt->get_type() == NodeType::IF_STMT ||
-                            stmt->get_type() == NodeType::WHILE_STMT) {
+                            stmt->get_type() == NodeType::WHILE_STMT || stmt->get_type() == NodeType::BREAK_STMT ||
+                            stmt->get_type() == NodeType::CONTINUE_STMT) {
                             // Block, IfStmt, WhileStmt generate blocks
                             basic_block_list.push_back(cur_basic_block);
                             basic_block_list.splice(basic_block_list.end(),
@@ -238,6 +239,16 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::RETURN_STMT, In
 }
 
 template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::COND, BasicBlock, LIST>(ASTNodePtr &cond) {
+    // Cond -> LOrExp
+    std::list<std::shared_ptr<BasicBlock>> basic_block_list;
+
+    logger::DEBUG("[Visitor::visit<NodeType::COND, BasicBlock, LIST>] visiting Cond node");
+
+    return basic_block_list;
+}
+
+template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBlock, LIST>(ASTNodePtr &if_stmt) {
     // IfStmt -> 'if' '(' Cond ')' Stmt [ 'else' Stmt ]
     std::list<std::shared_ptr<BasicBlock>> basic_block_list;
@@ -274,7 +285,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
     auto &stmt1 = std::get<ASTNodePtr>(if_stmt->get_children()[4]);
     auto &specific_stmt1 = std::get<ASTNodePtr>(stmt1->get_children().front());
     if (specific_stmt1->get_type() == NodeType::BLOCK || specific_stmt1->get_type() == NodeType::IF_STMT ||
-        specific_stmt1->get_type() == NodeType::WHILE_STMT) {
+        specific_stmt1->get_type() == NodeType::WHILE_STMT || specific_stmt1->get_type() == NodeType::BREAK_STMT ||
+        specific_stmt1->get_type() == NodeType::CONTINUE_STMT) {
         // Block, IfStmt, WhileStmt generate blocks
         basic_block_list.splice(basic_block_list.end(), visit<NodeType::STMT, BasicBlock, LIST>(stmt1));
     } else {
@@ -291,7 +303,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
         auto &stmt2 = std::get<ASTNodePtr>(if_stmt->get_children()[4]);
         auto &specific_stmt2 = std::get<ASTNodePtr>(stmt2->get_children().front());
         if (specific_stmt2->get_type() == NodeType::BLOCK || specific_stmt2->get_type() == NodeType::IF_STMT ||
-            specific_stmt2->get_type() == NodeType::WHILE_STMT) {
+            specific_stmt2->get_type() == NodeType::WHILE_STMT || specific_stmt2->get_type() == NodeType::BREAK_STMT ||
+            specific_stmt2->get_type() == NodeType::CONTINUE_STMT) {
             basic_block_list.splice(basic_block_list.end(), visit<NodeType::STMT, BasicBlock, LIST>(stmt2));
         } else {
             cur_basic_block->add_instructions(visit<NodeType::STMT, Instruction, LIST>(stmt2));
@@ -311,15 +324,94 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
 }
 
 template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::WHILE_STMT, BasicBlock, LIST>(ASTNodePtr &while_stmt) {
+    // WhileStmt -> 'while' '(' Cond ')' Stmt
+    std::list<std::shared_ptr<BasicBlock>> basic_block_list;
+
+    // enter scope
+    symbol_table.enter_scope();
+
+    // conde basic block
+    auto cond_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    basic_block_list.push_back(cond_basic_block);
+
+    // while basic block
+    auto while_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    basic_block_list.push_back(while_basic_block);
+
+    // finish basic block
+    auto finish_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    basic_block_list.push_back(finish_basic_block);
+
+    // add Br
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, cond_basic_block, VAR_PREFIX + gen_var_cnt()));
+
+    // add loop info
+    loop_entry_blocks.push_back(cond_basic_block);
+    loop_exit_blocks.push_back(finish_basic_block);
+
+    // Cond
+    cur_basic_block = cond_basic_block;
+    true_basic_block = while_basic_block;
+    false_basic_block = finish_basic_block;
+    basic_block_list.splice(
+        basic_block_list.end(),
+        visit<NodeType::COND, BasicBlock, LIST>(std::get<ASTNodePtr>(while_stmt->get_children()[2])));
+
+    // Stmt
+    cur_basic_block = while_basic_block;
+    auto &stmt = std::get<ASTNodePtr>(while_stmt->get_children()[4]);
+    auto &specific_stmt = std::get<ASTNodePtr>(stmt->get_children().front());
+    if (specific_stmt->get_type() == NodeType::BLOCK || specific_stmt->get_type() == NodeType::IF_STMT ||
+        specific_stmt->get_type() == NodeType::WHILE_STMT || specific_stmt->get_type() == NodeType::BREAK_STMT ||
+        specific_stmt->get_type() == NodeType::CONTINUE_STMT) {
+        // Block, IfStmt, WhileStmt generate blocks
+        basic_block_list.splice(basic_block_list.end(), visit<NodeType::STMT, BasicBlock, LIST>(stmt));
+    } else {
+        // otherwise, generate instructions in current scope
+        cur_basic_block->add_instructions(visit<NodeType::STMT, Instruction, LIST>(stmt));
+    }
+
+    // add Br
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, cond_basic_block, VAR_PREFIX + gen_var_cnt()));
+
+    // remove loop info
+    loop_entry_blocks.pop_back();
+    loop_exit_blocks.pop_back();
+
+    // exit scope
+    symbol_table.exit_scope();
+
+    // set current basic block
+    cur_basic_block = finish_basic_block;
+
+    return basic_block_list;
+}
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BREAK_STMT, BasicBlock, LIST>(
+    ASTNodePtr & /*break_stmt*/) {
+    auto finish_basic_block = loop_exit_blocks.back();
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, finish_basic_block, VAR_PREFIX + gen_var_cnt()));
+    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    return {cur_basic_block};
+}
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::CONTINUE_STMT, BasicBlock, LIST>(
+    ASTNodePtr & /*continue_stmt*/) {
+    auto while_basic_block = loop_entry_blocks.back();
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, while_basic_block, VAR_PREFIX + gen_var_cnt()));
+    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    return {cur_basic_block};
+}
+
+template <>
 std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::STMT, Instruction, LIST>(ASTNodePtr &stmt) {
     auto &child = std::get<ASTNodePtr>(stmt->get_children().front());
     switch (child->get_type()) {
         case NodeType::ASSIGN_STMT:
             return visit<NodeType::ASSIGN_STMT, Instruction, LIST>(child);
-        case NodeType::BREAK_STMT:
-            return visit<NodeType::BREAK_STMT, Instruction, LIST>(child);
-        case NodeType::CONTINUE_STMT:
-            return visit<NodeType::CONTINUE_STMT, Instruction, LIST>(child);
         case NodeType::RETURN_STMT:
             return visit<NodeType::RETURN_STMT, Instruction, LIST>(child);
         case NodeType::EXP_STMT:
@@ -340,6 +432,10 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::STMT, BasicBlock
             return visit<NodeType::WHILE_STMT, BasicBlock, LIST>(child);
         case NodeType::BLOCK:
             return visit<NodeType::BLOCK, BasicBlock, LIST>(child);
+        case NodeType::BREAK_STMT:
+            return visit<NodeType::BREAK_STMT, BasicBlock, LIST>(child);
+        case NodeType::CONTINUE_STMT:
+            return visit<NodeType::CONTINUE_STMT, BasicBlock, LIST>(child);
         default:
             logger::ERROR("[Visitor::visit<STMT, BasicBlock, LIST>] Unexpected stmt type: ", stmt->get_type());
             __builtin_unreachable();
