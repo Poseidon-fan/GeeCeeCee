@@ -51,6 +51,7 @@ constexpr const Visitor::VisitPattern SINGLE = Visitor::VisitPattern::SINGLE;
 const std::string VAR_PREFIX = "%var_";
 const std::string BASIC_BLOCK_PRFIX = "block_";
 const std::string FUNCTION_PREFIX = "@";
+const std::string GLOBAL_VAR_PREFIX = "@";
 
 template <>
 std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::STMT, Instruction, LIST>(ASTNodePtr &stmt);
@@ -79,7 +80,17 @@ std::shared_ptr<Constant> cal_binary_exp(const std::shared_ptr<Constant> &lhs,
 }
 template <>
 std::shared_ptr<Constant> Visitor::visit<NodeType::LVAL, Constant, SINGLE>(ASTNodePtr &lval) {
-    return std::make_shared<ConstantInt>(IntegerType::get(32), 10);
+    // LVal -> Ident {'[' Exp ']'}
+    auto ident = symbol_table.lookup(std::get<TokenPtr>(lval->get_children().front())->get_content())->first;
+    if (auto glv = std::dynamic_pointer_cast<GlobalVariable>(ident)) {
+        return glv->get_init_value();
+    } else if (auto con = std::dynamic_pointer_cast<Constant>(ident)) {
+        return con;
+    } else {
+        logger::ERROR("[Visitor::visit<NodeType::LVAL, Constant, SINGLE>] unexpected identifier type",
+                      ident->get_type());
+        __builtin_unreachable();
+    }
 }
 
 // forward declaration
@@ -171,12 +182,24 @@ std::shared_ptr<Constant> Visitor::visit<NodeType::ADD_EXP, Constant, SINGLE>(AS
 
 template <>
 std::shared_ptr<Constant> Visitor::visit<NodeType::EXP, Constant, SINGLE>(ASTNodePtr &exp) {
-    return visit<NodeType::ADD_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(exp->get_children().front()));
+    if (cur_b_type == IntegerType::get(32)) {
+        return visit<NodeType::ADD_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(exp->get_children().front()))
+            ->cast_to_int();
+    } else {
+        return visit<NodeType::ADD_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(exp->get_children().front()))
+            ->cast_to_float();
+    }
 }
 
 template <>
 std::shared_ptr<Constant> Visitor::visit<NodeType::CONST_EXP, Constant, SINGLE>(ASTNodePtr &const_exp) {
-    return visit<NodeType::ADD_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(const_exp->get_children().front()));
+    if (cur_b_type == IntegerType::get(32)) {
+        return visit<NodeType::ADD_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(const_exp->get_children().front()))
+            ->cast_to_int();
+    } else {
+        return visit<NodeType::ADD_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(const_exp->get_children().front()))
+            ->cast_to_float();
+    }
 }
 
 template <>
@@ -663,13 +686,14 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::VAR_DEF, GlobalVariable
 
     // type
     int offset = std::holds_alternative<TokenPtr>(var_def->get_children().back()) ? 0 : -2;
-    auto type = get_var_type(var_def->get_children().begin() + 1, var_def->get_children().end() + offset);
+    auto type =
+        PointerType::get(get_var_type(var_def->get_children().begin() + 1, var_def->get_children().end() + offset));
 
     // InitVal
     auto init_val = visit<NodeType::INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(var_def->get_children().back()));
 
     // add to symbol table
-    auto var_value = std::make_shared<GlobalVariable>(type, init_val, false);
+    auto var_value = std::make_shared<GlobalVariable>(type, init_val, false, GLOBAL_VAR_PREFIX + ident_name);
     symbol_table.insert(ident_name, SymbolType::VAR, var_value);
 
     return var_value;
@@ -683,14 +707,15 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::CONST_DEF, GlobalVariab
     auto ident_name = std::get<TokenPtr>(const_def->get_children()[0])->get_content();
 
     // type
-    auto type = get_var_type(const_def->get_children().begin() + 1, const_def->get_children().end() - 2);
+    auto type =
+        PointerType::get(get_var_type(const_def->get_children().begin() + 1, const_def->get_children().end() - 2));
 
     // ConstInitVal
     auto const_init_val =
         visit<NodeType::CONST_INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(const_def->get_children().back()));
 
     // add to symbol table
-    auto const_value = std::make_shared<GlobalVariable>(type, const_init_val, true);
+    auto const_value = std::make_shared<GlobalVariable>(type, const_init_val, true, GLOBAL_VAR_PREFIX + ident_name);
     symbol_table.insert(ident_name, SymbolType::CON, const_value);
 
     return const_value;

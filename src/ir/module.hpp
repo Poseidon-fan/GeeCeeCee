@@ -16,11 +16,11 @@ public:
     }
     std::string to_string() const {
         std::string str;
-        for (const auto &func : functions) {
-            str += func->to_string();
-        }
         for (const auto &gv : global_variables) {
-            str += gv->to_string();
+            str += gv->to_string() + "\n";
+        }
+        for (const auto &func : functions) {
+            str += func->to_string() + "\n";
         }
         return str;
     };

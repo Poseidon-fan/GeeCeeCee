@@ -90,6 +90,7 @@ public:
         : Value(type, std::move(name)), init_value(init_value), is_const(is_const) {}
 
     std::string to_string() const override;
+    std::shared_ptr<Constant> get_init_value() const { return init_value; }
 
 private:
     std::shared_ptr<Constant> init_value;
@@ -186,7 +187,7 @@ public:
     ConstantInt(const std::shared_ptr<Type> &type, int val, std::string name = "")
         : Constant(type, std::move(name)), val(val) {}
     int get_val() const { return val; }
-    std::string to_string() const override;
+    std::string to_string() const override { return std::to_string(val); }
 
     std::shared_ptr<Constant> operator+(const Constant &) const override;
     std::shared_ptr<Constant> operator-(const Constant &) const override;
@@ -209,7 +210,7 @@ public:
     ConstantFloat(const std::shared_ptr<Type> &type, float val, std::string name = "")
         : Constant(type, std::move(name)), val(val) {}
     float get_val() const { return val; }
-    std::string to_string() const override { return "flaot todo"; }
+    std::string to_string() const override { return std::to_string(val); }
 
     std::shared_ptr<Constant> operator+(const Constant &) const override;
     std::shared_ptr<Constant> operator-(const Constant &) const override;

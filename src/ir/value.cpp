@@ -100,7 +100,15 @@ std::string Function::to_string() const {
 
 std::string GlobalVariable::to_string() const {
     // TODO
-    return "global variable todo !";
+    auto ptr = std::dynamic_pointer_cast<PointerType>(type);
+    auto ref_type = std::dynamic_pointer_cast<PointerType>(type)->get_reference_type();
+    if (ref_type->get_type_id() == Type::TypeID::ARRAY_ID) {
+        // Array global var
+        // TODO
+        return "global array var, todo";
+    }
+
+    return name + " = global " + ref_type->to_string() + " " + (init_value ? init_value->to_string() : "0");
 }
 
 std::string Argument::to_string() const { return type->to_string() + " " + name; }
@@ -110,13 +118,6 @@ std::string BasicBlock::to_string() const {
     for (const auto &ins : instructions) {
         res += "\t" + ins->to_string() + "\n";
     }
-    return res;
-}
-
-std::string ConstantInt::to_string() const {
-    std::string res = "constant ";
-    res += type->to_string();
-    res += " " + std::to_string(val);
     return res;
 }
 
