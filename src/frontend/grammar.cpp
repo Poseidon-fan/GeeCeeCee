@@ -80,7 +80,7 @@ const std::unordered_map<NodeType, GrammarNodeCollector> COLLECTORS{
     // ExpStmt -> [Exp] ';'
     {NodeType::EXP_STMT, (NODE(EXP)) * OPTION + TOKEN(SEMICN)},
 
-    // IfStmt -> 'if' '( Cond ')' Stmt [ 'else' Stmt ]
+    // IfStmt -> 'if' '(' Cond ')' Stmt [ 'else' Stmt ]
     {NodeType::IF_STMT,
      TOKEN(IFTK) + TOKEN(LPARENT) + NODE(COND) + TOKEN(RPARENT) + NODE(STMT) + (TOKEN(ELSETK) + NODE(STMT)) * OPTION},
 

@@ -85,6 +85,8 @@ private:
     SymbolTable symbol_table;
     std::shared_ptr<BasicBlock> cur_basic_block;
     std::shared_ptr<Function> cur_function;
+    std::shared_ptr<BasicBlock> true_basic_block;
+    std::shared_ptr<BasicBlock> false_basic_block;
     std::shared_ptr<Type> cur_b_type;
     bool func_arg_init;
 };
