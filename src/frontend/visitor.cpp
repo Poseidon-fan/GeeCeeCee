@@ -851,6 +851,24 @@ std::shared_ptr<Type> Visitor::parse_type(const ASTNodePtr &type_node) {
     }
 }
 
+std::tuple<std::shared_ptr<Value>, std::shared_ptr<Value>, std::list<std::shared_ptr<Instruction>>>
+Visitor::make_binary_type_conversion(const std::shared_ptr<Value> &left, const std::shared_ptr<Value> &right) {
+    if (left->get_type() == right->get_type()) {
+        return {left, right, {}};
+    }
+    if (left->get_type()->get_type_id() == Type::TypeID::INTEGER_ID &&
+        right->get_type()->get_type_id() == Type::TypeID::FLOAT_ID) {
+        auto sitofp = SIToFP::create(cur_basic_block, right, FloatType::get(), VAR_PREFIX + gen_local_var_cnt());
+        return {left, sitofp, {sitofp}};
+    }
+    if (left->get_type()->get_type_id() == Type::TypeID::FLOAT_ID &&
+        right->get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+        auto fptosi = FPToSI::create(cur_basic_block, left, IntegerType::get(32), VAR_PREFIX + gen_local_var_cnt());
+        return {fptosi, right, {fptosi}};
+    }
+    __builtin_unreachable();
+}
+
 std::shared_ptr<Type> Visitor::get_var_type(GrammarNodeIterator begin, GrammarNodeIterator end) {
     auto res = cur_b_type;
     for (auto it = std::reverse_iterator(end); it != std::reverse_iterator(begin); ++it) {

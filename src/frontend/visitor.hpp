@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
@@ -69,6 +70,11 @@ private:
     }
 
     static std::shared_ptr<Type> parse_type(const ASTNodePtr &type_node);
+
+    // An assistant method to convert the given `left` and `right` Value to the same type so that executing binary
+    // operation. Return the converted Value and a list of Instructions
+    std::tuple<std::shared_ptr<Value>, std::shared_ptr<Value>, std::list<std::shared_ptr<Instruction>>>
+    make_binary_type_conversion(const std::shared_ptr<Value> &left, const std::shared_ptr<Value> &right);
 
     // calculate the type of a variable, based on `cur_b_type`
     // pass an iterator range of `GrammarNode`
