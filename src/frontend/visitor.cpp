@@ -51,7 +51,7 @@ constexpr const Visitor::VisitPattern SINGLE = Visitor::VisitPattern::SINGLE;
 const std::string VAR_PREFIX = "%var_";
 const std::string BASIC_BLOCK_PRFIX = "block_";
 const std::string FUNCTION_PREFIX = "@";
-const std::string GLOBAL_VAR_PREFIX = "@";
+const std::string GLOBAL_VAR_PREFIX = "@global_var_";
 
 template <>
 std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::STMT, Instruction, LIST>(ASTNodePtr &stmt);
@@ -210,12 +210,12 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
     // alloca for function arguments
     if (!func_arg_init) {
         for (auto &arg : cur_function->get_arguments()) {
-            auto alloca = Alloca::create(cur_basic_block, arg->get_type(), VAR_PREFIX + gen_var_cnt());
+            auto alloca = Alloca::create(cur_basic_block, arg->get_type(), VAR_PREFIX + gen_local_var_cnt());
             auto store = Store::create(cur_basic_block, arg, alloca);
             cur_basic_block->add_instructions({alloca, store});
             symbol_table.insert(arg->get_name(), SymbolType::VAR, alloca);
             // NOTE orginally, argument's name was set as token name, here allocating a new name for it
-            arg->set_name(VAR_PREFIX + gen_var_cnt());
+            arg->set_name(VAR_PREFIX + gen_local_var_cnt());
         }
         func_arg_init = true;
     }
@@ -308,7 +308,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicB
                                                     std::make_shared<ConstantInt>(IntegerType::get(32), 1, "1122"),
                                                     next_basic_block,
                                                     else_basic_block,
-                                                    VAR_PREFIX + gen_var_cnt()));
+                                                    VAR_PREFIX + gen_local_var_cnt()));
 
         cur_basic_block = next_basic_block;
     }
@@ -398,7 +398,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
     }
 
     // add Br
-    cur_basic_block->add_instruction(Br::create(cur_basic_block, finish_basic_block, VAR_PREFIX + gen_var_cnt()));
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, finish_basic_block, VAR_PREFIX + gen_local_var_cnt()));
 
     if (has_else) {
         // Stmt2
@@ -414,7 +414,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
         }
 
         // add Br
-        cur_basic_block->add_instruction(Br::create(cur_basic_block, finish_basic_block, VAR_PREFIX + gen_var_cnt()));
+        cur_basic_block->add_instruction(
+            Br::create(cur_basic_block, finish_basic_block, VAR_PREFIX + gen_local_var_cnt()));
     }
 
     // exit scope
@@ -447,7 +448,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::WHILE_STMT, Basi
     basic_block_list.push_back(finish_basic_block);
 
     // add Br
-    cur_basic_block->add_instruction(Br::create(cur_basic_block, cond_basic_block, VAR_PREFIX + gen_var_cnt()));
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, cond_basic_block, VAR_PREFIX + gen_local_var_cnt()));
 
     // add loop info
     loop_entry_blocks.push_back(cond_basic_block);
@@ -476,7 +477,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::WHILE_STMT, Basi
     }
 
     // add Br
-    cur_basic_block->add_instruction(Br::create(cur_basic_block, cond_basic_block, VAR_PREFIX + gen_var_cnt()));
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, cond_basic_block, VAR_PREFIX + gen_local_var_cnt()));
 
     // remove loop info
     loop_entry_blocks.pop_back();
@@ -495,7 +496,7 @@ template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BREAK_STMT, BasicBlock, LIST>(
     ASTNodePtr & /*break_stmt*/) {
     auto finish_basic_block = loop_exit_blocks.back();
-    cur_basic_block->add_instruction(Br::create(cur_basic_block, finish_basic_block, VAR_PREFIX + gen_var_cnt()));
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, finish_basic_block, VAR_PREFIX + gen_local_var_cnt()));
     cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
     return {cur_basic_block};
 }
@@ -504,7 +505,7 @@ template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::CONTINUE_STMT, BasicBlock, LIST>(
     ASTNodePtr & /*continue_stmt*/) {
     auto while_basic_block = loop_entry_blocks.back();
-    cur_basic_block->add_instruction(Br::create(cur_basic_block, while_basic_block, VAR_PREFIX + gen_var_cnt()));
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, while_basic_block, VAR_PREFIX + gen_local_var_cnt()));
     cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
     return {cur_basic_block};
 }
@@ -693,7 +694,7 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::VAR_DEF, GlobalVariable
     auto init_val = visit<NodeType::INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(var_def->get_children().back()));
 
     // add to symbol table
-    auto var_value = std::make_shared<GlobalVariable>(type, init_val, false, GLOBAL_VAR_PREFIX + ident_name);
+    auto var_value = std::make_shared<GlobalVariable>(type, init_val, false, GLOBAL_VAR_PREFIX + gen_global_var_cnt());
     symbol_table.insert(ident_name, SymbolType::VAR, var_value);
 
     return var_value;
@@ -715,7 +716,8 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::CONST_DEF, GlobalVariab
         visit<NodeType::CONST_INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(const_def->get_children().back()));
 
     // add to symbol table
-    auto const_value = std::make_shared<GlobalVariable>(type, const_init_val, true, GLOBAL_VAR_PREFIX + ident_name);
+    auto const_value =
+        std::make_shared<GlobalVariable>(type, const_init_val, true, GLOBAL_VAR_PREFIX + gen_global_var_cnt());
     symbol_table.insert(ident_name, SymbolType::CON, const_value);
 
     return const_value;
@@ -873,15 +875,18 @@ std::shared_ptr<Type> Visitor::get_var_type(GrammarNodeIterator begin, GrammarNo
     return res;
 }
 
-static int var_cnt = 0;
+static int local_var_cnt = 0;
 static int label_cnt = 0;
+static int global_var_cnt = 0;
 
-std::string Visitor::gen_var_cnt() { return std::to_string(var_cnt++); }
+std::string Visitor::gen_local_var_cnt() { return std::to_string(local_var_cnt++); }
 
 std::string Visitor::gen_label_cnt() { return std::to_string(label_cnt++); }
 
+std::string Visitor::gen_global_var_cnt() { return std::to_string(global_var_cnt++); }
+
 void Visitor::reset_cnt() {
-    var_cnt = 0;
+    local_var_cnt = 0;
     label_cnt = 0;
 }
 

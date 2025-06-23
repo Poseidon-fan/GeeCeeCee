@@ -68,8 +68,9 @@ private:
     // pass an iterator range of `GrammarNode`
     std::shared_ptr<Type> get_var_type(GrammarNodeIterator begin, GrammarNodeIterator end);
 
-    std::string gen_var_cnt();
+    std::string gen_local_var_cnt();
     std::string gen_label_cnt();
+    std::string gen_global_var_cnt();
     void reset_cnt();
 
 private:
