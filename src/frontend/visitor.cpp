@@ -77,10 +77,14 @@ std::shared_ptr<Constant> cal_binary_exp(const std::shared_ptr<Constant> &lhs,
             __builtin_unreachable();
     }
 }
-// template <>
-// std::shared_ptr<Constant> Visitor::visit<NodeType::LVAL, Constant, SINGLE>(ASTNodePtr &lval) {
-//     return std::make_shared<ConstantInt>(IntegerType::get(32), 10);
-// }
+template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::LVAL, Constant, SINGLE>(ASTNodePtr &lval) {
+    return std::make_shared<ConstantInt>(IntegerType::get(32), 10);
+}
+
+// forward declaration
+template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::EXP, Constant, SINGLE>(ASTNodePtr &exp);
 
 template <>
 std::shared_ptr<Constant> Visitor::visit<NodeType::PRIMARY_EXP, Constant, SINGLE>(ASTNodePtr &primary_exp) {
@@ -163,6 +167,11 @@ std::shared_ptr<Constant> Visitor::visit<NodeType::ADD_EXP, Constant, SINGLE>(AS
     }, 2);
     // clang-format on
     return res;
+}
+
+template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::EXP, Constant, SINGLE>(ASTNodePtr &exp) {
+    return visit<NodeType::ADD_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(exp->get_children().front()));
 }
 
 template <>
