@@ -44,6 +44,17 @@ void SymbolTable::insert(std::string name, SymbolType type, const std::shared_pt
 void SymbolTable::remove(const std::string &name) const { scopes.back()->erase(name); }
 }  // namespace frontend::symbol_table
 
+// Visitor::visit_exps specializations
+namespace frontend::visitor {
+template <>
+VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {}
+
+template <>
+VisitExpsResult Visitor::visit_exps<NodeType::EXP>(ASTNodePtr &exp) {
+    return visit_exps<NodeType::ADD_EXP>(std::get<ASTNodePtr>(exp->get_children().front()));
+}
+}  // namespace frontend::visitor
+
 // Visitor::visit specializations
 namespace frontend::visitor {
 constexpr const Visitor::VisitPattern LIST = Visitor::VisitPattern::LIST;
@@ -837,22 +848,6 @@ std::shared_ptr<Type> Visitor::parse_type(const ASTNodePtr &type_node) {
         default:
             logger::ERROR("unexpected token type ", std::get<TokenPtr>(type_node->get_children().front())->get_type());
             __builtin_unreachable();
-    }
-}
-
-std::shared_ptr<Value> Visitor::make_conversion(const std::shared_ptr<Value> &from,
-                                                const std::shared_ptr<Type> &to,
-                                                const std::shared_ptr<BasicBlock> &basic_block) {
-    if (from->get_type() == to) {
-        return from;
-    }
-    if (to == IntegerType::get(32)) {
-        return FPToSI::create(basic_block, from, to);
-    } else if (to == FloatType::get()) {
-        return SIToFP::create(basic_block, from, to);
-    } else {
-        logger::ERROR("[Visitor::make_conversion] conversion from ", from->get_type(), " to ", to, " is not supported");
-        __builtin_unreachable();
     }
 }
 

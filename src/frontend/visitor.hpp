@@ -41,6 +41,8 @@ using namespace ast;
 using namespace ir;
 using namespace symbol_table;
 
+using VisitExpsResult = std::pair<std::shared_ptr<Value>, std::list<std::shared_ptr<Instruction>>>;
+
 class Visitor {
 public:
     explicit Visitor(Module *module) : module(module) {}
@@ -59,10 +61,14 @@ private:
         logger::ERROR("[Visitor::visit<", node_type, ">] method not implemented");
         __builtin_unreachable();
     }
+
+    template <NodeType node_type>
+    [[nodiscard]] VisitExpsResult visit_exps(ASTNodePtr &) {
+        logger::ERROR("[Visitor::visit_exps<", node_type, ">] method not implemented");
+        __builtin_unreachable();
+    }
+
     static std::shared_ptr<Type> parse_type(const ASTNodePtr &type_node);
-    static std::shared_ptr<Value> make_conversion(const std::shared_ptr<Value> &from,
-                                                  const std::shared_ptr<Type> &to,
-                                                  const std::shared_ptr<BasicBlock> &basic_block);
 
     // calculate the type of a variable, based on `cur_b_type`
     // pass an iterator range of `GrammarNode`
