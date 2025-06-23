@@ -1,5 +1,7 @@
 #include "visitor.hpp"
 
+#include <__fwd/variant.h>
+
 #include <cstddef>
 #include <list>
 #include <memory>
@@ -42,107 +44,6 @@ void SymbolTable::insert(std::string name, SymbolType type, const std::shared_pt
 void SymbolTable::remove(const std::string &name) const { scopes.back()->erase(name); }
 }  // namespace frontend::symbol_table
 
-// visit exp value specializations
-namespace frontend::visitor {
-template <>
-int Visitor::cal_exp_val<NodeType::LVAL, int>(const ASTNodePtr &node) {
-    auto ident = symbol_table.lookup(std::get<TokenPtr>(node->get_children().front())->get_content());
-    return 777;
-}
-
-template <>
-int Visitor::cal_exp_val<NodeType::PRIMARY_EXP, int>(const ASTNodePtr &node) {
-    if (std::holds_alternative<TokenPtr>(node->get_children().front())) {
-        // '(' Exp ')'
-        return cal_exp_val<NodeType::EXP, int>(std::get<ASTNodePtr>(node->get_children()[1]));
-    }
-    auto &child = std::get<ASTNodePtr>(node->get_children().front());
-    if (child->get_type() == NodeType::NUMBER) {
-        auto &token = std::get<TokenPtr>(child->get_children().front());
-        return std::stoi(token->get_content());
-    }
-    return cal_exp_val<NodeType::LVAL, int>(child);
-}
-
-template <>
-int Visitor::cal_exp_val<NodeType::UNARY_EXP, int>(const ASTNodePtr &node) {
-    // UnaryExp -> Ident '(' [FuncRParams] ')' | PrimaryExp | UnaryOp UnaryExp
-    // here, function call can not be evaluated
-    // so, only consider PrimaryExp | UnaryOp UnaryExp
-    auto *first_node = std::get_if<ASTNodePtr>(&node->get_children().front());
-    if (first_node != nullptr && (*first_node)->get_type() == NodeType::UNARY_OP) {
-        auto op = std::get<TokenPtr>((*first_node)->get_children().front())->get_type();
-        auto rhs = cal_exp_val<NodeType::UNARY_EXP, int>(std::get<ASTNodePtr>(node->get_children()[1]));
-        if (op == token::TokenType::PLUS) {
-            return +rhs;
-        } else if (op == token::TokenType::MINU) {
-            return -rhs;
-        } else {
-            logger::ERROR("[Visitor::cal_exp_val<NodeType::UNARY_EXP, int>] unknown operator type, ", op);
-            __builtin_unreachable();
-        }
-    }
-    return cal_exp_val<NodeType::PRIMARY_EXP, int>(std::get<ASTNodePtr>(node->get_children().front()));
-}
-
-template <>
-int Visitor::cal_exp_val<NodeType::MUL_EXP, int>(const ASTNodePtr &node) {
-    int res = 1;
-    auto op = token_type::TokenType::MULT;
-    // clang-format off
-    node->for_each_child([this, &res, &op](auto &&child) {
-        std::visit(overloaded{
-            [&res, &op](const TokenPtr &token) {
-                op = token->get_type();
-            },
-            [&res, &op, this](const ASTNodePtr &node) {
-                auto rhs = cal_exp_val<NodeType::UNARY_EXP, int>(node);
-                if (op == token::TokenType::MULT) {
-                    res *= rhs;
-                } else if (op == token::TokenType::DIV) {
-                    res /= rhs;
-                } else if (op == token::TokenType::MOD) {
-                    res %= rhs;
-                } else {
-                    logger::ERROR("[Visitor::cal_exp_val<NodeType::ADD_EXP, int>] unknown operator type, ", op);
-                    __builtin_unreachable();
-                }
-            }
-        }, child);
-    });
-    // clang-format on
-    return res;
-}
-
-template <>
-int Visitor::cal_exp_val<NodeType::ADD_EXP, int>(const ASTNodePtr &node) {
-    int res = 0;
-    auto op = token::TokenType::PLUS;
-    // clang-format off
-    node->for_each_child([this, &res, &op](auto &&child) {
-        std::visit(overloaded{
-            [&res, &op](const TokenPtr &token) {
-                op = token->get_type();
-            },
-            [&res, &op, this](const ASTNodePtr &node) {
-                auto rhs = cal_exp_val<NodeType::MUL_EXP, int>(node);
-                if (op == token::TokenType::PLUS) {
-                    res += rhs;
-                } else if (op == token::TokenType::MINU) {
-                    res -= rhs;
-                } else {
-                    logger::ERROR("[Visitor::cal_exp_val<NodeType::ADD_EXP, int>] unknown operator type, ", op);
-                    __builtin_unreachable();
-                }
-            }
-        }, child);
-    });
-    // clang-format on
-    return res;
-}
-
-}  // namespace frontend::visitor
-
 // Visitor::visit specializations
 namespace frontend::visitor {
 constexpr const Visitor::VisitPattern LIST = Visitor::VisitPattern::LIST;
@@ -150,6 +51,118 @@ constexpr const Visitor::VisitPattern SINGLE = Visitor::VisitPattern::SINGLE;
 const std::string VAR_NAME_PREFIX = "%var_";
 const std::string BASIC_BLOCK_NAME_PRFIX = "block_";
 const std::string FUNCTION_NAME_PREFIX = "@";
+
+std::shared_ptr<Constant> cal_binary_exp(const std::shared_ptr<Constant> &lhs,
+                                         const std::shared_ptr<Constant> &rhs,
+                                         token::TokenType op) {
+    switch (op) {
+        case token_type::TokenType::PLUS:
+            return *lhs + *rhs;
+        case token_type::TokenType::MINU:
+            return *lhs - *rhs;
+        case token_type::TokenType::MULT:
+            return *lhs * *rhs;
+        case token_type::TokenType::DIV:
+            return *lhs / *rhs;
+        case token_type::TokenType::MOD:
+            return *lhs % *rhs;
+        default:
+            logger::ERROR("[cal_binary_exp] unknown operator type, ", op);
+            __builtin_unreachable();
+    }
+}
+// template <>
+// std::shared_ptr<Constant> Visitor::visit<NodeType::LVAL, Constant, SINGLE>(ASTNodePtr &lval) {
+//     return std::make_shared<ConstantInt>(IntegerType::get(32), 10);
+// }
+
+template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::PRIMARY_EXP, Constant, SINGLE>(ASTNodePtr &primary_exp) {
+    if (std::holds_alternative<TokenPtr>(primary_exp->get_children().front())) {
+        // '(' Exp ')'
+        return visit<NodeType::EXP, Constant, SINGLE>(std::get<ASTNodePtr>(primary_exp->get_children()[1]));
+    }
+    auto &child = std::get<ASTNodePtr>(primary_exp->get_children().front());
+    if (child->get_type() == NodeType::NUMBER) {
+        auto &token = std::get<TokenPtr>(child->get_children().front());
+        if (token->is_type(token_type::TokenType::FLOATCON)) {
+            return std::make_shared<ConstantFloat>(FloatType::get(), std::stof(token->get_content()));
+        } else if (token->is_type(token_type::TokenType::INTCON)) {
+            return std::make_shared<ConstantInt>(IntegerType::get(32), std::stoi(token->get_content()));
+        } else {
+            __builtin_unreachable();
+        }
+    }
+    return visit<NodeType::LVAL, Constant, SINGLE>(child);
+}
+
+template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::UNARY_EXP, Constant, SINGLE>(ASTNodePtr &unary_exp) {
+    // UnaryExp -> Ident '(' [FuncRParams] ')' | PrimaryExp | UnaryOp UnaryExp
+    // here, function call can not be evaluated
+    // so, only consider PrimaryExp | UnaryOp UnaryExp
+    auto *first_node = std::get_if<ASTNodePtr>(&unary_exp->get_children().front());
+    if (first_node != nullptr && (*first_node)->get_type() == NodeType::UNARY_OP) {
+        auto op = std::get<TokenPtr>((*first_node)->get_children().front())->get_type();
+        auto rhs = visit<NodeType::UNARY_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(unary_exp->get_children()[1]));
+        if (op == token::TokenType::PLUS) {
+            return rhs;
+        } else if (op == token::TokenType::MINU) {
+            return -*rhs;
+        } else {
+            logger::ERROR("[Visitor::cal_exp_val<NodeType::UNARY_EXP, int>] unknown operator type, ", op);
+            __builtin_unreachable();
+        }
+    }
+    return visit<NodeType::PRIMARY_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(unary_exp->get_children().front()));
+}
+
+template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::MUL_EXP, Constant, SINGLE>(ASTNodePtr &mul_exp) {
+    auto res = visit<NodeType::UNARY_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(mul_exp->get_children().front()));
+    if (mul_exp->get_children().size() == 1) return res;
+    auto op = std::get<TokenPtr>(mul_exp->get_children()[1])->get_type();
+    // clang-format off
+    mul_exp->for_each_child([this, &res, &op](auto &&child){
+        std::visit(overloaded{
+            [&op](const TokenPtr &token) {
+                op = token->get_type();
+            },
+            [this, &res, &op](ASTNodePtr &node) {
+                auto rhs = visit<NodeType::UNARY_EXP, Constant, SINGLE>(node);
+                res = cal_binary_exp(res, rhs, op);
+            }
+        }, child);
+    }, 2);
+    // clang-format on
+    return res;
+}
+
+template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::ADD_EXP, Constant, SINGLE>(ASTNodePtr &add_exp) {
+    auto res = visit<NodeType::MUL_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(add_exp->get_children().front()));
+    if (add_exp->get_children().size() == 1) return res;
+    auto op = std::get<TokenPtr>(add_exp->get_children()[1])->get_type();
+    // clang-format off
+    add_exp->for_each_child([this, &res, &op](auto &&child){
+        std::visit(overloaded{
+            [&op](const TokenPtr &token) {
+                op = token->get_type();
+            },
+            [this, &res, &op](ASTNodePtr &node) {
+                auto rhs = visit<NodeType::MUL_EXP, Constant, SINGLE>(node);
+                res = cal_binary_exp(res, rhs, op);
+            }
+        }, child);
+    }, 2);
+    // clang-format on
+    return res;
+}
+
+template <>
+std::shared_ptr<Constant> Visitor::visit<NodeType::CONST_EXP, Constant, SINGLE>(ASTNodePtr &const_exp) {
+    return visit<NodeType::ADD_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(const_exp->get_children().front()));
+}
 
 template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBlock, LIST>(ASTNodePtr &block) {
@@ -565,7 +578,11 @@ std::shared_ptr<Type> Visitor::get_var_type(GrammarNodeIterator begin, GrammarNo
         if (const auto &exp = *(it - 1); std::holds_alternative<TokenPtr>(exp)) {
             res = PointerType::get(res);
         } else {
-            res = ArrayType::get(res, cal_exp_val<NodeType::CONST_EXP, int>(std::get<ASTNodePtr>(exp)));
+            res = ArrayType::get(
+                res,
+                visit<NodeType::CONST_EXP, Constant, SINGLE>(const_cast<ASTNodePtr &>(std::get<ASTNodePtr>(exp)))
+                    ->cast_to_int()
+                    ->get_val());
         }
     }
     return res;

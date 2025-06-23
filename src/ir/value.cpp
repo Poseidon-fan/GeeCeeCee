@@ -121,3 +121,120 @@ std::string ConstantInt::to_string() const {
 }
 
 }  // namespace ir
+
+// Constant binary operator overload
+namespace ir {
+std::shared_ptr<Constant> ConstantInt::operator+(const Constant &other) const {
+    if (other.get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+        return std::make_shared<ConstantInt>(IntegerType::get(32),
+                                             this->val + dynamic_cast<const ConstantInt *>(&other)->get_val());
+    } else if (other.get_type()->get_type_id() == Type::TypeID::FLOAT_ID) {
+        return std::make_shared<ConstantFloat>(
+            FloatType::get(), static_cast<float>(this->val) + dynamic_cast<const ConstantFloat *>(&other)->get_val());
+    } else {
+        __builtin_unreachable();
+    }
+}
+
+std::shared_ptr<Constant> ConstantInt::operator-(const Constant &other) const {
+    if (other.get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+        return std::make_shared<ConstantInt>(IntegerType::get(32),
+                                             this->val - dynamic_cast<const ConstantInt *>(&other)->get_val());
+    } else if (other.get_type()->get_type_id() == Type::TypeID::FLOAT_ID) {
+        return std::make_shared<ConstantFloat>(
+            FloatType::get(), static_cast<float>(this->val) - dynamic_cast<const ConstantFloat *>(&other)->get_val());
+    } else {
+        __builtin_unreachable();
+    }
+}
+
+std::shared_ptr<Constant> ConstantInt::operator*(const Constant &other) const {
+    if (other.get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+        return std::make_shared<ConstantInt>(IntegerType::get(32),
+                                             this->val * dynamic_cast<const ConstantInt *>(&other)->get_val());
+    } else if (other.get_type()->get_type_id() == Type::TypeID::FLOAT_ID) {
+        return std::make_shared<ConstantFloat>(
+            FloatType::get(), static_cast<float>(this->val) * dynamic_cast<const ConstantFloat *>(&other)->get_val());
+    } else {
+        __builtin_unreachable();
+    }
+}
+
+std::shared_ptr<Constant> ConstantInt::operator/(const Constant &other) const {
+    if (other.get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+        return std::make_shared<ConstantInt>(IntegerType::get(32),
+                                             this->val / dynamic_cast<const ConstantInt *>(&other)->get_val());
+    } else if (other.get_type()->get_type_id() == Type::TypeID::FLOAT_ID) {
+        return std::make_shared<ConstantFloat>(
+            FloatType::get(), static_cast<float>(this->val) / dynamic_cast<const ConstantFloat *>(&other)->get_val());
+    } else {
+        __builtin_unreachable();
+    }
+}
+
+std::shared_ptr<Constant> ConstantInt::operator%(const Constant &other) const {
+    if (other.get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+        return std::make_shared<ConstantInt>(IntegerType::get(32),
+                                             this->val % dynamic_cast<const ConstantInt *>(&other)->get_val());
+    } else {
+        __builtin_unreachable();
+    }
+}
+
+std::shared_ptr<Constant> ConstantInt::operator-() const {
+    return std::make_shared<ConstantInt>(IntegerType::get(32), -this->val);
+}
+
+std::shared_ptr<Constant> ConstantFloat::operator+(const Constant &other) const {
+    if (other.get_type()->get_type_id() == Type::TypeID::FLOAT_ID) {
+        return std::make_shared<ConstantFloat>(FloatType::get(),
+                                               this->val + dynamic_cast<const ConstantFloat *>(&other)->get_val());
+    } else if (other.get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+        return std::make_shared<ConstantFloat>(
+            FloatType::get(), this->val + static_cast<float>(dynamic_cast<const ConstantInt *>(&other)->get_val()));
+    } else {
+        __builtin_unreachable();
+    }
+}
+
+std::shared_ptr<Constant> ConstantFloat::operator-(const Constant &other) const {
+    if (other.get_type()->get_type_id() == Type::TypeID::FLOAT_ID) {
+        return std::make_shared<ConstantFloat>(FloatType::get(),
+                                               this->val - dynamic_cast<const ConstantFloat *>(&other)->get_val());
+    } else if (other.get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+        return std::make_shared<ConstantFloat>(
+            FloatType::get(), this->val - static_cast<float>(dynamic_cast<const ConstantInt *>(&other)->get_val()));
+    } else {
+        __builtin_unreachable();
+    }
+}
+
+std::shared_ptr<Constant> ConstantFloat::operator*(const Constant &other) const {
+    if (other.get_type()->get_type_id() == Type::TypeID::FLOAT_ID) {
+        return std::make_shared<ConstantFloat>(FloatType::get(),
+                                               this->val * dynamic_cast<const ConstantFloat *>(&other)->get_val());
+    } else if (other.get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+        return std::make_shared<ConstantFloat>(
+            FloatType::get(), this->val * static_cast<float>(dynamic_cast<const ConstantInt *>(&other)->get_val()));
+    } else {
+        __builtin_unreachable();
+    }
+}
+
+std::shared_ptr<Constant> ConstantFloat::operator/(const Constant &other) const {
+    if (other.get_type()->get_type_id() == Type::TypeID::FLOAT_ID) {
+        return std::make_shared<ConstantFloat>(FloatType::get(),
+                                               this->val / dynamic_cast<const ConstantFloat *>(&other)->get_val());
+    } else if (other.get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+        return std::make_shared<ConstantFloat>(
+            FloatType::get(), this->val / static_cast<float>(dynamic_cast<const ConstantInt *>(&other)->get_val()));
+    } else {
+        __builtin_unreachable();
+    }
+}
+
+std::shared_ptr<Constant> ConstantFloat::operator-() const {
+    return std::make_shared<ConstantFloat>(FloatType::get(), -this->val);
+}
+
+}  // namespace ir

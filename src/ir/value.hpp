@@ -4,6 +4,7 @@
 #include <memory>
 #include <ostream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "type.hpp"
@@ -21,7 +22,7 @@ class Constant;
 // all other IR values inherit from this class
 class Value {
 public:
-    std::shared_ptr<Type> get_type() { return type; }
+    std::shared_ptr<Type> get_type() const { return type; }
     void add_user(std::shared_ptr<User> user);
     std::string get_name() { return name; }
     void set_name(std::string name) { this->name = std::move(name); }
@@ -161,18 +162,42 @@ protected:
     std::weak_ptr<BasicBlock> parent_block;
 };
 
+class ConstantInt;
+class ConstantFloat;
+
 // LLVM Constant, base class of all IR constants
 class Constant : public Value {
 public:
     explicit Constant(const std::shared_ptr<Type> &type, std::string name) : Value(type, std::move(name)) {}
+    virtual std::shared_ptr<Constant> operator+(const Constant &) const { __builtin_unreachable(); }
+    virtual std::shared_ptr<Constant> operator-(const Constant &) const { __builtin_unreachable(); }
+    virtual std::shared_ptr<Constant> operator*(const Constant &) const { __builtin_unreachable(); }
+    virtual std::shared_ptr<Constant> operator/(const Constant &) const { __builtin_unreachable(); }
+    virtual std::shared_ptr<Constant> operator%(const Constant &) const { __builtin_unreachable(); }
+    virtual std::shared_ptr<Constant> operator-() const { __builtin_unreachable(); }
+
+    virtual std::shared_ptr<ConstantInt> cast_to_int() const { __builtin_unreachable(); }
+    virtual std::shared_ptr<ConstantFloat> cast_to_float() const { __builtin_unreachable(); }
 };
 
 class ConstantInt : public Constant {
 public:
     ConstantInt(const std::shared_ptr<Type> &type, int val, std::string name = "")
         : Constant(type, std::move(name)), val(val) {}
-    int get_val() { return val; }
+    int get_val() const { return val; }
     std::string to_string() const override;
+
+    std::shared_ptr<Constant> operator+(const Constant &) const override;
+    std::shared_ptr<Constant> operator-(const Constant &) const override;
+    std::shared_ptr<Constant> operator*(const Constant &) const override;
+    std::shared_ptr<Constant> operator/(const Constant &) const override;
+    std::shared_ptr<Constant> operator%(const Constant &) const override;
+    std::shared_ptr<Constant> operator-() const override;
+
+    std::shared_ptr<ConstantInt> cast_to_int() const override { return std::make_shared<ConstantInt>(type, val, name); }
+    std::shared_ptr<ConstantFloat> cast_to_float() const override {
+        return std::make_shared<ConstantFloat>(type, static_cast<float>(val), name);
+    }
 
 private:
     int val;
@@ -182,8 +207,21 @@ class ConstantFloat : public Constant {
 public:
     ConstantFloat(const std::shared_ptr<Type> &type, float val, std::string name = "")
         : Constant(type, std::move(name)), val(val) {}
-    float get_val() { return val; }
-    std::string to_string() const override;
+    float get_val() const { return val; }
+    std::string to_string() const override { return "flaot todo"; }
+
+    std::shared_ptr<Constant> operator+(const Constant &) const override;
+    std::shared_ptr<Constant> operator-(const Constant &) const override;
+    std::shared_ptr<Constant> operator*(const Constant &) const override;
+    std::shared_ptr<Constant> operator/(const Constant &) const override;
+    std::shared_ptr<Constant> operator-() const override;
+
+    std::shared_ptr<ConstantInt> cast_to_int() const override {
+        return std::make_shared<ConstantInt>(type, static_cast<int>(val), name);
+    }
+    std::shared_ptr<ConstantFloat> cast_to_float() const override {
+        return std::make_shared<ConstantFloat>(type, val, name);
+    }
 
 private:
     float val;
