@@ -255,7 +255,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicB
     auto &if_basic_block = true_basic_block;
     auto &else_basic_block = false_basic_block;
 
-    for (int i = 0; i < children.size(); i += 2) {
+    for (size_t i = 0; i < children.size(); i += 2) {
         std::shared_ptr<BasicBlock> next_basic_block;
         if (i == children.size() - 1) {
             // EqExp
@@ -292,7 +292,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LOR_EXP, BasicBl
     auto &if_basic_block = true_basic_block;
     auto &else_basic_block = false_basic_block;
 
-    for (int i = 0; i < children.size(); i += 2) {
+    for (size_t i = 0; i < children.size(); i += 2) {
         std::shared_ptr<BasicBlock> next_basic_block;
         if (i == children.size() - 1) {
             // ... LAndExp
