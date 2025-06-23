@@ -235,6 +235,8 @@ public:
         : Constant(type, std::move(name)), vals(std::move(vals)) {}
     std::string to_string() const override { return ""; }
 
+    std::vector<std::shared_ptr<Constant>> &get_vals() { return vals; }
+
 private:
     std::vector<std::shared_ptr<Constant>> vals;
 };

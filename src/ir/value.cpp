@@ -104,8 +104,25 @@ std::string GlobalVariable::to_string() const {
     auto ref_type = std::dynamic_pointer_cast<PointerType>(type)->get_reference_type();
     if (ref_type->get_type_id() == Type::TypeID::ARRAY_ID) {
         // Array global var
-        // TODO
-        return "global array var, todo";
+        std::string res = name + " = global " + ref_type->to_string() + " ";
+        auto array_type = std::dynamic_pointer_cast<ArrayType>(ref_type);
+        auto array_init = std::dynamic_pointer_cast<ConstantArray>(init_value);
+        if (!array_init) {
+            return res + "zeroinitializer";
+        }
+        res += "[";
+        for (int i = 0; i < array_type->get_size(); i++) {
+            res += array_type->get_element_type()->to_string();
+            if (static_cast<size_t>(i) >= array_init->get_vals().size()) {
+                res += " zeroinitializer";
+            } else {
+                res += " " + array_init->get_vals()[i]->to_string();
+            }
+            if (i != array_type->get_size() - 1) {
+                res += ", ";
+            }
+        }
+        return res += "]";
     }
 
     return name + " = global " + ref_type->to_string() + " " + (init_value ? init_value->to_string() : "0");
