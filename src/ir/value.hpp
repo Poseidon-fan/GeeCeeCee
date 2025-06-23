@@ -111,6 +111,7 @@ private:
 // LLVM BasicBlock
 class BasicBlock : public Value {
 public:
+    void add_instruction(std::shared_ptr<Instruction> instruction) { this->instructions.push_back(instruction); }
     void add_instructions(std::list<std::shared_ptr<Instruction>> instructions) {
         this->instructions.insert(this->instructions.end(), instructions.begin(), instructions.end());
     }

@@ -48,9 +48,15 @@ void SymbolTable::remove(const std::string &name) const { scopes.back()->erase(n
 namespace frontend::visitor {
 constexpr const Visitor::VisitPattern LIST = Visitor::VisitPattern::LIST;
 constexpr const Visitor::VisitPattern SINGLE = Visitor::VisitPattern::SINGLE;
-const std::string VAR_NAME_PREFIX = "%var_";
-const std::string BASIC_BLOCK_NAME_PRFIX = "block_";
-const std::string FUNCTION_NAME_PREFIX = "@";
+const std::string VAR_PREFIX = "%var_";
+const std::string BASIC_BLOCK_PRFIX = "block_";
+const std::string FUNCTION_PREFIX = "@";
+
+template <>
+std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::STMT, Instruction, LIST>(ASTNodePtr &stmt);
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::STMT, BasicBlock, LIST>(ASTNodePtr &stmt);
 
 std::shared_ptr<Constant> cal_binary_exp(const std::shared_ptr<Constant> &lhs,
                                          const std::shared_ptr<Constant> &rhs,
@@ -168,16 +174,16 @@ template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBlock, LIST>(ASTNodePtr &block) {
     // Block -> '{' {BlockItem} '}'
     symbol_table.enter_scope();
-    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_NAME_PRFIX + gen_label_cnt());
+    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
     // alloca for function arguments
     if (!func_arg_init) {
         for (auto &arg : cur_function->get_arguments()) {
-            auto alloca = Alloca::create(cur_basic_block, arg->get_type(), VAR_NAME_PREFIX + gen_var_cnt());
+            auto alloca = Alloca::create(cur_basic_block, arg->get_type(), VAR_PREFIX + gen_var_cnt());
             auto store = Store::create(cur_basic_block, arg, alloca);
             cur_basic_block->add_instructions({alloca, store});
             symbol_table.insert(arg->get_name(), SymbolType::VAR, alloca);
             // NOTE orginally, argument's name was set as token name, here allocating a new name for it
-            arg->set_name(VAR_NAME_PREFIX + gen_var_cnt());
+            arg->set_name(VAR_PREFIX + gen_var_cnt());
         }
         func_arg_init = true;
     }
@@ -196,14 +202,14 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
                     if (item->get_type() == NodeType::STMT) {
                         auto &stmt = std::get<ASTNodePtr>(item->get_children().front());
                         if (stmt->get_type() == NodeType::BLOCK || stmt->get_type() == NodeType::IF_STMT ||
-                            stmt->get_type() == NodeType::WHILE_STMT) {
+                            stmt->get_type() == NodeType::WHILE_STMT || stmt->get_type() == NodeType::BREAK_STMT ||
+                            stmt->get_type() == NodeType::CONTINUE_STMT) {
                             // Block, IfStmt, WhileStmt generate blocks
                             basic_block_list.push_back(cur_basic_block);
-                            cur_basic_block = nullptr;
                             basic_block_list.splice(basic_block_list.end(),
                                                     visit<NodeType::STMT, BasicBlock, LIST>(item));
                             cur_basic_block =
-                                std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_NAME_PRFIX + gen_label_cnt());
+                                std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
                         } else {
                             // otherwise, generate instructions in current scope
                             cur_basic_block->add_instructions(visit<NodeType::STMT, Instruction, LIST>(item));
@@ -225,7 +231,6 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
     });
     // collect last block
     basic_block_list.push_back(cur_basic_block);
-    cur_basic_block = nullptr;
     symbol_table.exit_scope();
     return basic_block_list;
 }
@@ -243,21 +248,267 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::RETURN_STMT, In
 }
 
 template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicBlock, LIST>(ASTNodePtr &land_exp) {
+    // LAndExp -> EqExp { '&&' EqExp }
+    std::list<std::shared_ptr<BasicBlock>> basic_block_list;
+    auto &children = land_exp->get_children();
+    auto &if_basic_block = true_basic_block;
+    auto &else_basic_block = false_basic_block;
+
+    for (int i = 0; i < children.size(); i += 2) {
+        std::shared_ptr<BasicBlock> next_basic_block;
+        if (i == children.size() - 1) {
+            // EqExp
+            next_basic_block = if_basic_block;
+        } else {
+            // EqExp '&&' EqExp
+            next_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+            basic_block_list.push_back(next_basic_block);
+        }
+
+        true_basic_block = next_basic_block;
+        false_basic_block = else_basic_block;
+        logger::DEBUG("[Visitor::visit<NodeType::LAND_EXP, BasicBlock, LIST>] visiting LAndExp child ", i);
+        std::shared_ptr<Value> value = nullptr;
+
+        // new Br
+        cur_basic_block->add_instruction(Br::create(cur_basic_block,
+                                                    std::make_shared<ConstantInt>(IntegerType::get(32), 1, "1122"),
+                                                    next_basic_block,
+                                                    else_basic_block,
+                                                    VAR_PREFIX + gen_var_cnt()));
+
+        cur_basic_block = next_basic_block;
+    }
+
+    return basic_block_list;
+}
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LOR_EXP, BasicBlock, LIST>(ASTNodePtr &lor_exp) {
+    // LOrExp -> LAndExp { '||' LAndExp }
+    std::list<std::shared_ptr<BasicBlock>> basic_block_list;
+    auto &children = lor_exp->get_children();
+    auto &if_basic_block = true_basic_block;
+    auto &else_basic_block = false_basic_block;
+
+    for (int i = 0; i < children.size(); i += 2) {
+        std::shared_ptr<BasicBlock> next_basic_block;
+        if (i == children.size() - 1) {
+            // ... LAndExp
+            next_basic_block = else_basic_block;
+        } else {
+            // ... LAndExp ...
+            next_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+            basic_block_list.push_back(next_basic_block);
+        }
+        // LAndExp
+        true_basic_block = if_basic_block;
+        false_basic_block = next_basic_block;
+        basic_block_list.splice(basic_block_list.end(),
+                                visit<NodeType::LAND_EXP, BasicBlock, LIST>(std::get<ASTNodePtr>(children[i])));
+        cur_basic_block = next_basic_block;
+    }
+
+    return basic_block_list;
+}
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::COND, BasicBlock, LIST>(ASTNodePtr &cond) {
+    // Cond -> LOrExp
+    return visit<NodeType::LOR_EXP, BasicBlock, LIST>(std::get<ASTNodePtr>(cond->get_children().front()));
+}
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBlock, LIST>(ASTNodePtr &if_stmt) {
+    // IfStmt -> 'if' '(' Cond ')' Stmt [ 'else' Stmt ]
+    std::list<std::shared_ptr<BasicBlock>> basic_block_list;
+
+    // enter scope
+    symbol_table.enter_scope();
+
+    // if basic block
+    std::shared_ptr<BasicBlock> if_basic_block =
+        std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    basic_block_list.push_back(if_basic_block);
+
+    // else basic block
+    bool has_else = if_stmt->get_children().size() > 5;
+    std::shared_ptr<BasicBlock> else_basic_block = nullptr;
+    if (has_else) {
+        else_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+        basic_block_list.push_back(else_basic_block);
+    }
+
+    // finish basic block
+    std::shared_ptr<BasicBlock> finish_basic_block =
+        std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    basic_block_list.push_back(finish_basic_block);
+
+    // Cond
+    true_basic_block = if_basic_block;
+    false_basic_block = has_else ? else_basic_block : finish_basic_block;
+    basic_block_list.splice(basic_block_list.end(),
+                            visit<NodeType::COND, BasicBlock, LIST>(std::get<ASTNodePtr>(if_stmt->get_children()[2])));
+
+    // Stmt1
+    cur_basic_block = if_basic_block;
+    auto &stmt1 = std::get<ASTNodePtr>(if_stmt->get_children()[4]);
+    auto &specific_stmt1 = std::get<ASTNodePtr>(stmt1->get_children().front());
+    if (specific_stmt1->get_type() == NodeType::BLOCK || specific_stmt1->get_type() == NodeType::IF_STMT ||
+        specific_stmt1->get_type() == NodeType::WHILE_STMT || specific_stmt1->get_type() == NodeType::BREAK_STMT ||
+        specific_stmt1->get_type() == NodeType::CONTINUE_STMT) {
+        // Block, IfStmt, WhileStmt generate blocks
+        basic_block_list.splice(basic_block_list.end(), visit<NodeType::STMT, BasicBlock, LIST>(stmt1));
+    } else {
+        // otherwise, generate instructions in current scope
+        cur_basic_block->add_instructions(visit<NodeType::STMT, Instruction, LIST>(stmt1));
+    }
+
+    // add Br
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, finish_basic_block, VAR_PREFIX + gen_var_cnt()));
+
+    if (has_else) {
+        // Stmt2
+        cur_basic_block = else_basic_block;
+        auto &stmt2 = std::get<ASTNodePtr>(if_stmt->get_children()[4]);
+        auto &specific_stmt2 = std::get<ASTNodePtr>(stmt2->get_children().front());
+        if (specific_stmt2->get_type() == NodeType::BLOCK || specific_stmt2->get_type() == NodeType::IF_STMT ||
+            specific_stmt2->get_type() == NodeType::WHILE_STMT || specific_stmt2->get_type() == NodeType::BREAK_STMT ||
+            specific_stmt2->get_type() == NodeType::CONTINUE_STMT) {
+            basic_block_list.splice(basic_block_list.end(), visit<NodeType::STMT, BasicBlock, LIST>(stmt2));
+        } else {
+            cur_basic_block->add_instructions(visit<NodeType::STMT, Instruction, LIST>(stmt2));
+        }
+
+        // add Br
+        cur_basic_block->add_instruction(Br::create(cur_basic_block, finish_basic_block, VAR_PREFIX + gen_var_cnt()));
+    }
+
+    // exit scope
+    symbol_table.exit_scope();
+
+    // set current basic block
+    cur_basic_block = finish_basic_block;
+
+    return basic_block_list;
+}
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::WHILE_STMT, BasicBlock, LIST>(ASTNodePtr &while_stmt) {
+    // WhileStmt -> 'while' '(' Cond ')' Stmt
+    std::list<std::shared_ptr<BasicBlock>> basic_block_list;
+
+    // enter scope
+    symbol_table.enter_scope();
+
+    // conde basic block
+    auto cond_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    basic_block_list.push_back(cond_basic_block);
+
+    // while basic block
+    auto while_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    basic_block_list.push_back(while_basic_block);
+
+    // finish basic block
+    auto finish_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    basic_block_list.push_back(finish_basic_block);
+
+    // add Br
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, cond_basic_block, VAR_PREFIX + gen_var_cnt()));
+
+    // add loop info
+    loop_entry_blocks.push_back(cond_basic_block);
+    loop_exit_blocks.push_back(finish_basic_block);
+
+    // Cond
+    cur_basic_block = cond_basic_block;
+    true_basic_block = while_basic_block;
+    false_basic_block = finish_basic_block;
+    basic_block_list.splice(
+        basic_block_list.end(),
+        visit<NodeType::COND, BasicBlock, LIST>(std::get<ASTNodePtr>(while_stmt->get_children()[2])));
+
+    // Stmt
+    cur_basic_block = while_basic_block;
+    auto &stmt = std::get<ASTNodePtr>(while_stmt->get_children()[4]);
+    auto &specific_stmt = std::get<ASTNodePtr>(stmt->get_children().front());
+    if (specific_stmt->get_type() == NodeType::BLOCK || specific_stmt->get_type() == NodeType::IF_STMT ||
+        specific_stmt->get_type() == NodeType::WHILE_STMT || specific_stmt->get_type() == NodeType::BREAK_STMT ||
+        specific_stmt->get_type() == NodeType::CONTINUE_STMT) {
+        // Block, IfStmt, WhileStmt generate blocks
+        basic_block_list.splice(basic_block_list.end(), visit<NodeType::STMT, BasicBlock, LIST>(stmt));
+    } else {
+        // otherwise, generate instructions in current scope
+        cur_basic_block->add_instructions(visit<NodeType::STMT, Instruction, LIST>(stmt));
+    }
+
+    // add Br
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, cond_basic_block, VAR_PREFIX + gen_var_cnt()));
+
+    // remove loop info
+    loop_entry_blocks.pop_back();
+    loop_exit_blocks.pop_back();
+
+    // exit scope
+    symbol_table.exit_scope();
+
+    // set current basic block
+    cur_basic_block = finish_basic_block;
+
+    return basic_block_list;
+}
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BREAK_STMT, BasicBlock, LIST>(
+    ASTNodePtr & /*break_stmt*/) {
+    auto finish_basic_block = loop_exit_blocks.back();
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, finish_basic_block, VAR_PREFIX + gen_var_cnt()));
+    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    return {cur_basic_block};
+}
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::CONTINUE_STMT, BasicBlock, LIST>(
+    ASTNodePtr & /*continue_stmt*/) {
+    auto while_basic_block = loop_entry_blocks.back();
+    cur_basic_block->add_instruction(Br::create(cur_basic_block, while_basic_block, VAR_PREFIX + gen_var_cnt()));
+    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    return {cur_basic_block};
+}
+
+template <>
 std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::STMT, Instruction, LIST>(ASTNodePtr &stmt) {
     auto &child = std::get<ASTNodePtr>(stmt->get_children().front());
     switch (child->get_type()) {
         case NodeType::ASSIGN_STMT:
             return visit<NodeType::ASSIGN_STMT, Instruction, LIST>(child);
-        case NodeType::BREAK_STMT:
-            return visit<NodeType::BREAK_STMT, Instruction, LIST>(child);
-        case NodeType::CONTINUE_STMT:
-            return visit<NodeType::CONTINUE_STMT, Instruction, LIST>(child);
         case NodeType::RETURN_STMT:
             return visit<NodeType::RETURN_STMT, Instruction, LIST>(child);
         case NodeType::EXP_STMT:
             return visit<NodeType::EXP_STMT, Instruction, LIST>(child);
         default:
             logger::ERROR("[Visitor::visit<STMT, Instruction, LIST>] Unexpected stmt type: ", stmt->get_type());
+            __builtin_unreachable();
+    }
+}
+
+template <>
+std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::STMT, BasicBlock, LIST>(ASTNodePtr &stmt) {
+    auto &child = std::get<ASTNodePtr>(stmt->get_children().front());
+    switch (child->get_type()) {
+        case NodeType::IF_STMT:
+            return visit<NodeType::IF_STMT, BasicBlock, LIST>(child);
+        case NodeType::WHILE_STMT:
+            return visit<NodeType::WHILE_STMT, BasicBlock, LIST>(child);
+        case NodeType::BLOCK:
+            return visit<NodeType::BLOCK, BasicBlock, LIST>(child);
+        case NodeType::BREAK_STMT:
+            return visit<NodeType::BREAK_STMT, BasicBlock, LIST>(child);
+        case NodeType::CONTINUE_STMT:
+            return visit<NodeType::CONTINUE_STMT, BasicBlock, LIST>(child);
+        default:
+            logger::ERROR("[Visitor::visit<STMT, BasicBlock, LIST>] Unexpected stmt type: ", stmt->get_type());
             __builtin_unreachable();
     }
 }
@@ -307,7 +558,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(A
 
     // make a fake function type to initialize the function and insert to symbol table
     // fill the func type after construct the arguments
-    const auto func_name = FUNCTION_NAME_PREFIX + std::get<TokenPtr>(children[1])->get_content();
+    const auto func_name = FUNCTION_PREFIX + std::get<TokenPtr>(children[1])->get_content();
     cur_function = std::make_shared<Function>(PlaceholderType::get(), func_name);
     symbol_table.insert(func_name, SymbolType::FUNC, cur_function);
 
