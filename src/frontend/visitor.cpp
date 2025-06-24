@@ -1,8 +1,5 @@
 #include "visitor.hpp"
 
-#include <__fwd/variant.h>
-
-#include <cstddef>
 #include <list>
 #include <memory>
 #include <optional>
@@ -735,6 +732,23 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::CONST_DEF, GlobalVariab
 }
 
 template <>
+std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::VAR_DECL, Instruction, LIST>(ASTNodePtr &var_decl) {
+    // VarDecl -> BType VarDef {',' VarDef} ';'
+    std::list<std::shared_ptr<Instruction>> result_list;
+    auto &children = var_decl->get_children();
+
+    // BType
+    const ASTNodePtr &b_type_node = std::get<ASTNodePtr>(children[0]);
+    cur_b_type = parse_type(b_type_node);
+
+    // VarDef
+    for (size_t i = 1; i < children.size(); i += 2) {
+        result_list.push_back(visit<NodeType::VAR_DEF, Instruction, SINGLE>(std::get<ASTNodePtr>(children[i])));
+    }
+    return result_list;
+}
+
+template <>
 std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, GlobalVariable, LIST>(
     ASTNodePtr &var_decl) {
     // VarDecl -> BType VarDef {',' VarDef} ';'
@@ -753,6 +767,24 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::VAR_DECL, Gl
 }
 
 template <>
+std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::CONST_DECL, Instruction, LIST>(
+    ASTNodePtr &const_decl) {
+    // ConstDecl -> 'const' BType ConstDef {',' ConstDef} ';'
+    std::list<std::shared_ptr<Instruction>> result_list;
+    auto &children = const_decl->get_children();
+
+    // BType
+    cur_b_type = parse_type(std::get<ASTNodePtr>(children[1]));
+
+    // ConstDef
+    for (size_t i = 2; i < children.size(); i += 2) {
+        result_list.push_back(visit<NodeType::CONST_DEF, Instruction, SINGLE>(std::get<ASTNodePtr>(children[i])));
+    }
+
+    return result_list;
+}
+
+template <>
 std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, GlobalVariable, LIST>(
     ASTNodePtr &const_decl) {
     // ConstDecl -> 'const' BType ConstDef {',' ConstDef} ';'
@@ -766,6 +798,34 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, 
     for (size_t i = 2; i < children.size(); i += 2) {
         result_list.push_back(visit<NodeType::CONST_DEF, GlobalVariable, SINGLE>(std::get<ASTNodePtr>(children[i])));
     }
+
+    return result_list;
+}
+
+template <>
+std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::DECL, Instruction, LIST>(ASTNodePtr &decl) {
+    // Decl -> ConstDecl | VarDecl
+    std::list<std::shared_ptr<Instruction>> result_list;
+
+    decl->for_each_child([this, &result_list](auto &&child) {
+        std::visit(
+            overloaded{
+                [this, &result_list](ASTNodePtr &node) {
+                    if (node->get_type() == NodeType::CONST_DECL) {
+                        result_list.splice(result_list.end(), visit<NodeType::CONST_DECL, Instruction, LIST>(node));
+                    } else if (node->get_type() == NodeType::VAR_DECL) {
+                        result_list.splice(result_list.end(), visit<NodeType::VAR_DECL, Instruction, LIST>(node));
+                    } else {
+                        logger::ERROR("[Visitor::visit] unexpected node type ", node->get_type(), " in Decl");
+                        __builtin_unreachable();
+                    }
+                },
+                [](const TokenPtr &token) {
+                    logger::ERROR("[Visitor::visit] unexpected token type ", token->get_type(), " in Decl");
+                    __builtin_unreachable();
+                }},
+            child);
+    });
 
     return result_list;
 }
