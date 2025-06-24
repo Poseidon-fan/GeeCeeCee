@@ -44,7 +44,31 @@ void SymbolTable::remove(const std::string &name) const { scopes.back()->erase(n
 // Visitor::visit_exps specializations
 namespace frontend::visitor {
 template <>
-VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {}
+VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {
+    auto result = visit_exps<NodeType::MUL_EXP>(std::get<ASTNodePtr>(add_exp->get_children().front()));
+    auto ret_val = std::get<0>(result);
+    auto ret_ins_list = std::get<1>(result);
+    if (add_exp->get_children().size() == 1) return {ret_val, ret_ins_list};
+    auto op = std::get<TokenPtr>(add_exp->get_children()[1])->get_type();
+    // clang-format off
+    add_exp->for_each_child([this, &ret_val, &ret_ins_list, &op](auto &&child) {
+        std::visit(overloaded{
+            [&op](const TokenPtr &token) {
+                op = token->get_type();
+            },
+            [this, &ret_val, &ret_ins_list, &op](ASTNodePtr &node) {
+                auto [rhs_val, rhs_ins_list] = visit_exps<NodeType::MUL_EXP>(node);
+                ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
+                auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
+                ret_ins_list.splice(ret_ins_list.end(), ins);
+                ret_val = Add::create(cur_basic_block, left, right);
+                ret_ins_list.emplace_back(ret_val);
+            }
+        }, child);
+    }, 2);
+    // clang-format on
+    return {ret_val, ret_ins_list};
+}
 
 template <>
 VisitExpsResult Visitor::visit_exps<NodeType::EXP>(ASTNodePtr &exp) {
