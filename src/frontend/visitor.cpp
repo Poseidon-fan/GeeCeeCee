@@ -518,7 +518,9 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::RETURN_STMT, In
     // ReturnStmt -> 'return' Exp ';'
     if (return_stmt->get_children().size() == 3) {
         auto [val, ins_list] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(return_stmt->get_children()[1]));
-        auto ret = Ret::create(cur_basic_block, val);
+        auto [ret_val, conv_ins] = make_collect_type_conversion(val, cur_function->get_return_type());
+        if (conv_ins != nullptr) ins_list.emplace_back(conv_ins);
+        auto ret = Ret::create(cur_basic_block, ret_val);
         ins_list.emplace_back(ret);
         return ins_list;
     }
@@ -1170,6 +1172,34 @@ Visitor::make_binary_type_conversion(const std::shared_ptr<Value> &left, const s
         auto fptosi =
             FPToSI::create(cur_basic_block, left, IntegerType::get(32), LOCAL_VAR_PREFIX + gen_local_var_cnt());
         return {fptosi, right, {fptosi}};
+    }
+    __builtin_unreachable();
+}
+
+std::pair<std::shared_ptr<Value>, std::shared_ptr<Instruction>> Visitor::make_collect_type_conversion(
+    const std::shared_ptr<Value> &val, const std::shared_ptr<Type> &target_type) {
+    if (val->get_type() == target_type) {
+        return {val, nullptr};
+    }
+    if (auto con = std::dynamic_pointer_cast<Constant>(val); con != nullptr) {
+        if (target_type->get_type_id() == Type::TypeID::INTEGER_ID) {
+            return {con->cast_to_int(), nullptr};
+        } else if (target_type->get_type_id() == Type::TypeID::FLOAT_ID) {
+            return {con->cast_to_float(), nullptr};
+        } else {
+            __builtin_unreachable();
+        }
+    }
+    if (val->get_type()->get_type_id() == Type::TypeID::INTEGER_ID &&
+        target_type->get_type_id() == Type::TypeID::FLOAT_ID) {
+        auto sitofp = SIToFP::create(cur_basic_block, val, FloatType::get(), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        return {sitofp, sitofp};
+    }
+    if (val->get_type()->get_type_id() == Type::TypeID::FLOAT_ID &&
+        target_type->get_type_id() == Type::TypeID::INTEGER_ID) {
+        auto fptosi =
+            FPToSI::create(cur_basic_block, val, IntegerType::get(32), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        return {fptosi, fptosi};
     }
     __builtin_unreachable();
 }

@@ -77,6 +77,9 @@ private:
     [[nodiscard]] std::tuple<std::shared_ptr<Value>, std::shared_ptr<Value>, std::list<std::shared_ptr<Instruction>>>
     make_binary_type_conversion(const std::shared_ptr<Value> &left, const std::shared_ptr<Value> &right);
 
+    [[nodiscard]] std::pair<std::shared_ptr<Value>, std::shared_ptr<Instruction>> make_collect_type_conversion(
+        const std::shared_ptr<Value> &val, const std::shared_ptr<Type> &target_type);
+
     // calculate the type of a variable, based on `cur_b_type`
     // pass an iterator range of `GrammarNode`
     std::shared_ptr<Type> get_var_type(GrammarNodeIterator begin, GrammarNodeIterator end);
