@@ -124,7 +124,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
             indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), 0));
         }
         auto gep = Getelementptr::create(cur_basic_block, symbol, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
-        if (is_left.empty() || is_left.top() || in_array_arg) {
+        if (is_left.empty() || in_array_arg) {
             return {gep, ins_list};
         }
 
@@ -134,7 +134,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
     }
 
     // visit non array LVal
-    if (is_left.empty() || is_left.top() || symbol_type == SymbolType::CON) {
+    if (is_left.empty() || symbol_type == SymbolType::CON) {
         return {symbol, {}};
     }
     // TODO if is neccessary to judge `Argument` specifically
@@ -762,6 +762,21 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::CONTINUE_STMT, B
         Br::create(cur_basic_block, while_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt()));
     cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
     return {cur_basic_block};
+}
+
+template <>
+std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::ASSIGN_STMT, Instruction, LIST>(
+    ASTNodePtr &assign_stmt) {
+    // AssignStmt -> LVal '=' Exp ';'
+    std::list<std::shared_ptr<Instruction>> ins_list;
+    is_left.push(true);
+    auto [left, left_ins] = visit_exps<NodeType::LVAL>(std::get<ASTNodePtr>(assign_stmt->get_children().front()));
+    auto [right, right_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(assign_stmt->get_children()[2]));
+    auto store = Store::create(cur_basic_block, right, left, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+    ins_list.splice(ins_list.end(), left_ins);
+    ins_list.splice(ins_list.end(), right_ins);
+    ins_list.emplace_back(store);
+    return ins_list;
 }
 
 template <>
