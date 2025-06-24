@@ -196,7 +196,7 @@ private:
 
 class ICmp : public Instruction {
 public:
-    enum class ICmpType { EQ, NE, SGT, SGE, SLT, SLE, UEQ, UNE, UGT, UGE, ULT, ULE };
+    enum class ICmpType { EQ, NE, UGT, UGE, ULT, ULE, SGT, SGE, SLT, SLE };
     friend ICmpType operator~(ICmpType cmp_type);
 
 public:

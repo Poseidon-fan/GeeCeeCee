@@ -606,13 +606,12 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicB
         // EqExp
         auto [value, ins_list] = visit_exps<NodeType::EQ_EXP>(std::get<ASTNodePtr>(children[i]));
         cur_basic_block->add_instructions(ins_list);
+        auto [converted_value, convert_ins_list] = make_collect_type_conversion(value, IntegerType::get(1));
+        cur_basic_block->add_instruction(convert_ins_list);
 
         // new Br
-        cur_basic_block->add_instruction(Br::create(cur_basic_block,
-                                                    std::make_shared<ConstantInt>(IntegerType::get(32), 1),
-                                                    next_basic_block,
-                                                    else_basic_block,
-                                                    LOCAL_VAR_PREFIX + gen_local_var_cnt()));
+        cur_basic_block->add_instruction(Br::create(
+            cur_basic_block, value, next_basic_block, else_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt()));
 
         cur_basic_block = next_basic_block;
     }
@@ -1311,17 +1310,20 @@ std::pair<std::shared_ptr<Value>, std::shared_ptr<Instruction>> Visitor::make_co
         return {val, nullptr};
     }
     if (target_type == IntegerType::get(1)) {
-        auto value = val->get_type()->get_type_id() == Type::TypeID::INTEGER_ID
-                         ? ICmp::create(cur_basic_block,
-                                        ICmp::ICmpType::NE,
-                                        val,
-                                        std::make_shared<ConstantInt>(IntegerType::get(32), 0),
-                                        LOCAL_VAR_PREFIX + gen_local_var_cnt())
-                         : ICmp::create(cur_basic_block,
-                                        ICmp::ICmpType::UEQ,
-                                        val,
-                                        std::make_shared<ConstantFloat>(FloatType::get(), 0.0f),
-                                        LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        std::shared_ptr<Instruction> value;
+        if (val->get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+            value = ICmp::create(cur_basic_block,
+                                 ICmp::ICmpType::NE,
+                                 val,
+                                 std::make_shared<ConstantInt>(IntegerType::get(32), 0),
+                                 LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        } else {
+            value = FCmp::create(cur_basic_block,
+                                 FCmp::FCmpType::ONE,
+                                 val,
+                                 std::make_shared<ConstantFloat>(FloatType::get(), 0.0f),
+                                 LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        }
         return {value, value};
     }
     if (auto con = std::dynamic_pointer_cast<Constant>(val); con != nullptr) {
@@ -1347,9 +1349,9 @@ std::pair<std::shared_ptr<Value>, std::shared_ptr<Instruction>> Visitor::make_co
     __builtin_unreachable();
 }
 
-std::shared_ptr<ICmp> Visitor::get_icmp_create_func(token_type::TokenType op,
-                                                    const std::shared_ptr<Value> &left,
-                                                    const std::shared_ptr<Value> &right) {
+std::shared_ptr<Instruction> Visitor::get_icmp_create_func(token_type::TokenType op,
+                                                           const std::shared_ptr<Value> &left,
+                                                           const std::shared_ptr<Value> &right) {
     if (left->get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
         switch (op) {
             case token_type::TokenType::LSS:
@@ -1376,23 +1378,23 @@ std::shared_ptr<ICmp> Visitor::get_icmp_create_func(token_type::TokenType op,
     }
     switch (op) {
         case token_type::TokenType::LSS:
-            return ICmp::create(
-                cur_basic_block, ICmp::ICmpType::ULT, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            return FCmp::create(
+                cur_basic_block, FCmp::FCmpType::OLT, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         case token_type::TokenType::LEQ:
-            return ICmp::create(
-                cur_basic_block, ICmp::ICmpType::ULE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            return FCmp::create(
+                cur_basic_block, FCmp::FCmpType::OLE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         case token_type::TokenType::GRE:
-            return ICmp::create(
-                cur_basic_block, ICmp::ICmpType::UGT, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            return FCmp::create(
+                cur_basic_block, FCmp::FCmpType::OGT, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         case token_type::TokenType::GEQ:
-            return ICmp::create(
-                cur_basic_block, ICmp::ICmpType::UGE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            return FCmp::create(
+                cur_basic_block, FCmp::FCmpType::OGE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         case token_type::TokenType::EQL:
-            return ICmp::create(
-                cur_basic_block, ICmp::ICmpType::UEQ, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            return FCmp::create(
+                cur_basic_block, FCmp::FCmpType::OEQ, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         case token_type::TokenType::NEQ:
-            return ICmp::create(
-                cur_basic_block, ICmp::ICmpType::UNE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            return FCmp::create(
+                cur_basic_block, FCmp::FCmpType::ONE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         default:
             __builtin_unreachable();
     }
