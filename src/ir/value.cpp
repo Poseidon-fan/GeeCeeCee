@@ -99,7 +99,6 @@ std::string Function::to_string() const {
 }
 
 std::string GlobalVariable::to_string() const {
-    // TODO
     auto ptr = std::dynamic_pointer_cast<PointerType>(type);
     auto ref_type = std::dynamic_pointer_cast<PointerType>(type)->get_reference_type();
     if (ref_type->get_type_id() == Type::TypeID::ARRAY_ID) {
