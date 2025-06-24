@@ -543,6 +543,9 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
                                                     visit<NodeType::STMT, BasicBlock, LIST>(item));
                             cur_basic_block =
                                 std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+                            // add Br
+                            basic_block_list.back()->add_instructions({Br::create(
+                                basic_block_list.back(), cur_basic_block, LOCAL_VAR_PREFIX + gen_label_cnt())});
                         } else {
                             // otherwise, generate instructions in current scope
                             cur_basic_block->add_instructions(visit<NodeType::STMT, Instruction, LIST>(item));
@@ -575,7 +578,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::RETURN_STMT, In
     if (return_stmt->get_children().size() == 3) {
         auto [val, ins_list] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(return_stmt->get_children()[1]));
         auto [ret_val, conv_ins] = make_collect_type_conversion(val, cur_function->get_return_type());
-        if (conv_ins != nullptr) ins_list.emplace_back(conv_ins);
+        ins_list.splice(ins_list.end(), conv_ins);
         auto ret = Ret::create(cur_basic_block, ret_val);
         ins_list.emplace_back(ret);
         return ins_list;
@@ -607,11 +610,11 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicB
         auto [value, ins_list] = visit_exps<NodeType::EQ_EXP>(std::get<ASTNodePtr>(children[i]));
         cur_basic_block->add_instructions(ins_list);
         auto [converted_value, convert_ins_list] = make_collect_type_conversion(value, IntegerType::get(1));
-        cur_basic_block->add_instruction(convert_ins_list);
+        cur_basic_block->add_instructions(convert_ins_list);
 
         // new Br
-        cur_basic_block->add_instruction(Br::create(
-            cur_basic_block, value, next_basic_block, else_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt()));
+        cur_basic_block->add_instructions({Br::create(
+            cur_basic_block, value, next_basic_block, else_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
 
         cur_basic_block = next_basic_block;
     }
@@ -701,8 +704,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
     }
 
     // add Br
-    cur_basic_block->add_instruction(
-        Br::create(cur_basic_block, finish_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt()));
+    cur_basic_block->add_instructions(
+        {Br::create(cur_basic_block, finish_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
 
     if (has_else) {
         // Stmt2
@@ -718,8 +721,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
         }
 
         // add Br
-        cur_basic_block->add_instruction(
-            Br::create(cur_basic_block, finish_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt()));
+        cur_basic_block->add_instructions(
+            {Br::create(cur_basic_block, finish_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
     }
 
     // exit scope
@@ -752,8 +755,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::WHILE_STMT, Basi
     basic_block_list.push_back(finish_basic_block);
 
     // add Br
-    cur_basic_block->add_instruction(
-        Br::create(cur_basic_block, cond_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt()));
+    cur_basic_block->add_instructions(
+        {Br::create(cur_basic_block, cond_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
 
     // add loop info
     loop_entry_blocks.push_back(cond_basic_block);
@@ -782,8 +785,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::WHILE_STMT, Basi
     }
 
     // add Br
-    cur_basic_block->add_instruction(
-        Br::create(cur_basic_block, cond_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt()));
+    cur_basic_block->add_instructions(
+        {Br::create(cur_basic_block, cond_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
 
     // remove loop info
     loop_entry_blocks.pop_back();
@@ -802,8 +805,8 @@ template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BREAK_STMT, BasicBlock, LIST>(
     ASTNodePtr & /*break_stmt*/) {
     auto finish_basic_block = loop_exit_blocks.back();
-    cur_basic_block->add_instruction(
-        Br::create(cur_basic_block, finish_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt()));
+    cur_basic_block->add_instructions(
+        {Br::create(cur_basic_block, finish_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
     cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
     return {cur_basic_block};
 }
@@ -812,8 +815,8 @@ template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::CONTINUE_STMT, BasicBlock, LIST>(
     ASTNodePtr & /*continue_stmt*/) {
     auto while_basic_block = loop_entry_blocks.back();
-    cur_basic_block->add_instruction(
-        Br::create(cur_basic_block, while_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt()));
+    cur_basic_block->add_instructions(
+        {Br::create(cur_basic_block, while_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
     cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
     return {cur_basic_block};
 }
@@ -1304,10 +1307,11 @@ Visitor::make_binary_type_conversion(const std::shared_ptr<Value> &left, const s
     __builtin_unreachable();
 }
 
-std::pair<std::shared_ptr<Value>, std::shared_ptr<Instruction>> Visitor::make_collect_type_conversion(
+std::pair<std::shared_ptr<Value>, std::list<std::shared_ptr<Instruction>>> Visitor::make_collect_type_conversion(
     const std::shared_ptr<Value> &val, const std::shared_ptr<Type> &target_type) {
+    std::list<std::shared_ptr<Instruction>> instructions;
     if (val->get_type() == target_type) {
-        return {val, nullptr};
+        return {val, instructions};
     }
     if (target_type == IntegerType::get(1)) {
         std::shared_ptr<Instruction> value;
@@ -1321,16 +1325,17 @@ std::pair<std::shared_ptr<Value>, std::shared_ptr<Instruction>> Visitor::make_co
             value = FCmp::create(cur_basic_block,
                                  FCmp::FCmpType::ONE,
                                  val,
-                                 std::make_shared<ConstantFloat>(FloatType::get(), 0.0f),
+                                 std::make_shared<ConstantFloat>(FloatType::get(), 0.0F),
                                  LOCAL_VAR_PREFIX + gen_local_var_cnt());
         }
-        return {value, value};
+        instructions.push_back(value);
+        return {value, instructions};
     }
     if (auto con = std::dynamic_pointer_cast<Constant>(val); con != nullptr) {
         if (target_type->get_type_id() == Type::TypeID::INTEGER_ID) {
-            return {con->cast_to_int(), nullptr};
+            return {con->cast_to_int(), instructions};
         } else if (target_type->get_type_id() == Type::TypeID::FLOAT_ID) {
-            return {con->cast_to_float(), nullptr};
+            return {con->cast_to_float(), instructions};
         } else {
             __builtin_unreachable();
         }
@@ -1338,13 +1343,15 @@ std::pair<std::shared_ptr<Value>, std::shared_ptr<Instruction>> Visitor::make_co
     if (val->get_type()->get_type_id() == Type::TypeID::INTEGER_ID &&
         target_type->get_type_id() == Type::TypeID::FLOAT_ID) {
         auto sitofp = SIToFP::create(cur_basic_block, val, FloatType::get(), LOCAL_VAR_PREFIX + gen_local_var_cnt());
-        return {sitofp, sitofp};
+        instructions.push_back(sitofp);
+        return {sitofp, instructions};
     }
     if (val->get_type()->get_type_id() == Type::TypeID::FLOAT_ID &&
         target_type->get_type_id() == Type::TypeID::INTEGER_ID) {
         auto fptosi =
             FPToSI::create(cur_basic_block, val, IntegerType::get(32), LOCAL_VAR_PREFIX + gen_local_var_cnt());
-        return {fptosi, fptosi};
+        instructions.push_back(fptosi);
+        return {fptosi, instructions};
     }
     __builtin_unreachable();
 }
