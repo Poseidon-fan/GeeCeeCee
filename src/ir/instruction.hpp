@@ -2,7 +2,6 @@
 #define GEECEECEE_IR_INSTRUCTION_HPP
 #include <memory>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "type.hpp"
@@ -74,7 +73,6 @@ public:
     }
 
     std::string to_string() const override {
-        extern std::unordered_map<InstructionType, std::string> INS_TYPE_TO_STRING_MAP;  // NOLINT
         return name + " = " + INS_TYPE_TO_STRING_MAP.at(ty) + " " + operands[0]->get_name() + ", " +
                operands[1]->get_name();
     }
