@@ -4,6 +4,7 @@
 #include <list>
 #include <memory>
 #include <optional>
+#include <stack>
 #include <string>
 #include <tuple>
 #include <type_traits>
@@ -96,6 +97,8 @@ private:
     std::list<std::shared_ptr<BasicBlock>> loop_exit_blocks;
     std::shared_ptr<Type> cur_b_type;
     bool func_arg_init;
+    bool in_array_arg;
+    std::stack<bool> is_left;  // determine whether to load out value when visti LVal
 };
 }  // namespace frontend::visitor
 

@@ -2,6 +2,7 @@
 
 #include <__fwd/variant.h>
 
+#include <cstddef>
 #include <functional>
 #include <list>
 #include <memory>
@@ -91,8 +92,55 @@ get_binary_create_func(token_type::TokenType op, const std::shared_ptr<Type> &ty
 
 template <>
 VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
-    // TODO
-    return {std::make_shared<ConstantInt>(IntegerType::get(32), 777), {}};
+    // LVal -> Ident {'[' Exp ']'}
+    auto [symbol, symbol_type] =
+        symbol_table.lookup(std::get<TokenPtr>(lval->get_children().front())->get_content()).value();
+    auto ref_type = std::dynamic_pointer_cast<PointerType>(symbol->get_type())->get_reference_type();
+    // determine whether lval is an array
+    if (ref_type->get_type_id() == Type::TypeID::ARRAY_ID) {
+        std::list<std::shared_ptr<Instruction>> ins_list;
+        std::vector<std::shared_ptr<Value>> indexes;
+        if (symbol->get_type()->get_type_id() == Type::TypeID::POINTER_ID) {
+            // if inner type if pointer, load first
+            auto load_ptr = Load::create(cur_basic_block, symbol, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            ins_list.emplace_back(load_ptr);
+            symbol = load_ptr;
+        } else {
+            // otherwise, set the first index as 0
+            indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), 0));
+        }
+
+        lval->for_each_child(
+            [this, &ins_list, &indexes](auto &&child) {
+                if (std::holds_alternative<ASTNodePtr>(child)) {
+                    auto [index, new_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(child));
+                    ins_list.splice(ins_list.end(), new_ins);
+                    indexes.push_back(index);
+                }
+            },
+            2);
+
+        if (in_array_arg) {
+            indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), 0));
+        }
+        auto gep = Getelementptr::create(cur_basic_block, symbol, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        if (is_left.empty() || is_left.top() || in_array_arg) {
+            return {gep, ins_list};
+        }
+
+        auto load = Load::create(cur_basic_block, gep, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        ins_list.emplace_back(load);
+        return {load, ins_list};
+    }
+
+    // visit non array LVal
+    if (is_left.empty() || is_left.top() || symbol_type == SymbolType::CON) {
+        return {symbol, {}};
+    }
+    // TODO if is neccessary to judge `Argument` specifically
+
+    auto load = Load::create(cur_basic_block, symbol, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+    return {load, {load}};
 }
 
 // forward declaration
@@ -158,12 +206,29 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
     // call function
     auto ident_name = std::get<TokenPtr>(unary_exp->get_children().front())->get_content();
     auto call_func = std::dynamic_pointer_cast<Function>(symbol_table.lookup(ident_name)->first);
+    std::vector<std::shared_ptr<Value>> args;
+    std::list<std::shared_ptr<Instruction>> ins_list;
     if (unary_exp->get_children().size() > 3) {
         // with param to pass
-        // TODO
+        auto param_types = std::dynamic_pointer_cast<FunctionType>(call_func->get_type())->get_param_types();
+        size_t cur_arg_num = 0;
+        // clang-format off
+        unary_exp->for_each_child([this, &cur_arg_num, &param_types, &args, &ins_list](auto &&child) {
+            if (std::holds_alternative<ASTNodePtr>(child)) {
+                cur_arg_num++;
+                auto &arg_ptr = std::get<ASTNodePtr>(std::get<ASTNodePtr>(child)->get_children().front());
+                in_array_arg = param_types[cur_arg_num]->get_type_id() == Type::TypeID::POINTER_ID;
+                auto [arg, new_ins] = visit_exps<NodeType::EXP>(arg_ptr);
+                ins_list.splice(ins_list.end(), new_ins);
+                args.push_back(arg);
+                in_array_arg = false;
+            }
+        }, 2);
+        // clang-format on
     }
     auto call = Call::create(cur_basic_block, call_func, {}, LOCAL_VAR_PREFIX + gen_local_var_cnt());
-    return {call, {call}};
+    ins_list.emplace_back(call);
+    return {call, ins_list};
 }
 
 template <>

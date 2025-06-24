@@ -67,6 +67,7 @@ private:
 class FunctionType : public Type {
 public:
     std::shared_ptr<Type> get_return_type() const { return return_type; }
+    std::vector<std::shared_ptr<Type>> get_param_types() const { return param_types; }
     static std::shared_ptr<FunctionType> get(const std::shared_ptr<Type> &return_type,
                                              const std::vector<std::shared_ptr<Type>> &param_types);
     std::string to_string() const override;
