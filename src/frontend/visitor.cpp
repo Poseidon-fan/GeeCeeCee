@@ -46,8 +46,8 @@ namespace frontend::visitor {
 template <>
 VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {
     auto result = visit_exps<NodeType::MUL_EXP>(std::get<ASTNodePtr>(add_exp->get_children().front()));
-    auto ret_val = std::get<0>(result);
-    auto ret_ins_list = std::get<1>(result);
+    auto ret_val = result.first;
+    auto ret_ins_list = result.second;
     if (add_exp->get_children().size() == 1) return {ret_val, ret_ins_list};
     auto op = std::get<TokenPtr>(add_exp->get_children()[1])->get_type();
     // clang-format off
