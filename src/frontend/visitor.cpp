@@ -90,8 +90,80 @@ get_binary_create_func(token_type::TokenType op, const std::shared_ptr<Type> &ty
 }
 
 template <>
+VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
+    // TODO
+    return {std::make_shared<ConstantInt>(IntegerType::get(32), 777), {}};
+}
+
+// forward declaration
+template <>
+VisitExpsResult Visitor::visit_exps<NodeType::EXP>(ASTNodePtr &exp);
+
+template <>
+VisitExpsResult Visitor::visit_exps<NodeType::PRIMARY_EXP>(ASTNodePtr &primary_exp) {
+    if (std::holds_alternative<TokenPtr>(primary_exp->get_children().front())) {
+        // '(' Exp ')'
+        return visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(primary_exp->get_children()[1]));
+    }
+    auto &child = std::get<ASTNodePtr>(primary_exp->get_children().front());
+    if (child->get_type() == NodeType::NUMBER) {
+        // Number
+        auto &token = std::get<TokenPtr>(child->get_children().front());
+        if (token->is_type(token_type::TokenType::FLOATCON)) {
+            return {std::make_shared<ConstantFloat>(FloatType::get(), std::stof(token->get_content())), {}};
+        } else if (token->is_type(token_type::TokenType::INTCON)) {
+            return {std::make_shared<ConstantInt>(IntegerType::get(32), std::stoi(token->get_content())), {}};
+        } else {
+            __builtin_unreachable();
+        }
+    }
+    // LVal
+    return visit_exps<NodeType::LVAL>(child);
+}
+
+template <>
 VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) {
-    return {std::make_shared<ConstantInt>(IntegerType::get(32), 0), {}};
+    // UnaryExp -> Ident '(' [FuncRParams] ')' | PrimaryExp | UnaryOp UnaryExp
+    auto *first_node = std::get_if<ASTNodePtr>(&unary_exp->get_children().front());
+    if (first_node != nullptr && (*first_node)->get_type() == NodeType::UNARY_OP) {
+        auto op = std::get<TokenPtr>((*first_node)->get_children().front())->get_type();
+        auto [val, ins_list] = visit_exps<NodeType::UNARY_EXP>(std::get<ASTNodePtr>(unary_exp->get_children()[1]));
+        if (op == token_type::TokenType::PLUS) {
+            return {val, ins_list};
+        } else if (op == token_type::TokenType::MINU) {
+            // minu by zero
+            std::shared_ptr<Constant> left_zero;
+            if (val->get_type() == IntegerType::get(32)) {
+                left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
+            } else {
+                left_zero = std::make_shared<ConstantFloat>(FloatType::get(), 0.0);
+            }
+            ins_list.emplace_back(Sub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_label_cnt()));
+            return {left_zero, ins_list};
+        } else if (op == token_type::TokenType::NOT) {
+            // compare with zero
+            auto left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
+            ins_list.emplace_back(
+                ICmp::create(cur_basic_block, ICmp::ICmpType::EQ, left_zero, val, LOCAL_VAR_PREFIX + gen_label_cnt()));
+            return {left_zero, ins_list};
+        } else {
+            logger::ERROR("[Visitor::visit_exps<NodeType::UNARY_EXP>] Unexpected operator type, ", op);
+            __builtin_unreachable();
+        }
+    }
+    if (std::holds_alternative<ASTNodePtr>(unary_exp->get_children().front())) {
+        // PrimaryExp
+        return visit_exps<NodeType::PRIMARY_EXP>(std::get<ASTNodePtr>(unary_exp->get_children().front()));
+    }
+    // call function
+    auto ident_name = std::get<TokenPtr>(unary_exp->get_children().front())->get_content();
+    auto call_func = std::dynamic_pointer_cast<Function>(symbol_table.lookup(ident_name)->first);
+    if (unary_exp->get_children().size() > 3) {
+        // with param to pass
+        // TODO
+    }
+    auto call = Call::create(cur_basic_block, call_func, {}, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+    return {call, {call}};
 }
 
 template <>
@@ -211,6 +283,7 @@ std::shared_ptr<Constant> Visitor::visit<NodeType::PRIMARY_EXP, Constant, SINGLE
     }
     auto &child = std::get<ASTNodePtr>(primary_exp->get_children().front());
     if (child->get_type() == NodeType::NUMBER) {
+        // Number
         auto &token = std::get<TokenPtr>(child->get_children().front());
         if (token->is_type(token_type::TokenType::FLOATCON)) {
             return std::make_shared<ConstantFloat>(FloatType::get(), std::stof(token->get_content()));
@@ -220,6 +293,7 @@ std::shared_ptr<Constant> Visitor::visit<NodeType::PRIMARY_EXP, Constant, SINGLE
             __builtin_unreachable();
         }
     }
+    // LVal
     return visit<NodeType::LVAL, Constant, SINGLE>(child);
 }
 
