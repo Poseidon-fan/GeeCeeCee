@@ -61,7 +61,11 @@ VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {
                 ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
                 auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
                 ret_ins_list.splice(ret_ins_list.end(), ins);
-                ret_val = Add::create(cur_basic_block, left, right);
+                if (op == token_type::TokenType::PLUS) {
+                    ret_val = Add::create(cur_basic_block, left, right);
+                } else if (op == token_type::TokenType::MINU) {
+                    ret_val = Sub::create(cur_basic_block, left, right);
+                }
                 ret_ins_list.emplace_back(ret_val);
             }
         }, child);
