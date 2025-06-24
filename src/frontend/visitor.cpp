@@ -95,9 +95,9 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
     // LVal -> Ident {'[' Exp ']'}
     auto [symbol, symbol_type] =
         symbol_table.lookup(std::get<TokenPtr>(lval->get_children().front())->get_content()).value();
-    auto ref_type = std::dynamic_pointer_cast<PointerType>(symbol->get_type())->get_reference_type();
+    auto type = std::dynamic_pointer_cast<PointerType>(symbol->get_type());
     // determine whether lval is an array
-    if (ref_type->get_type_id() == Type::TypeID::ARRAY_ID) {
+    if (type != nullptr && type->get_type_id() == Type::TypeID::ARRAY_ID) {
         std::list<std::shared_ptr<Instruction>> ins_list;
         std::vector<std::shared_ptr<Value>> indexes;
         if (symbol->get_type()->get_type_id() == Type::TypeID::POINTER_ID) {
@@ -993,6 +993,55 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::CONST_DEF, GlobalVariab
 }
 
 template <>
+std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::CONST_DEF, Instruction, LIST>(ASTNodePtr &const_def) {
+    // ConstDef -> Ident {'[' ConstExp ']'} '=' ConstInitVal
+    std::list<std::shared_ptr<Instruction>> ins_list;
+
+    // Ident
+    auto ident_name = std::get<TokenPtr>(const_def->get_children()[0])->get_content();
+
+    // type
+    int offset = std::holds_alternative<TokenPtr>(const_def->get_children().back()) ? 0 : -2;
+    auto type = get_var_type(const_def->get_children().begin() + 1, const_def->get_children().end() + offset);
+
+    // If is array, consider it as a normal variable, alloca mem for it.
+    // Because when retrieving values from an array, index may not be constant.
+    if (type->get_type_id() == Type::TypeID::ARRAY_ID) {
+        // TODO
+    }
+
+    // Otherwise, only set init value to symbol table
+    auto const_init_val =
+        visit<NodeType::CONST_INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(const_def->get_children().back()));
+    symbol_table.insert(ident_name, SymbolType::CON, const_init_val);
+    return {};
+}
+
+template <>
+std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::VAR_DEF, Instruction, LIST>(ASTNodePtr &var_def) {
+    // VarDef -> Ident {'[' ConstExp ']'} ['=' InitVal]
+    std::list<std::shared_ptr<Instruction>> ins_list;
+
+    // Ident
+    auto ident_name = std::get<TokenPtr>(var_def->get_children()[0])->get_content();
+
+    // type
+    int offset = std::holds_alternative<TokenPtr>(var_def->get_children().back()) ? 0 : -2;
+    auto type = get_var_type(var_def->get_children().begin() + 1, var_def->get_children().end() + offset);
+
+    // alloca for var
+    auto alloca = Alloca::create(cur_basic_block, type, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+    ins_list.emplace_back(alloca);
+    // insert to symbol table
+    symbol_table.insert(ident_name, SymbolType::VAR, alloca);
+
+    // InitVal
+    // TODO
+
+    return ins_list;
+}
+
+template <>
 std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::VAR_DECL, Instruction, LIST>(ASTNodePtr &var_decl) {
     // VarDecl -> BType VarDef {',' VarDef} ';'
     std::list<std::shared_ptr<Instruction>> result_list;
@@ -1004,7 +1053,8 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::VAR_DECL, Instr
 
     // VarDef
     for (size_t i = 1; i < children.size(); i += 2) {
-        result_list.push_back(visit<NodeType::VAR_DEF, Instruction, SINGLE>(std::get<ASTNodePtr>(children[i])));
+        result_list.splice(result_list.end(),
+                           visit<NodeType::VAR_DEF, Instruction, LIST>(std::get<ASTNodePtr>(children[i])));
     }
     return result_list;
 }
@@ -1039,7 +1089,8 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::CONST_DECL, Ins
 
     // ConstDef
     for (size_t i = 2; i < children.size(); i += 2) {
-        result_list.push_back(visit<NodeType::CONST_DEF, Instruction, SINGLE>(std::get<ASTNodePtr>(children[i])));
+        result_list.splice(result_list.end(),
+                           visit<NodeType::CONST_DEF, Instruction, LIST>(std::get<ASTNodePtr>(children[i])));
     }
 
     return result_list;
