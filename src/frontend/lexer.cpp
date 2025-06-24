@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <cctype>
 #include <optional>
+#include <string>
 #include <utility>
+
+#include "../util.hpp"
 
 namespace frontend::token_matcher {
 MatchResult Matcher::try_match_reserved(std::string_view text) {
@@ -86,6 +89,13 @@ MatchResult Matcher::try_match_float_const(std::string_view text) {
             cur_loc.remove_prefix(1);
         }
         cur_loc = std::find_if_not(cur_loc.cbegin(), cur_loc.cend(), ::isdigit);
+    }
+
+    // determine if it can downgrade to a pure int like `1`
+    auto content = text.substr(0, cur_loc.cbegin() - text.cbegin());
+    if (can_parse_to_int(content)) {
+        // TODO return INTCON here, and rm `try_match_int_const`
+        return std::nullopt;
     }
 
     return std::make_pair(cur_loc.cbegin() - text.cbegin(), TokenType::FLOATCON);
