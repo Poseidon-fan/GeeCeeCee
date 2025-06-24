@@ -95,7 +95,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
         symbol_table.lookup(std::get<TokenPtr>(lval->get_children().front())->get_content()).value();
     auto type = std::dynamic_pointer_cast<PointerType>(symbol->get_type());
     // determine whether lval is an array
-    if (type != nullptr && type->get_type_id() == Type::TypeID::ARRAY_ID) {
+    if (type != nullptr && type->get_reference_type()->get_type_id() == Type::TypeID::ARRAY_ID) {
         std::list<std::shared_ptr<Instruction>> ins_list;
         std::vector<std::shared_ptr<Value>> indexes;
         if (symbol->get_type()->get_type_id() == Type::TypeID::POINTER_ID) {
@@ -122,7 +122,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
             indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), 0));
         }
         auto gep = Getelementptr::create(cur_basic_block, symbol, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
-        if (is_left.empty() || in_array_arg) {
+        if (!is_left.empty() || in_array_arg) {
             return {gep, ins_list};
         }
 
@@ -132,7 +132,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
     }
 
     // visit non array LVal
-    if (is_left.empty() || symbol_type == SymbolType::CON) {
+    if (!is_left.empty() || symbol_type == SymbolType::CON) {
         return {symbol, {}};
     }
     // TODO if is neccessary to judge `Argument` specifically
