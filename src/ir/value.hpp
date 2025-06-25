@@ -1,5 +1,6 @@
 #ifndef GEECEECEE_IR_VALUE_HPP
 #define GEECEECEE_IR_VALUE_HPP
+#include <array>
 #include <list>
 #include <memory>
 #include <ostream>
@@ -87,8 +88,12 @@ public:
     static std::shared_ptr<Function> putfloat;
     static std::shared_ptr<Function> putarray;
     static std::shared_ptr<Function> putfarray;
-    static std::shared_ptr<Function> starttime;
-    static std::shared_ptr<Function> stoptime;
+
+    static const auto &get_lib_funcs() {
+        const static std::array<std::shared_ptr<Function>, 10> lib_funcs = {
+            getint, getch, getfloat, getarray, getfarray, putint, putch, putfloat, putarray, putfarray};
+        return lib_funcs;
+    }
 
 private:
     std::vector<std::shared_ptr<Argument>> arguments;

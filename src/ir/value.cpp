@@ -89,6 +89,8 @@ std::shared_ptr<Function> Function::putint =
     std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "putint");
 std::shared_ptr<Function> Function::putch =
     std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "putch");
+std::shared_ptr<Function> Function::putfloat =
+    std::make_shared<Function>(FunctionType::get(VoidType::get(), {FloatType::get()}), "putfloat");
 std::shared_ptr<Function> Function::putarray = std::make_shared<Function>(
     FunctionType::get(VoidType::get(), {IntegerType::get(32), PointerType::get(IntegerType::get(32))}), "putarray");
 std::shared_ptr<Function> Function::putfarray = std::make_shared<Function>(
