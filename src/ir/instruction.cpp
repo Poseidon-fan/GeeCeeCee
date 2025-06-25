@@ -193,7 +193,7 @@ std::string Load::to_string() const {
     auto addr = operands[0];
     return name + " = load " +
            std::dynamic_pointer_cast<PointerType>(addr->get_type())->get_reference_type()->to_string() + ", " +
-           type->to_string() + " " + addr->get_name();
+           std::dynamic_pointer_cast<PointerType>(addr->get_type())->to_string() + " " + addr->get_name();
 }
 
 std::string Store::to_string() const {

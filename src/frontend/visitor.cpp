@@ -264,6 +264,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
     }
     // call function
     auto ident_name = std::get<TokenPtr>(unary_exp->get_children().front())->get_content();
+    assert(symbol_table.lookup(ident_name));
     auto call_func = std::dynamic_pointer_cast<Function>(symbol_table.lookup(ident_name)->first);
     std::vector<std::shared_ptr<Value>> args;
     std::list<std::shared_ptr<Instruction>> ins_list;
@@ -584,6 +585,16 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::RETURN_STMT, In
     }
     // 'return' ';'
     return {Ret::create(cur_basic_block)};
+}
+
+template <>
+std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::EXP_STMT, Instruction, LIST>(ASTNodePtr &exp_stmt) {
+    // ExpStmt -> [Exp] ';'
+    if (exp_stmt->get_children().size() > 1) {
+        auto [val, ins_list] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(exp_stmt->get_children().front()));
+        return ins_list;
+    }
+    return {};
 }
 
 template <>
@@ -917,8 +928,8 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(A
 
     // make a fake function type to initialize the function and insert to symbol table
     // fill the func type after construct the arguments
-    const auto func_name = FUNCTION_PREFIX + std::get<TokenPtr>(children[1])->get_content();
-    cur_function = std::make_shared<Function>(PlaceholderType::get(), func_name);
+    const auto func_name = std::get<TokenPtr>(children[1])->get_content();
+    cur_function = std::make_shared<Function>(PlaceholderType::get(), FUNCTION_PREFIX + func_name);
     symbol_table.insert(func_name, SymbolType::FUNC, cur_function);
 
     // visit arguments
