@@ -123,6 +123,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
         auto gep = Getelementptr::create(cur_basic_block, symbol, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         ins_list.push_back(gep);
         if (!is_left.empty() || in_array_arg) {
+            is_left.pop();
             return {gep, ins_list};
         }
 
@@ -133,6 +134,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
 
     // visit non array LVal
     if (!is_left.empty() || symbol_type == SymbolType::CON) {
+        is_left.pop();
         return {symbol, {}};
     }
     // TODO if is neccessary to judge `Argument` specifically
@@ -319,9 +321,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::MUL_EXP>(ASTNodePtr &mul_exp) {
 
 template <>
 VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {
-    auto result = visit_exps<NodeType::MUL_EXP>(std::get<ASTNodePtr>(add_exp->get_children().front()));
-    auto ret_val = result.first;
-    auto ret_ins_list = result.second;
+    auto [ret_val, ret_ins_list] = visit_exps<NodeType::MUL_EXP>(std::get<ASTNodePtr>(add_exp->get_children().front()));
     if (add_exp->get_children().size() == 1) return {ret_val, ret_ins_list};
     auto op = std::get<TokenPtr>(add_exp->get_children()[1])->get_type();
     // clang-format off
