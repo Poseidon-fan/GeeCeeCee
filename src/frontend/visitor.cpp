@@ -237,13 +237,16 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
         } else if (op == token_type::TokenType::MINU) {
             // minu by zero
             std::shared_ptr<Constant> left_zero;
+            std::shared_ptr<Instruction> new_val;
             if (val->get_type() == IntegerType::get(32)) {
                 left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
+                new_val = Sub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_label_cnt());
             } else {
                 left_zero = std::make_shared<ConstantFloat>(FloatType::get(), 0.0);
+                new_val = FSub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_label_cnt());
             }
-            ins_list.emplace_back(Sub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_label_cnt()));
-            return {left_zero, ins_list};
+            ins_list.emplace_back(new_val);
+            return {new_val, ins_list};
         } else if (op == token_type::TokenType::NOT) {
             // compare with zero
             auto left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
