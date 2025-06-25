@@ -123,7 +123,6 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
         auto gep = Getelementptr::create(cur_basic_block, symbol, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         ins_list.push_back(gep);
         if (!is_left.empty() || in_array_arg) {
-            is_left.pop();
             return {gep, ins_list};
         }
 
@@ -134,7 +133,6 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
 
     // visit non array LVal
     if (!is_left.empty() || symbol_type == SymbolType::CON) {
-        is_left.pop();
         return {symbol, {}};
     }
     // TODO if is neccessary to judge `Argument` specifically
@@ -829,6 +827,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::ASSIGN_STMT, In
     std::list<std::shared_ptr<Instruction>> ins_list;
     is_left.push(true);
     auto [left, left_ins] = visit_exps<NodeType::LVAL>(std::get<ASTNodePtr>(assign_stmt->get_children().front()));
+    is_left.pop();
     auto [right, right_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(assign_stmt->get_children()[2]));
     auto store = Store::create(cur_basic_block, right, left, LOCAL_VAR_PREFIX + gen_local_var_cnt());
     ins_list.splice(ins_list.end(), left_ins);
