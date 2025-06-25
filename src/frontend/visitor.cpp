@@ -1111,11 +1111,13 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::VAR_DEF, Instru
     }
 
     // Normal init
-    auto [init_val, new_ins] = visit_exps<NodeType::EXP>(
-        std::get<ASTNodePtr>(std::get<ASTNodePtr>(var_def->get_children().back())->get_children().front()));
-    ins_list.splice(ins_list.end(), new_ins);
-    auto store = Store::create(cur_basic_block, init_val, alloca, LOCAL_VAR_PREFIX + gen_local_var_cnt());
-    ins_list.push_back(store);
+    if (var_def->get_children().size() != 1) {
+        auto [init_val, new_ins] = visit_exps<NodeType::EXP>(
+            std::get<ASTNodePtr>(std::get<ASTNodePtr>(var_def->get_children().back())->get_children().front()));
+        ins_list.splice(ins_list.end(), new_ins);
+        auto store = Store::create(cur_basic_block, init_val, alloca, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        ins_list.push_back(store);
+    }
 
     return ins_list;
 }
