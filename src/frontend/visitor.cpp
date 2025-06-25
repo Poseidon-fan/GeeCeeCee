@@ -124,12 +124,13 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
             indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), 0));
         }
         auto gep = Getelementptr::create(cur_basic_block, symbol, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        ins_list.push_back(gep);
         if (!is_left.empty() || in_array_arg) {
             return {gep, ins_list};
         }
 
         auto load = Load::create(cur_basic_block, gep, LOCAL_VAR_PREFIX + gen_local_var_cnt());
-        ins_list.emplace_back(load);
+        ins_list.push_back(load);
         return {load, ins_list};
     }
 

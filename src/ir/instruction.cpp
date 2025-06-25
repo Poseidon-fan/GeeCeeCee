@@ -256,6 +256,7 @@ std::string Getelementptr::to_string() const {
             break;
         case Type::TypeID::ARRAY_ID:
             res += std::dynamic_pointer_cast<ArrayType>(operands[0]->get_type())->get_element_type()->to_string();
+            break;
         default:
             __builtin_unreachable();
     }
