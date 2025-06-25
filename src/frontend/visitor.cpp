@@ -100,7 +100,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
         if (symbol->get_type()->get_type_id() == Type::TypeID::POINTER_ID) {
             // if inner type if pointer, load first
             auto load_ptr = Load::create(cur_basic_block, symbol, LOCAL_VAR_PREFIX + gen_local_var_cnt());
-            ins_list.emplace_back(load_ptr);
+            ins_list.push_back(load_ptr);
             symbol = load_ptr;
         } else {
             // otherwise, set the first index as 0
@@ -167,7 +167,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::REL_EXP>(ASTNodePtr &rel_exp) {
                 auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
                 ret_ins_list.splice(ret_ins_list.end(), ins);
                 ret_val = get_icmp_create_func(op, left, right);
-                ret_ins_list.emplace_back(std::dynamic_pointer_cast<Instruction>(ret_val));
+                ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
             }
         }, child);
     }, 2);
@@ -195,7 +195,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::EQ_EXP>(ASTNodePtr &eq_exp) {
                 auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
                 ret_ins_list.splice(ret_ins_list.end(), ins);
                 ret_val = get_icmp_create_func(op, left, right);
-                ret_ins_list.emplace_back(std::dynamic_pointer_cast<Instruction>(ret_val));
+                ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
             }
         }, child);
     }, 2);
@@ -245,12 +245,12 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
                 left_zero = std::make_shared<ConstantFloat>(FloatType::get(), 0.0);
                 new_val = FSub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_label_cnt());
             }
-            ins_list.emplace_back(new_val);
+            ins_list.push_back(new_val);
             return {new_val, ins_list};
         } else if (op == token_type::TokenType::NOT) {
             // compare with zero
             auto left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
-            ins_list.emplace_back(
+            ins_list.push_back(
                 ICmp::create(cur_basic_block, ICmp::ICmpType::EQ, left_zero, val, LOCAL_VAR_PREFIX + gen_label_cnt()));
             return {left_zero, ins_list};
         } else {
@@ -286,7 +286,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
         // clang-format on
     }
     auto call = Call::create(cur_basic_block, call_func, {}, LOCAL_VAR_PREFIX + gen_local_var_cnt());
-    ins_list.emplace_back(call);
+    ins_list.push_back(call);
     return {call, ins_list};
 }
 
@@ -309,7 +309,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::MUL_EXP>(ASTNodePtr &mul_exp) {
                 auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
                 ret_ins_list.splice(ret_ins_list.end(), ins);
                 ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right, LOCAL_VAR_PREFIX + gen_label_cnt());
-                ret_ins_list.emplace_back(std::dynamic_pointer_cast<Instruction>(ret_val));
+                ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
             }
         }, child);
     }, 2);
@@ -336,7 +336,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {
                 auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
                 ret_ins_list.splice(ret_ins_list.end(), ins);
                 ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right, LOCAL_VAR_PREFIX + gen_label_cnt());
-                ret_ins_list.emplace_back(std::dynamic_pointer_cast<Instruction>(ret_val));
+                ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
             }
         }, child);
     }, 2);
@@ -579,7 +579,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::RETURN_STMT, In
         auto [ret_val, conv_ins] = make_collect_type_conversion(val, cur_function->get_return_type());
         ins_list.splice(ins_list.end(), conv_ins);
         auto ret = Ret::create(cur_basic_block, ret_val);
-        ins_list.emplace_back(ret);
+        ins_list.push_back(ret);
         return ins_list;
     }
     // 'return' ';'
@@ -832,7 +832,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::ASSIGN_STMT, In
     auto store = Store::create(cur_basic_block, right, left, LOCAL_VAR_PREFIX + gen_local_var_cnt());
     ins_list.splice(ins_list.end(), left_ins);
     ins_list.splice(ins_list.end(), right_ins);
-    ins_list.emplace_back(store);
+    ins_list.push_back(store);
     return ins_list;
 }
 
