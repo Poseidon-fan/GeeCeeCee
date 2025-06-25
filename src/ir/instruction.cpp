@@ -248,6 +248,24 @@ std::string Call::to_string() const {
     return res;
 }
 
+std::string Getelementptr::to_string() const {
+    std::string res = name + " = getelementptr ";
+    switch (operands[0]->get_type()->get_type_id()) {
+        case Type::TypeID::POINTER_ID:
+            res += std::dynamic_pointer_cast<PointerType>(operands[0]->get_type())->get_reference_type()->to_string();
+            break;
+        case Type::TypeID::ARRAY_ID:
+            res += std::dynamic_pointer_cast<ArrayType>(operands[0]->get_type())->get_element_type()->to_string();
+        default:
+            __builtin_unreachable();
+    }
+    res += ", " + operands[0]->get_type()->to_string() + " " + operands[0]->get_name();
+    for (size_t i = 1; i < operands.size(); i++) {
+        res += ", " + operands[i]->get_type()->to_string() + " " + operands[i]->get_name();
+    }
+    return res;
+}
+
 }  // namespace ir
 
 // implementation for other method

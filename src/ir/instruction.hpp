@@ -266,7 +266,7 @@ public:
                                                                const std::vector<std::shared_ptr<Value>> &indexes,
                                                                std::string name = "");
 
-    std::string to_string() const override { return "todo"; }
+    std::string to_string() const override;
 
 private:
     explicit Getelementptr(const std::shared_ptr<BasicBlock> &parent_block,

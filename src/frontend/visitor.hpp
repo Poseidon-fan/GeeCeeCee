@@ -89,6 +89,11 @@ private:
     // pass an iterator range of `GrammarNode`
     std::shared_ptr<Type> get_var_type(GrammarNodeIterator begin, GrammarNodeIterator end);
 
+    // Store the InitVal or ConstInitVal to array
+    std::list<std::shared_ptr<Instruction>> store_init_val_to_array(ASTNodePtr &init_val,
+                                                                    const std::shared_ptr<Value> &arr_ptr,
+                                                                    std::vector<std::shared_ptr<Value>> &indexes);
+
     std::string gen_local_var_cnt();
     std::string gen_label_cnt();
     std::string gen_global_var_cnt();

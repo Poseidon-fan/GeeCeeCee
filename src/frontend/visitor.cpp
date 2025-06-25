@@ -1,5 +1,7 @@
 #include "visitor.hpp"
 
+#include <__fwd/variant.h>
+
 #include <cstddef>
 #include <functional>
 #include <list>
@@ -339,6 +341,11 @@ VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {
     }, 2);
     // clang-format on
     return {ret_val, ret_ins_list};
+}
+
+template <>
+VisitExpsResult Visitor::visit_exps<NodeType::CONST_EXP>(ASTNodePtr &const_exp) {
+    return visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(const_exp->get_children().front()));
 }
 
 template <>
@@ -1064,7 +1071,19 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::CONST_DEF, Inst
     // If is array, consider it as a normal variable, alloca mem for it.
     // Because when retrieving values from an array, index may not be constant.
     if (type->get_type_id() == Type::TypeID::ARRAY_ID) {
-        // TODO
+        // alloca memory
+        auto alloca = Alloca::create(cur_basic_block, type, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        ins_list.push_back(alloca);
+        // insert to symbol table
+        // TODO(Xingkun): whether to insert as var or con
+        symbol_table.insert(ident_name, SymbolType::CON, alloca);
+
+        // store for alloca
+        std::vector<std::shared_ptr<Value>> indexes = {std::make_shared<ConstantInt>(IntegerType::get(32), 0)};
+        ins_list.splice(
+            ins_list.end(),
+            store_init_val_to_array(std::get<ASTNodePtr>(const_def->get_children().back()), alloca, indexes));
+        return ins_list;
     }
 
     // Otherwise, only set init value to symbol table
@@ -1088,12 +1107,25 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::VAR_DEF, Instru
 
     // alloca for var
     auto alloca = Alloca::create(cur_basic_block, type, LOCAL_VAR_PREFIX + gen_local_var_cnt());
-    ins_list.emplace_back(alloca);
+    ins_list.push_back(alloca);
     // insert to symbol table
     symbol_table.insert(ident_name, SymbolType::VAR, alloca);
 
     // InitVal
-    // TODO
+    if (type->get_type_id() == Type::TypeID::ARRAY_ID) {
+        // Array Init
+        std::vector<std::shared_ptr<Value>> indexes = {std::make_shared<ConstantInt>(IntegerType::get(32), 0)};
+        ins_list.splice(ins_list.end(),
+                        store_init_val_to_array(std::get<ASTNodePtr>(var_def->get_children().back()), alloca, indexes));
+        return ins_list;
+    }
+
+    // Normal init
+    auto [init_val, new_ins] = visit_exps<NodeType::EXP>(
+        std::get<ASTNodePtr>(std::get<ASTNodePtr>(var_def->get_children().back())->get_children().front()));
+    ins_list.splice(ins_list.end(), new_ins);
+    auto store = Store::create(cur_basic_block, init_val, alloca, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+    ins_list.push_back(store);
 
     return ins_list;
 }
@@ -1405,6 +1437,53 @@ std::shared_ptr<Instruction> Visitor::get_icmp_create_func(token_type::TokenType
         default:
             __builtin_unreachable();
     }
+}
+
+std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(ASTNodePtr &init_val,
+                                                                         const std::shared_ptr<Value> &arr_ptr,
+                                                                         std::vector<std::shared_ptr<Value>> &indexes) {
+    // ConstInitVal -> ConstExp | '{' [ConstInitVal {',' ConstInitVal}] '}'
+    // InitVal -> Exp | '{' [InitVal {',' InitVal}] '}'
+
+    std::list<std::shared_ptr<Instruction>> ins_list;
+
+    // recursion end: parse to non array initial values
+    if (init_val->get_children().size() == 1) {
+        // 1. generate target value
+        std::shared_ptr<Value> tar_val;
+        if (init_val->get_type() == NodeType::CONST_INIT_VAL) {
+            auto [tmp_val, new_ins] =
+                visit_exps<NodeType::CONST_EXP>(std::get<ASTNodePtr>(init_val->get_children().front()));
+            tar_val = tmp_val;
+            ins_list.splice(ins_list.end(), new_ins);
+        } else if (init_val->get_type() == NodeType::INIT_VAL) {
+            auto [tmp_val, new_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(init_val->get_children().front()));
+            tar_val = tmp_val;
+            ins_list.splice(ins_list.end(), new_ins);
+        } else {
+            __builtin_unreachable();
+        }
+
+        // 2. calculate index and generate Gep
+        auto gep = Getelementptr::create(cur_basic_block, arr_ptr, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        ins_list.push_back(gep);
+
+        // 3. generate Store ins
+        auto store = Store::create(cur_basic_block, tar_val, gep, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        ins_list.push_back(store);
+        return ins_list;
+    }
+
+    // Recursive assignment
+    int i = 0;
+    init_val->for_each_child([this, &indexes, &i, &ins_list, &arr_ptr](auto &&child) {
+        if (std::holds_alternative<ASTNodePtr>(child)) {
+            indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i++));
+            ins_list.splice(ins_list.end(), store_init_val_to_array(std::get<ASTNodePtr>(child), arr_ptr, indexes));
+            indexes.pop_back();
+        }
+    });
+    return ins_list;
 }
 
 std::shared_ptr<Type> Visitor::get_var_type(GrammarNodeIterator begin, GrammarNodeIterator end) {
