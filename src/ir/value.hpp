@@ -77,6 +77,19 @@ public:
 
     std::string to_string() const override;
 
+    static std::shared_ptr<Function> getint;
+    static std::shared_ptr<Function> getch;
+    static std::shared_ptr<Function> getfloat;
+    static std::shared_ptr<Function> getarray;
+    static std::shared_ptr<Function> getfarray;
+    static std::shared_ptr<Function> putint;
+    static std::shared_ptr<Function> putch;
+    static std::shared_ptr<Function> putfloat;
+    static std::shared_ptr<Function> putarray;
+    static std::shared_ptr<Function> putfarray;
+    static std::shared_ptr<Function> starttime;
+    static std::shared_ptr<Function> stoptime;
+
 private:
     std::vector<std::shared_ptr<Argument>> arguments;
     std::vector<std::shared_ptr<BasicBlock>> basic_blocks;
