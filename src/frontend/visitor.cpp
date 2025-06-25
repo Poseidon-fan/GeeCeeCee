@@ -240,18 +240,18 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
             std::shared_ptr<Instruction> new_val;
             if (val->get_type() == IntegerType::get(32)) {
                 left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
-                new_val = Sub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_label_cnt());
+                new_val = Sub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
             } else {
                 left_zero = std::make_shared<ConstantFloat>(FloatType::get(), 0.0);
-                new_val = FSub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_label_cnt());
+                new_val = FSub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
             }
             ins_list.push_back(new_val);
             return {new_val, ins_list};
         } else if (op == token_type::TokenType::NOT) {
             // compare with zero
             auto left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
-            ins_list.push_back(
-                ICmp::create(cur_basic_block, ICmp::ICmpType::EQ, left_zero, val, LOCAL_VAR_PREFIX + gen_label_cnt()));
+            ins_list.push_back(ICmp::create(
+                cur_basic_block, ICmp::ICmpType::EQ, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt()));
             return {left_zero, ins_list};
         } else {
             logger::ERROR("[Visitor::visit_exps<NodeType::UNARY_EXP>] Unexpected operator type, ", op);
@@ -308,7 +308,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::MUL_EXP>(ASTNodePtr &mul_exp) {
                 ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
                 auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
                 ret_ins_list.splice(ret_ins_list.end(), ins);
-                ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right, LOCAL_VAR_PREFIX + gen_label_cnt());
+                ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
                 ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
             }
         }, child);
@@ -335,7 +335,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {
                 ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
                 auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
                 ret_ins_list.splice(ret_ins_list.end(), ins);
-                ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right, LOCAL_VAR_PREFIX + gen_label_cnt());
+                ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
                 ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
             }
         }, child);
