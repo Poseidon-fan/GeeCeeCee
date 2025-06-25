@@ -75,9 +75,6 @@ std::ostream &operator<<(std::ostream &os, const InstructionType &type) {
 }  // namespace ir
 
 namespace ir {
-void Function::add_arguments(std::list<std::shared_ptr<Argument>> arguments) {
-    this->arguments.insert(this->arguments.end(), arguments.begin(), arguments.end());
-}
 void Function::add_basic_block(const std::shared_ptr<BasicBlock> &basic_block) { basic_blocks.push_back(basic_block); }
 
 std::string Function::to_string() const {

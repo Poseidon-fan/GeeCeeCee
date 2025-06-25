@@ -65,7 +65,6 @@ protected:
 class Function : public Value {
 public:
     Function(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
-    void add_arguments(std::list<std::shared_ptr<Argument>> arguments);
     void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block);
     void set_arguments(std::vector<std::shared_ptr<Argument>> &&arguments) { this->arguments = arguments; }
     std::shared_ptr<Type> get_return_type() const {
