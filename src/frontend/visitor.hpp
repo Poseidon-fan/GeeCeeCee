@@ -80,6 +80,8 @@ private:
                                                       const std::shared_ptr<Value> &left,
                                                       const std::shared_ptr<Value> &right);
 
+    // An assistant method to convert the given `val` to the same type as `target_type` so that executing
+    // operation on it. Return the converted Value and a list (actually one or none) of Instructions
     [[nodiscard]] std::pair<std::shared_ptr<Value>, std::list<std::shared_ptr<Instruction>>>
     make_collect_type_conversion(const std::shared_ptr<Value> &val, const std::shared_ptr<Type> &target_type);
 
