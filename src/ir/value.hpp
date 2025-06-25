@@ -71,8 +71,8 @@ public:
         return std::dynamic_pointer_cast<FunctionType>(type)->get_return_type();
     }
     std::vector<std::shared_ptr<Argument>> &get_arguments() { return arguments; }
-    void set_basic_blocks(std::vector<std::shared_ptr<BasicBlock>> &&basic_blocks) {
-        this->basic_blocks = basic_blocks;
+    void add_basic_blocks(std::vector<std::shared_ptr<BasicBlock>> &&basic_blocks) {
+        this->basic_blocks.insert(this->basic_blocks.end(), basic_blocks.begin(), basic_blocks.end());
     }
 
     std::string to_string() const override;

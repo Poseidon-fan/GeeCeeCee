@@ -1,8 +1,5 @@
 #include "visitor.hpp"
 
-#include <__fwd/variant.h>
-
-#include <cstddef>
 #include <functional>
 #include <list>
 #include <memory>
@@ -515,7 +512,6 @@ template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBlock, LIST>(ASTNodePtr &block) {
     // Block -> '{' {BlockItem} '}'
     symbol_table.enter_scope();
-    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
     // alloca for function arguments
     if (!func_arg_init) {
         for (auto &arg : cur_function->get_arguments()) {
@@ -546,14 +542,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
                             stmt->get_type() == NodeType::WHILE_STMT || stmt->get_type() == NodeType::BREAK_STMT ||
                             stmt->get_type() == NodeType::CONTINUE_STMT) {
                             // Block, IfStmt, WhileStmt generate blocks
-                            basic_block_list.push_back(cur_basic_block);
                             basic_block_list.splice(basic_block_list.end(),
                                                     visit<NodeType::STMT, BasicBlock, LIST>(item));
-                            cur_basic_block =
-                                std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
-                            // add Br
-                            basic_block_list.back()->add_instructions({Br::create(
-                                basic_block_list.back(), cur_basic_block, LOCAL_VAR_PREFIX + gen_label_cnt())});
                         } else {
                             // otherwise, generate instructions in current scope
                             cur_basic_block->add_instructions(visit<NodeType::STMT, Instruction, LIST>(item));
@@ -573,8 +563,6 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
                 }},
             child);
     });
-    // collect last block
-    basic_block_list.push_back(cur_basic_block);
     symbol_table.exit_scope();
     return basic_block_list;
 }
@@ -945,12 +933,13 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(A
 
     // enter a new scope
     symbol_table.enter_scope();
+    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    cur_function->add_basic_block(cur_basic_block);
     func_arg_init = false;
 
     // Block
     auto basic_block_list = visit<NodeType::BLOCK, BasicBlock, LIST>(std::get<ASTNodePtr>(children.back()));
-    cur_function->set_basic_blocks(
-        std::vector<std::shared_ptr<BasicBlock>>(basic_block_list.begin(), basic_block_list.end()));
+    cur_function->add_basic_blocks(std::vector(basic_block_list.begin(), basic_block_list.end()));
 
     // exit scope
     symbol_table.exit_scope();
@@ -1206,7 +1195,7 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::CONST_DECL, 
 
 template <>
 std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::DECL, Instruction, LIST>(ASTNodePtr &decl) {
-    // Decl -> ConstDecl | VarDecl
+    // Decl -> ConstDecl | VarDecltype = {frontend::ast::NodeType} frontend::ast_type::NodeType::DECL
     std::list<std::shared_ptr<Instruction>> result_list;
 
     decl->for_each_child([this, &result_list](auto &&child) {
