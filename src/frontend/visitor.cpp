@@ -1554,6 +1554,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(ASTNode
 
     std::list<std::shared_ptr<Instruction>> ins_list;
 
+    // TODO(Xingkun): make this cal clear
     auto arr_base_type = std::dynamic_pointer_cast<PointerType>(arr_ptr->get_type())->get_reference_type();
     int arr_dim = 0;
     auto &tmp = arr_base_type;
@@ -1580,6 +1581,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(ASTNode
         }
 
         // 2. calculate index and generate Gep
+        // TODO(Xingkun): make this cal clear
         int cnt = 0;
         while (indexes.size() <= arr_dim) {
             cnt++;
