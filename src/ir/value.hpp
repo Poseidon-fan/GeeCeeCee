@@ -260,16 +260,15 @@ public:
     }
     std::shared_ptr<ConstantFloat> cast_to_float() const override { return std::make_shared<ConstantFloat>(type, val); }
 
-    [[nodiscard]] inline static std::string gen_name(float f) {
+    [[nodiscard]] inline static std::string gen_name(float v) {
+        double d = v;
         std::stringstream ss;
-        ss << std::scientific << f;
-        if (std::stof(ss.str()) == f) {
-            return ss.str();
-        }
-        ss.str("");
-        ss << "0x" << std::hex << std::uppercase << std::setfill('0') << std::setw(8)
-           << *reinterpret_cast<const uint32_t *>(&f);
-        return ss.str();
+        ss << std::scientific << v;
+        if (std::stod(ss.str()) == d) return ss.str();
+        std::stringstream ss2;
+        ss2 << "0x" << std::setfill('0') << std::setw(16) << std::hex << std::uppercase
+            << *reinterpret_cast<uint64_t *>(&d);
+        return ss2.str();
     }
 
 private:
