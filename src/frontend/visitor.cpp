@@ -642,14 +642,12 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicB
     // LAndExp -> EqExp { '&&' EqExp }
     std::list<std::shared_ptr<BasicBlock>> basic_block_list;
     auto &children = land_exp->get_children();
-    auto &if_basic_block = true_basic_block;
-    auto &else_basic_block = false_basic_block;
 
     for (size_t i = 0; i < children.size(); i += 2) {
         std::shared_ptr<BasicBlock> next_basic_block;
         if (i == children.size() - 1) {
             // EqExp
-            next_basic_block = if_basic_block;
+            next_basic_block = true_basic_block_list.back();
         } else {
             // EqExp '&&' EqExp
             next_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
@@ -666,7 +664,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicB
         cur_basic_block->add_instructions({Br::create(cur_basic_block,
                                                       converted_value,
                                                       next_basic_block,
-                                                      else_basic_block,
+                                                      false_basic_block_list.back(),
                                                       LOCAL_VAR_PREFIX + gen_local_var_cnt())});
 
         cur_basic_block = next_basic_block;
@@ -680,24 +678,24 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LOR_EXP, BasicBl
     // LOrExp -> LAndExp { '||' LAndExp }
     std::list<std::shared_ptr<BasicBlock>> basic_block_list;
     auto &children = lor_exp->get_children();
-    auto &if_basic_block = true_basic_block;
-    auto &else_basic_block = false_basic_block;
 
     for (size_t i = 0; i < children.size(); i += 2) {
         std::shared_ptr<BasicBlock> next_basic_block;
         if (i == children.size() - 1) {
             // ... LAndExp
-            next_basic_block = else_basic_block;
+            next_basic_block = false_basic_block_list.back();
         } else {
             // ... LAndExp ...
             next_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
             basic_block_list.push_back(next_basic_block);
         }
         // LAndExp
-        true_basic_block = if_basic_block;
-        false_basic_block = next_basic_block;
+        true_basic_block_list.push_back(true_basic_block_list.back());
+        false_basic_block_list.push_back(next_basic_block);
         basic_block_list.splice(basic_block_list.end(),
                                 visit<NodeType::LAND_EXP, BasicBlock, LIST>(std::get<ASTNodePtr>(children[i])));
+        true_basic_block_list.pop_back();
+        false_basic_block_list.pop_back();
         cur_basic_block = next_basic_block;
     }
 
@@ -737,10 +735,12 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
     basic_block_list.push_back(finish_basic_block);
 
     // Cond
-    true_basic_block = if_basic_block;
-    false_basic_block = has_else ? else_basic_block : finish_basic_block;
+    true_basic_block_list.push_back(if_basic_block);
+    false_basic_block_list.push_back(has_else ? else_basic_block : finish_basic_block);
     basic_block_list.splice(basic_block_list.end(),
                             visit<NodeType::COND, BasicBlock, LIST>(std::get<ASTNodePtr>(if_stmt->get_children()[2])));
+    true_basic_block_list.pop_back();
+    false_basic_block_list.pop_back();
 
     // Stmt1
     cur_basic_block = if_basic_block;
@@ -817,8 +817,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::WHILE_STMT, Basi
 
     // Cond
     cur_basic_block = cond_basic_block;
-    true_basic_block = while_basic_block;
-    false_basic_block = finish_basic_block;
+    true_basic_block_list.push_back(while_basic_block);
+    false_basic_block_list.push_back(finish_basic_block);
     basic_block_list.splice(
         basic_block_list.end(),
         visit<NodeType::COND, BasicBlock, LIST>(std::get<ASTNodePtr>(while_stmt->get_children()[2])));

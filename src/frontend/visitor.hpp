@@ -104,10 +104,11 @@ private:
     SymbolTable symbol_table;
     std::shared_ptr<BasicBlock> cur_basic_block;
     std::shared_ptr<Function> cur_function;
-    std::shared_ptr<BasicBlock> true_basic_block;
-    std::shared_ptr<BasicBlock> false_basic_block;
+    std::list<std::shared_ptr<BasicBlock>> true_basic_block_list;
+    std::list<std::shared_ptr<BasicBlock>> false_basic_block_list;
     std::list<std::shared_ptr<BasicBlock>> loop_entry_blocks;
     std::list<std::shared_ptr<BasicBlock>> loop_exit_blocks;
+    // TODO: change to stack
     std::shared_ptr<Type> cur_b_type;
     bool func_arg_init;
     bool in_array_arg;
