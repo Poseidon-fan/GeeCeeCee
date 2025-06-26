@@ -94,11 +94,13 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
         symbol_table.lookup(std::get<TokenPtr>(lval->get_children().front())->get_content()).value();
     auto type = std::dynamic_pointer_cast<PointerType>(symbol->get_type());
     // determine whether lval is an array
-    if (type != nullptr && type->get_reference_type()->get_type_id() == Type::TypeID::ARRAY_ID) {
+    // the lval is an array only if it's children size is greater than 1 or it wraps an array
+    if ((type != nullptr && type->get_reference_type()->get_type_id() == Type::TypeID::ARRAY_ID) ||
+        lval->get_children().size() > 1) {
         std::list<std::shared_ptr<Instruction>> ins_list;
         std::vector<std::shared_ptr<Value>> indexes;
         if (symbol->get_type()->get_type_id() == Type::TypeID::POINTER_ID) {
-            // if inner type if pointer, load first
+            // if inner type is pointer, load first
             auto load_ptr = Load::create(cur_basic_block, symbol, LOCAL_VAR_PREFIX + gen_local_var_cnt());
             ins_list.push_back(load_ptr);
             symbol = load_ptr;
