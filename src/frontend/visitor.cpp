@@ -122,7 +122,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
         }
         auto gep = Getelementptr::create(cur_basic_block, symbol, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         ins_list.push_back(gep);
-        if (!is_left.empty() || in_array_arg) {
+        if ((!is_left.empty() && is_left.top()) || in_array_arg) {
             return {gep, ins_list};
         }
 
@@ -132,7 +132,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
     }
 
     // visit non array LVal
-    if (!is_left.empty() || symbol_type == SymbolType::CON) {
+    if ((!is_left.empty() && is_left.top()) || symbol_type == SymbolType::CON) {
         return {symbol, {}};
     }
     // TODO if is neccessary to judge `Argument` specifically
@@ -222,7 +222,10 @@ VisitExpsResult Visitor::visit_exps<NodeType::PRIMARY_EXP>(ASTNodePtr &primary_e
         }
     }
     // LVal
-    return visit_exps<NodeType::LVAL>(child);
+    is_left.push(false);
+    auto res = visit_exps<NodeType::LVAL>(child);
+    is_left.pop();
+    return res;
 }
 
 template <>
