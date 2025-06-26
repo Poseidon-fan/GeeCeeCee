@@ -1279,7 +1279,7 @@ namespace frontend::visitor {
 void Visitor::visit(const ASTNodePtr &comp_unit) {
     // Add lib funcs
     for (const auto &lib_func : Function::get_lib_funcs()) {
-        symbol_table.insert(lib_func->get_name(), SymbolType::FUNC, lib_func);
+        symbol_table.insert(lib_func->get_name().substr(1), SymbolType::FUNC, lib_func);
     }
 
     // clang-format off

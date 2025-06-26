@@ -76,25 +76,25 @@ std::ostream &operator<<(std::ostream &os, const InstructionType &type) {
 // libray functions
 namespace ir {
 std::shared_ptr<Function> Function::getint =
-    std::make_shared<Function>(FunctionType::get(IntegerType::get(32), {}), "getint");
+    std::make_shared<Function>(FunctionType::get(IntegerType::get(32), {}), "@getint");
 std::shared_ptr<Function> Function::getch =
-    std::make_shared<Function>(FunctionType::get(IntegerType::get(32), {}), "getch");
+    std::make_shared<Function>(FunctionType::get(IntegerType::get(32), {}), "@getch");
 std::shared_ptr<Function> Function::getfloat =
-    std::make_shared<Function>(FunctionType::get(FloatType::get(), {}), "getfloat");
+    std::make_shared<Function>(FunctionType::get(FloatType::get(), {}), "@getfloat");
 std::shared_ptr<Function> Function::getarray = std::make_shared<Function>(
-    FunctionType::get(IntegerType::get(32), {PointerType::get(IntegerType::get(32))}), "getarray");
+    FunctionType::get(IntegerType::get(32), {PointerType::get(IntegerType::get(32))}), "@getarray");
 std::shared_ptr<Function> Function::getfarray = std::make_shared<Function>(
-    FunctionType::get(IntegerType::get(32), {PointerType::get(FloatType::get())}), "getfarray");
+    FunctionType::get(IntegerType::get(32), {PointerType::get(FloatType::get())}), "@getfarray");
 std::shared_ptr<Function> Function::putint =
-    std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "putint");
+    std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "@putint");
 std::shared_ptr<Function> Function::putch =
-    std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "putch");
+    std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "@putch");
 std::shared_ptr<Function> Function::putfloat =
-    std::make_shared<Function>(FunctionType::get(VoidType::get(), {FloatType::get()}), "putfloat");
+    std::make_shared<Function>(FunctionType::get(VoidType::get(), {FloatType::get()}), "@putfloat");
 std::shared_ptr<Function> Function::putarray = std::make_shared<Function>(
-    FunctionType::get(VoidType::get(), {IntegerType::get(32), PointerType::get(IntegerType::get(32))}), "putarray");
+    FunctionType::get(VoidType::get(), {IntegerType::get(32), PointerType::get(IntegerType::get(32))}), "@putarray");
 std::shared_ptr<Function> Function::putfarray = std::make_shared<Function>(
-    FunctionType::get(VoidType::get(), {IntegerType::get(32), PointerType::get(IntegerType::get(32))}), "putfarray");
+    FunctionType::get(VoidType::get(), {IntegerType::get(32), PointerType::get(IntegerType::get(32))}), "@putfarray");
 
 }  // namespace ir
 
