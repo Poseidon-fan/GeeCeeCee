@@ -992,6 +992,26 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(A
     auto basic_block_list = visit<NodeType::BLOCK, BasicBlock, LIST>(std::get<ASTNodePtr>(children.back()));
     cur_function->add_basic_blocks(std::vector(basic_block_list.begin(), basic_block_list.end()));
 
+    // if the function has no return statement, add a return instruction
+    if (cur_basic_block->get_instructions().empty() ||
+        !std::dynamic_pointer_cast<Ret>(cur_basic_block->get_instructions().back())) {
+        if (cur_function->get_return_type()->get_type_id() == Type::TypeID::VOID_ID) {
+            cur_basic_block->add_instructions({Ret::create(cur_basic_block)});
+        } else {
+            if (cur_function->get_return_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+                cur_basic_block->add_instructions(
+                    {Ret::create(cur_basic_block, std::make_shared<ConstantInt>(IntegerType::get(32), 0))});
+            } else if (cur_function->get_return_type()->get_type_id() == Type::TypeID::FLOAT_ID) {
+                cur_basic_block->add_instructions(
+                    {Ret::create(cur_basic_block, std::make_shared<ConstantFloat>(FloatType::get(), 0.0f))});
+            } else {
+                logger::ERROR("[Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>] Unknown return type: ",
+                              cur_function->get_return_type());
+                __builtin_unreachable();
+            }
+        }
+    }
+
     // exit scope
     symbol_table.exit_scope();
 
