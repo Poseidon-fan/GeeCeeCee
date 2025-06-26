@@ -1,9 +1,13 @@
 #ifndef GEECEECEE_IR_VALUE_HPP
 #define GEECEECEE_IR_VALUE_HPP
 #include <array>
+#include <cstdint>
+#include <iomanip>
+#include <ios>
 #include <list>
 #include <memory>
 #include <ostream>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -237,7 +241,7 @@ private:
 
 class ConstantFloat : public Constant {
 public:
-    ConstantFloat(const std::shared_ptr<Type> &type, float val) : Constant(type, std::to_string(val)), val(val) {}
+    ConstantFloat(const std::shared_ptr<Type> &type, float val) : Constant(type, gen_name(val)), val(val) {}
     float get_val() const { return val; }
     std::string to_string() const override { return name; }
 
@@ -251,6 +255,18 @@ public:
         return std::make_shared<ConstantInt>(IntegerType::get(32), static_cast<int>(val));
     }
     std::shared_ptr<ConstantFloat> cast_to_float() const override { return std::make_shared<ConstantFloat>(type, val); }
+
+    [[nodiscard]] inline static std::string gen_name(float f) {
+        std::stringstream ss;
+        ss << std::scientific << f;
+        if (std::stof(ss.str()) == f) {
+            return ss.str();
+        }
+        ss.str("");
+        ss << "0x" << std::hex << std::uppercase << std::setfill('0') << std::setw(8)
+           << *reinterpret_cast<const uint32_t *>(&f);
+        return ss.str();
+    }
 
 private:
     float val;
