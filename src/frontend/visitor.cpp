@@ -1,5 +1,6 @@
 #include "visitor.hpp"
 
+#include <cstddef>
 #include <functional>
 #include <list>
 #include <memory>
@@ -1573,13 +1574,10 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(ASTNode
         return ins_list;
     }
 
-    // 获取当前层的数组类型信息
     auto current_type = arr_ptr->get_type();
     if (current_type->get_type_id() == Type::TypeID::POINTER_ID) {
         current_type = std::dynamic_pointer_cast<PointerType>(current_type)->get_reference_type();
     }
-
-    // 通过indexes深度确定当前处理的数组维度
     for (size_t i = 1; i < indexes.size(); i++) {
         if (current_type->get_type_id() == Type::TypeID::ARRAY_ID) {
             current_type = std::dynamic_pointer_cast<ArrayType>(current_type)->get_element_type();
@@ -1605,47 +1603,49 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(ASTNode
             indexes.pop_back();
             return;
         }
+
         // Child node is a single value, need to calculate correct linear index
-        if (current_type->get_type_id() == Type::TypeID::ARRAY_ID) {
-            auto array_type = std::dynamic_pointer_cast<ArrayType>(current_type);
-            auto element_type = array_type->get_element_type();
+        // We need to traverse all dimensions to reach the basic element
+        std::vector<int> dimensions;
+        auto temp_type = current_type;
 
-            if (element_type->get_type_id() == Type::TypeID::ARRAY_ID) {
-                // Multi-dimensional array case: calculate the next available position to fill
-                auto inner_array_type = std::dynamic_pointer_cast<ArrayType>(element_type);
-                int inner_size = inner_array_type->get_size();
+        // Collect all dimension sizes
+        while (temp_type->get_type_id() == Type::TypeID::ARRAY_ID) {
+            auto array_type = std::dynamic_pointer_cast<ArrayType>(temp_type);
+            dimensions.push_back(array_type->get_size());
+            temp_type = array_type->get_element_type();
+        }
 
-                // Calculate the total number of elements already filled
-                int filled_elements = i * inner_size;
+        if (!dimensions.empty()) {
+            // Calculate multi-dimensional indices from linear index i
+            std::vector<int> multi_indices;
+            int remaining = i;
 
-                // Calculate the index of the target position
-                int target_outer = filled_elements / inner_size;
-                int target_inner = filled_elements % inner_size;
+            // Calculate indices for each dimension (from innermost to outermost)
+            for (size_t dim_idx = dimensions.size() - 1; dim_idx >= 0; dim_idx--) {
+                multi_indices.insert(multi_indices.begin(), remaining % dimensions[dim_idx]);
+                remaining /= dimensions[dim_idx];
+            }
 
-                // Add outer layer index
-                indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), target_outer));
-                // Add inner layer index
-                indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), target_inner));
+            // Add all calculated indices
+            for (int idx : multi_indices) {
+                indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), idx));
+            }
 
-                ins_list.splice(ins_list.end(), store_init_val_to_array(child_node, arr_ptr, indexes));
+            ins_list.splice(ins_list.end(), store_init_val_to_array(child_node, arr_ptr, indexes));
 
-                // Remove the added indexes
-                indexes.pop_back();
-                indexes.pop_back();
-
-                i++;
-            } else {
-                // One-dimensional array case
-                indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i++));
-                ins_list.splice(ins_list.end(), store_init_val_to_array(child_node, arr_ptr, indexes));
+            // Remove all added indices
+            for (size_t j = 0; j < multi_indices.size(); j++) {
                 indexes.pop_back();
             }
         } else {
             // Non-array type, handle normally
-            indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i++));
+            indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i));
             ins_list.splice(ins_list.end(), store_init_val_to_array(child_node, arr_ptr, indexes));
             indexes.pop_back();
         }
+
+        i++;
     });
     return ins_list;
 }
