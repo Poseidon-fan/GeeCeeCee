@@ -721,7 +721,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
     if (has_else) {
         // Stmt2
         cur_basic_block = else_basic_block;
-        auto &stmt2 = std::get<ASTNodePtr>(if_stmt->get_children()[4]);
+        auto &stmt2 = std::get<ASTNodePtr>(if_stmt->get_children()[6]);
         auto &specific_stmt2 = std::get<ASTNodePtr>(stmt2->get_children().front());
         if (specific_stmt2->get_type() == NodeType::BLOCK || specific_stmt2->get_type() == NodeType::IF_STMT ||
             specific_stmt2->get_type() == NodeType::WHILE_STMT || specific_stmt2->get_type() == NodeType::BREAK_STMT ||
