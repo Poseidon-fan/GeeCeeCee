@@ -379,7 +379,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {
 
 template <>
 VisitExpsResult Visitor::visit_exps<NodeType::CONST_EXP>(ASTNodePtr &const_exp) {
-    return visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(const_exp->get_children().front()));
+    return visit_exps<NodeType::ADD_EXP>(std::get<ASTNodePtr>(const_exp->get_children().front()));
 }
 
 template <>
