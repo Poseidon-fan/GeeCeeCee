@@ -91,10 +91,17 @@ public:
     static std::shared_ptr<Function> putfloat;
     static std::shared_ptr<Function> putarray;
     static std::shared_ptr<Function> putfarray;
+    static std::shared_ptr<Function> starttime;
+    static std::shared_ptr<Function> stoptime;
+    static std::shared_ptr<Function> gettime;
 
     static const auto &get_lib_funcs() {
-        const static std::array<std::shared_ptr<Function>, 10> lib_funcs = {
-            getint, getch, getfloat, getarray, getfarray, putint, putch, putfloat, putarray, putfarray};
+        // clang-format off
+        const static std::array<std::shared_ptr<Function>, 12> lib_funcs = {
+            getint, getch, getfloat, getarray, getfarray, putint,
+            putch, putfloat, putarray, putfarray, starttime, stoptime
+        };
+        // clang-format on
         return lib_funcs;
     }
 
