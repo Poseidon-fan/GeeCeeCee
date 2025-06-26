@@ -17,6 +17,9 @@ public:
 public:
     TypeID get_type_id() const { return id; }
     virtual std::string to_string() const = 0;
+
+    bool operator==(const Type &other) const { return this == &other; }
+    bool operator!=(const Type &other) const { return this != &other; }
     friend std::ostream &operator<<(std::ostream &os, const Type &type);
     virtual ~Type() = default;
 

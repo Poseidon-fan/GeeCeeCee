@@ -1024,7 +1024,7 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::VAR_DEF, GlobalVariable
     // Ident
     auto ident_name = std::get<TokenPtr>(var_def->get_children()[0])->get_content();
 
-    // type
+    // type, wrapped by pointer
     int offset = std::holds_alternative<TokenPtr>(var_def->get_children().back()) ? 0 : -2;
     auto type =
         PointerType::get(get_var_type(var_def->get_children().begin() + 1, var_def->get_children().end() + offset));
@@ -1053,19 +1053,26 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::CONST_DEF, GlobalVariab
     auto ident_name = std::get<TokenPtr>(const_def->get_children()[0])->get_content();
 
     // type
-    auto type =
-        PointerType::get(get_var_type(const_def->get_children().begin() + 1, const_def->get_children().end() - 2));
+    auto base_type = get_var_type(const_def->get_children().begin() + 1, const_def->get_children().end() - 2);
+    auto type = PointerType::get(base_type);
 
     // ConstInitVal
     auto const_init_val =
         visit<NodeType::CONST_INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(const_def->get_children().back()));
 
     // add to symbol table
-    auto const_value =
+    auto globale_var =
         std::make_shared<GlobalVariable>(type, const_init_val, true, GLOBAL_VAR_PREFIX + gen_global_var_cnt());
-    symbol_table.insert(ident_name, SymbolType::CON, const_value);
 
-    return const_value;
+    if (base_type->get_type_id() != Type::TypeID::ARRAY_ID) {
+        // if it's not array, only insert init val to symbol tabel
+        // TODO(Xingkun) is it necessary to collect const normal global var to module?
+        symbol_table.insert(ident_name, SymbolType::CON, const_init_val);
+    } else {
+        symbol_table.insert(ident_name, SymbolType::CON, globale_var);
+    }
+
+    return globale_var;
 }
 
 template <>
@@ -1363,6 +1370,10 @@ Visitor::make_binary_type_conversion(const std::shared_ptr<Value> &left, const s
         auto zext = ZExt::create(cur_basic_block, left, IntegerType::get(32), LOCAL_VAR_PREFIX + gen_local_var_cnt());
         return {zext, right, {zext}};
     }
+    logger::ERROR("[Visitor::make_binary_type_conversion] Invalid type input. left: ",
+                  *left->get_type(),
+                  " right: ",
+                  *right->get_type());
     __builtin_unreachable();
 }
 
