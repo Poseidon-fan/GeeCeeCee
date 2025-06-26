@@ -174,12 +174,12 @@ std::string Ret::to_string() const {
 }
 
 std::string Br::to_string() const {
-    if (!is_cond_branch()) return "br label " + operands[0]->get_name();
+    if (!is_cond_branch()) return "br label %" + operands[0]->get_name();
     std::string res = "br i1 " + operands[0]->get_name();
     res += ", label ";
-    res += operands[1]->get_name();
+    res += "%" + operands[1]->get_name();
     res += ", label ";
-    res += operands[2]->get_name();
+    res += "%" + operands[2]->get_name();
     return res;
 }
 
@@ -238,8 +238,8 @@ std::string FCmp::to_string() const {
 }
 
 std::string Call::to_string() const {
-    std::string res = type == VoidType::get() ? "call " : name + " = ";
-    res += type->to_string() + " " + operands[0]->get_name() + "(";
+    std::string res = type == VoidType::get() ? "" : name + " = ";
+    res += "call " + type->to_string() + " " + operands[0]->get_name() + "(";
     for (size_t i = 1; i < operands.size(); i++) {
         res += operands[i]->get_type()->to_string() + " " + operands[i]->get_name();
         if (i != operands.size() - 1) res += ", ";

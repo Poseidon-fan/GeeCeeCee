@@ -623,8 +623,11 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicB
         cur_basic_block->add_instructions(convert_ins_list);
 
         // new Br
-        cur_basic_block->add_instructions({Br::create(
-            cur_basic_block, value, next_basic_block, else_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
+        cur_basic_block->add_instructions({Br::create(cur_basic_block,
+                                                      converted_value,
+                                                      next_basic_block,
+                                                      else_basic_block,
+                                                      LOCAL_VAR_PREFIX + gen_local_var_cnt())});
 
         cur_basic_block = next_basic_block;
     }
