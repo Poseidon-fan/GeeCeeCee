@@ -198,7 +198,8 @@ protected:
     std::weak_ptr<BasicBlock> parent_block;
 };
 
-extern const std::unordered_map<Instruction::InstructionType, std::string> INS_TYPE_TO_STRING_MAP;
+extern const std::unordered_map<Instruction::InstructionType, std::string> BINARY_INS_TYPE_TO_STRING_MAP;
+extern const std::unordered_map<Instruction::InstructionType, std::string> CONVERSION_INS_TYPE_TO_STRING_MAP;
 
 class ConstantInt;
 class ConstantFloat;

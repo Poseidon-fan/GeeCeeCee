@@ -27,7 +27,7 @@ void Value::add_user(std::shared_ptr<User> user) {
 void User::add_operand(std::shared_ptr<Value> operand) { operands.push_back(operand); }
 
 using InstructionType = Instruction::InstructionType;
-const std::unordered_map<InstructionType, std::string> INS_TYPE_TO_STRING_MAP = {
+const std::unordered_map<InstructionType, std::string> BINARY_INS_TYPE_TO_STRING_MAP = {
     {InstructionType::RET, "ret"},
     {InstructionType::BR, "br"},
     {InstructionType::ADD, "add"},
@@ -68,9 +68,18 @@ const std::unordered_map<InstructionType, std::string> INS_TYPE_TO_STRING_MAP = 
     {InstructionType::MEMSET, "memset"}};
 
 std::ostream &operator<<(std::ostream &os, const InstructionType &type) {
-    os << INS_TYPE_TO_STRING_MAP.at(type);
+    os << BINARY_INS_TYPE_TO_STRING_MAP.at(type);
     return os;
 }
+
+const std::unordered_map<InstructionType, std::string> CONVERSION_INS_TYPE_TO_STRING_MAP = {
+    {InstructionType::TRUNC, "trunc"},
+    {InstructionType::ZEXT, "zext"},
+    {InstructionType::SEXT, "sext"},
+    {InstructionType::FPTOUI, "fptoui"},
+    {InstructionType::FPTOSI, "fptosi"},
+    {InstructionType::UITOFP, "uitofp"},
+    {InstructionType::SITOFP, "sitofp"}};
 }  // namespace ir
 
 // libray functions
