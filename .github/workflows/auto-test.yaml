@@ -1,0 +1,16 @@
+name: Auto Test
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hello GitHub Actions
+        run: echo "Hello GitHub Actions!"
