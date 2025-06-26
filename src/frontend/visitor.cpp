@@ -1552,12 +1552,77 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(ASTNode
         return ins_list;
     }
 
+    // 获取当前层的数组类型信息
+    auto current_type = arr_ptr->get_type();
+    if (current_type->get_type_id() == Type::TypeID::POINTER_ID) {
+        current_type = std::dynamic_pointer_cast<PointerType>(current_type)->get_reference_type();
+    }
+
+    // 通过indexes深度确定当前处理的数组维度
+    for (size_t i = 1; i < indexes.size(); i++) {
+        if (current_type->get_type_id() == Type::TypeID::ARRAY_ID) {
+            current_type = std::dynamic_pointer_cast<ArrayType>(current_type)->get_element_type();
+        }
+    }
+
     // Recursive assignment
     int i = 0;
-    init_val->for_each_child([this, &indexes, &i, &ins_list, &arr_ptr](auto &&child) {
-        if (std::holds_alternative<ASTNodePtr>(child)) {
+
+    init_val->for_each_child([this, &indexes, &i, &ins_list, &arr_ptr, &current_type](auto &&child) {
+        if (!std::holds_alternative<ASTNodePtr>(child)) {
+            return;
+        }
+        auto &child_node = std::get<ASTNodePtr>(child);
+
+        // Check if the child node is an array initialization (contains braces)
+        bool is_array_init = child_node->get_children().size() > 1;
+
+        if (is_array_init) {
+            // Child node is array initialization, increment index normally
             indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i++));
-            ins_list.splice(ins_list.end(), store_init_val_to_array(std::get<ASTNodePtr>(child), arr_ptr, indexes));
+            ins_list.splice(ins_list.end(), store_init_val_to_array(child_node, arr_ptr, indexes));
+            indexes.pop_back();
+            return;
+        }
+        // Child node is a single value, need to calculate correct linear index
+        if (current_type->get_type_id() == Type::TypeID::ARRAY_ID) {
+            auto array_type = std::dynamic_pointer_cast<ArrayType>(current_type);
+            auto element_type = array_type->get_element_type();
+
+            if (element_type->get_type_id() == Type::TypeID::ARRAY_ID) {
+                // Multi-dimensional array case: calculate the next available position to fill
+                auto inner_array_type = std::dynamic_pointer_cast<ArrayType>(element_type);
+                int inner_size = inner_array_type->get_size();
+
+                // Calculate the total number of elements already filled
+                int filled_elements = i * inner_size;
+
+                // Calculate the index of the target position
+                int target_outer = filled_elements / inner_size;
+                int target_inner = filled_elements % inner_size;
+
+                // Add outer layer index
+                indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), target_outer));
+                // Add inner layer index
+                indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), target_inner));
+
+                ins_list.splice(ins_list.end(), store_init_val_to_array(child_node, arr_ptr, indexes));
+
+                // Remove the added indexes
+                indexes.pop_back();
+                indexes.pop_back();
+
+                i++;
+            } else {
+                // One-dimensional array case
+                indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i++));
+                ins_list.splice(ins_list.end(), store_init_val_to_array(child_node, arr_ptr, indexes));
+                indexes.pop_back();
+            }
+        } else {
+            // Non-array type, handle normally
+            indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i++));
+            ins_list.splice(ins_list.end(), store_init_val_to_array(child_node, arr_ptr, indexes));
             indexes.pop_back();
         }
     });
