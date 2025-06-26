@@ -84,7 +84,7 @@ std::shared_ptr<Function> Function::getfloat =
 std::shared_ptr<Function> Function::getarray = std::make_shared<Function>(
     FunctionType::get(IntegerType::get(32), {PointerType::get(IntegerType::get(32))}), "getarray");
 std::shared_ptr<Function> Function::getfarray = std::make_shared<Function>(
-    FunctionType::get(IntegerType::get(32), {PointerType::get(FloatType::get())}), "putfarray");
+    FunctionType::get(IntegerType::get(32), {PointerType::get(FloatType::get())}), "getfarray");
 std::shared_ptr<Function> Function::putint =
     std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "putint");
 std::shared_ptr<Function> Function::putch =
