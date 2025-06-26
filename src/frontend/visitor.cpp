@@ -271,17 +271,17 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
         // with param to pass
         auto param_types = std::dynamic_pointer_cast<FunctionType>(call_func->get_type())->get_param_types();
         size_t cur_arg_num = 0;
+        auto &func_r_param = std::get<ASTNodePtr>(unary_exp->get_children()[2]);
         // clang-format off
-        unary_exp->for_each_child([this, &cur_arg_num, &param_types, &args, &ins_list](auto &&child) {
+        func_r_param->for_each_child([this, &cur_arg_num, &param_types, &args, &ins_list](auto &&child) {
             if (std::holds_alternative<ASTNodePtr>(child)) {
-                auto &arg_ptr = std::get<ASTNodePtr>(std::get<ASTNodePtr>(child)->get_children().front());
                 in_array_arg = param_types[cur_arg_num++]->get_type_id() == Type::TypeID::POINTER_ID;
-                auto [arg, new_ins] = visit_exps<NodeType::EXP>(arg_ptr);
+                auto [arg, new_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(child));
                 in_array_arg = false;
                 ins_list.splice(ins_list.end(), new_ins);
                 args.push_back(arg);
             }
-        }, 2);
+        });
         // clang-format on
     }
     auto call = Call::create(cur_basic_block, call_func, args, LOCAL_VAR_PREFIX + gen_local_var_cnt());
