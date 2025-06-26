@@ -236,9 +236,15 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
             return {val, ins_list};
         } else if (op == token_type::TokenType::MINU) {
             // minu by zero
-            if (val->get_type() == IntegerType::get(32)) {
+            if (val->get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+                // i1 --> i32
+                auto [converted_val, convert_inst] = make_collect_type_conversion(val, IntegerType::get(32));
+                ins_list.splice(ins_list.end(), convert_inst);
+
+                // 0 - converted_val
                 auto left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
-                auto new_val = Sub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                auto new_val =
+                    Sub::create(cur_basic_block, left_zero, converted_val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
                 ins_list.push_back(new_val);
                 return {new_val, ins_list};
             } else if (val->get_type() == FloatType::get()) {
@@ -253,10 +259,18 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
             }
         } else if (op == token_type::TokenType::NOT) {
             // compare with zero
-            if (val->get_type() == IntegerType::get(32)) {
+            if (val->get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
+                // i1 --> i32
+                auto [converted_val, convert_inst] = make_collect_type_conversion(val, IntegerType::get(32));
+                ins_list.splice(ins_list.end(), convert_inst);
+
+                // 0 == converted_val
                 auto left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
-                auto new_val = ICmp::create(
-                    cur_basic_block, ICmp::ICmpType::EQ, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                auto new_val = ICmp::create(cur_basic_block,
+                                            ICmp::ICmpType::EQ,
+                                            left_zero,
+                                            converted_val,
+                                            LOCAL_VAR_PREFIX + gen_local_var_cnt());
                 ins_list.push_back(new_val);
                 return {new_val, ins_list};
             } else if (val->get_type() == FloatType::get()) {
@@ -1439,6 +1453,12 @@ std::pair<std::shared_ptr<Value>, std::list<std::shared_ptr<Instruction>>> Visit
             FPToSI::create(cur_basic_block, val, IntegerType::get(32), LOCAL_VAR_PREFIX + gen_local_var_cnt());
         instructions.push_back(fptosi);
         return {fptosi, instructions};
+    }
+    if (val->get_type()->get_type_id() == Type::TypeID::INTEGER_ID &&
+        target_type->get_type_id() == Type::TypeID::INTEGER_ID) {
+        auto zext = ZExt::create(cur_basic_block, val, IntegerType::get(32), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        instructions.push_back(zext);
+        return {zext, instructions};
     }
     __builtin_unreachable();
 }
