@@ -282,7 +282,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
                 ins_list.push_back(new_val);
                 return {new_val, ins_list};
             } else if (val->get_type() == FloatType::get()) {
-                auto left_zero = std::make_shared<ConstantInt>(FloatType::get(), 0.0);
+                auto left_zero = std::make_shared<ConstantFloat>(FloatType::get(), 0.0);
                 auto new_val = FCmp::create(
                     cur_basic_block, FCmp::FCmpType::OEQ, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
                 ins_list.push_back(new_val);
@@ -316,9 +316,18 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
                 if (std::holds_alternative<ASTNodePtr>(child)) {
                     in_array_arg = param_types[cur_arg_num++]->get_type_id() == Type::TypeID::POINTER_ID;
                     auto [arg, new_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(child));
+
+                    if (!in_array_arg) {
+                        ins_list.splice(ins_list.end(), new_ins);
+                        auto [converted_arg, convert_ins] =
+                            make_collect_type_conversion(arg, param_types[cur_arg_num - 1]);
+                        ins_list.splice(ins_list.end(), convert_ins);
+                        args.push_back(converted_arg);
+                    }else {
+                        ins_list.splice(ins_list.end(), new_ins);
+                        args.push_back(arg);
+                    }
                     in_array_arg = false;
-                    ins_list.splice(ins_list.end(), new_ins);
-                    args.push_back(arg);
                 }
             });
         // clang-format on
