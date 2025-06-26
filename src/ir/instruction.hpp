@@ -73,8 +73,8 @@ public:
     }
 
     std::string to_string() const override {
-        return name + " = " + INS_TYPE_TO_STRING_MAP.at(ty) + " " + type->to_string() + " " + operands[0]->get_name() +
-               ", " + operands[1]->get_name();
+        return name + " = " + BINARY_INS_TYPE_TO_STRING_MAP.at(ty) + " " + type->to_string() + " " +
+               operands[0]->get_name() + ", " + operands[1]->get_name();
     }
 
 private:
@@ -120,7 +120,10 @@ public:
         return ins;
     }
 
-    std::string to_string() const override { return "todo"; }
+    std::string to_string() const override {
+        return name + " = " + CONVERSION_INS_TYPE_TO_STRING_MAP.at(ty) + " " + operands[0]->get_type()->to_string() +
+               " " + operands[0]->get_name() + " to " + type->to_string();
+    }
 
 private:
     explicit ConversionInstructionImpl(const std::shared_ptr<BasicBlock> &parent_block,
