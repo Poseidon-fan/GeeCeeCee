@@ -19,6 +19,7 @@ namespace frontend::symbol_table {
 void SymbolTable::enter_scope() {
     scopes.emplace_back(std::make_unique<std::unordered_map<std::string, SymbolContent>>());
 }
+
 void SymbolTable::exit_scope() {
     if (scopes.size() <= 1) {
         logger::ERROR("[SymbolTable::exit_scope] can not exit global scope");
@@ -40,6 +41,7 @@ void SymbolTable::insert(std::string name, SymbolType type, const std::shared_pt
     auto p = std::make_pair(val, type);
     scopes.back()->emplace(name, p);
 }
+
 void SymbolTable::remove(const std::string &name) const { scopes.back()->erase(name); }
 }  // namespace frontend::symbol_table
 
@@ -146,6 +148,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
 // forward declaration
 template <>
 VisitExpsResult Visitor::visit_exps<NodeType::EXP>(ASTNodePtr &exp);
+
 template <>
 VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &exp);
 
@@ -158,21 +161,21 @@ VisitExpsResult Visitor::visit_exps<NodeType::REL_EXP>(ASTNodePtr &rel_exp) {
     if (rel_exp->get_children().size() == 1) return {ret_val, ret_ins_list};
     auto op = std::get<TokenPtr>(rel_exp->get_children()[1])->get_type();
     // clang-format off
-    rel_exp->for_each_child([this, &ret_val, &ret_ins_list, &op](auto &&child) {
-        std::visit(overloaded{
-            [&op](const TokenPtr &token) {
-                op = token->get_type();
-            },
-            [this, &ret_val, &ret_ins_list, &op](ASTNodePtr &node) {
-                auto [rhs_val, rhs_ins_list] = visit_exps<NodeType::ADD_EXP>(node);
-                ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
-                auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
-                ret_ins_list.splice(ret_ins_list.end(), ins);
-                ret_val = get_icmp_create_func(op, left, right);
-                ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
-            }
-        }, child);
-    }, 2);
+        rel_exp->for_each_child([this, &ret_val, &ret_ins_list, &op](auto &&child) {
+            std::visit(overloaded{
+                    [&op](const TokenPtr &token) {
+                        op = token->get_type();
+                    },
+                    [this, &ret_val, &ret_ins_list, &op](ASTNodePtr &node) {
+                        auto [rhs_val, rhs_ins_list] = visit_exps<NodeType::ADD_EXP>(node);
+                        ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
+                        auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
+                        ret_ins_list.splice(ret_ins_list.end(), ins);
+                        ret_val = get_icmp_create_func(op, left, right);
+                        ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
+                    }
+            }, child);
+        }, 2);
     // clang-format on
     return {ret_val, ret_ins_list};
 }
@@ -186,21 +189,21 @@ VisitExpsResult Visitor::visit_exps<NodeType::EQ_EXP>(ASTNodePtr &eq_exp) {
     if (eq_exp->get_children().size() == 1) return {ret_val, ret_ins_list};
     auto op = std::get<TokenPtr>(eq_exp->get_children()[1])->get_type();
     // clang-format off
-    eq_exp->for_each_child([this, &ret_val, &ret_ins_list, &op](auto &&child) {
-        std::visit(overloaded{
-            [&op](const TokenPtr &token) {
-                op = token->get_type();
-            },
-            [this, &ret_val, &ret_ins_list, &op](ASTNodePtr &node) {
-                auto [rhs_val, rhs_ins_list] = visit_exps<NodeType::REL_EXP>(node);
-                ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
-                auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
-                ret_ins_list.splice(ret_ins_list.end(), ins);
-                ret_val = get_icmp_create_func(op, left, right);
-                ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
-            }
-        }, child);
-    }, 2);
+        eq_exp->for_each_child([this, &ret_val, &ret_ins_list, &op](auto &&child) {
+            std::visit(overloaded{
+                    [&op](const TokenPtr &token) {
+                        op = token->get_type();
+                    },
+                    [this, &ret_val, &ret_ins_list, &op](ASTNodePtr &node) {
+                        auto [rhs_val, rhs_ins_list] = visit_exps<NodeType::REL_EXP>(node);
+                        ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
+                        auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
+                        ret_ins_list.splice(ret_ins_list.end(), ins);
+                        ret_val = get_icmp_create_func(op, left, right);
+                        ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
+                    }
+            }, child);
+        }, 2);
     // clang-format on
     return {ret_val, ret_ins_list};
 }
@@ -309,15 +312,15 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
         size_t cur_arg_num = 0;
         auto &func_r_param = std::get<ASTNodePtr>(unary_exp->get_children()[2]);
         // clang-format off
-        func_r_param->for_each_child([this, &cur_arg_num, &param_types, &args, &ins_list](auto &&child) {
-            if (std::holds_alternative<ASTNodePtr>(child)) {
-                in_array_arg = param_types[cur_arg_num++]->get_type_id() == Type::TypeID::POINTER_ID;
-                auto [arg, new_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(child));
-                in_array_arg = false;
-                ins_list.splice(ins_list.end(), new_ins);
-                args.push_back(arg);
-            }
-        });
+            func_r_param->for_each_child([this, &cur_arg_num, &param_types, &args, &ins_list](auto &&child) {
+                if (std::holds_alternative<ASTNodePtr>(child)) {
+                    in_array_arg = param_types[cur_arg_num++]->get_type_id() == Type::TypeID::POINTER_ID;
+                    auto [arg, new_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(child));
+                    in_array_arg = false;
+                    ins_list.splice(ins_list.end(), new_ins);
+                    args.push_back(arg);
+                }
+            });
         // clang-format on
     }
     auto call = Call::create(cur_basic_block, call_func, args, LOCAL_VAR_PREFIX + gen_local_var_cnt());
@@ -333,21 +336,22 @@ VisitExpsResult Visitor::visit_exps<NodeType::MUL_EXP>(ASTNodePtr &mul_exp) {
     if (mul_exp->get_children().size() == 1) return {ret_val, ret_ins_list};
     auto op = std::get<TokenPtr>(mul_exp->get_children()[1])->get_type();
     // clang-format off
-    mul_exp->for_each_child([this, &ret_val, &ret_ins_list, &op](auto &&child) {
-        std::visit(overloaded{
-            [&op](const TokenPtr &token) {
-                op = token->get_type();
-            },
-            [this, &ret_val, &ret_ins_list, &op](ASTNodePtr &node) {
-                auto [rhs_val, rhs_ins_list] = visit_exps<NodeType::UNARY_EXP>(node);
-                ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
-                auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
-                ret_ins_list.splice(ret_ins_list.end(), ins);
-                ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
-                ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
-            }
-        }, child);
-    }, 2);
+        mul_exp->for_each_child([this, &ret_val, &ret_ins_list, &op](auto &&child) {
+            std::visit(overloaded{
+                    [&op](const TokenPtr &token) {
+                        op = token->get_type();
+                    },
+                    [this, &ret_val, &ret_ins_list, &op](ASTNodePtr &node) {
+                        auto [rhs_val, rhs_ins_list] = visit_exps<NodeType::UNARY_EXP>(node);
+                        ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
+                        auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
+                        ret_ins_list.splice(ret_ins_list.end(), ins);
+                        ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right,
+                                                                               LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                        ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
+                    }
+            }, child);
+        }, 2);
     // clang-format on
     return {ret_val, ret_ins_list};
 }
@@ -360,21 +364,22 @@ VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {
     if (add_exp->get_children().size() == 1) return {ret_val, ret_ins_list};
     auto op = std::get<TokenPtr>(add_exp->get_children()[1])->get_type();
     // clang-format off
-    add_exp->for_each_child([this, &ret_val, &ret_ins_list, &op](auto &&child) {
-        std::visit(overloaded{
-            [&op](const TokenPtr &token) {
-                op = token->get_type();
-            },
-            [this, &ret_val, &ret_ins_list, &op](ASTNodePtr &node) {
-                auto [rhs_val, rhs_ins_list] = visit_exps<NodeType::MUL_EXP>(node);
-                ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
-                auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
-                ret_ins_list.splice(ret_ins_list.end(), ins);
-                ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
-                ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
-            }
-        }, child);
-    }, 2);
+        add_exp->for_each_child([this, &ret_val, &ret_ins_list, &op](auto &&child) {
+            std::visit(overloaded{
+                    [&op](const TokenPtr &token) {
+                        op = token->get_type();
+                    },
+                    [this, &ret_val, &ret_ins_list, &op](ASTNodePtr &node) {
+                        auto [rhs_val, rhs_ins_list] = visit_exps<NodeType::MUL_EXP>(node);
+                        ret_ins_list.splice(ret_ins_list.end(), rhs_ins_list);
+                        auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
+                        ret_ins_list.splice(ret_ins_list.end(), ins);
+                        ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right,
+                                                                               LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                        ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
+                    }
+            }, child);
+        }, 2);
     // clang-format on
     return {ret_val, ret_ins_list};
 }
@@ -420,6 +425,7 @@ std::shared_ptr<Constant> cal_binary_exp(const std::shared_ptr<Constant> &lhs,
             __builtin_unreachable();
     }
 }
+
 template <>
 std::shared_ptr<Constant> Visitor::visit<NodeType::LVAL, Constant, SINGLE>(ASTNodePtr &lval) {
     // LVal -> Ident {'[' Exp ']'}
@@ -488,17 +494,17 @@ std::shared_ptr<Constant> Visitor::visit<NodeType::MUL_EXP, Constant, SINGLE>(AS
     if (mul_exp->get_children().size() == 1) return res;
     auto op = std::get<TokenPtr>(mul_exp->get_children()[1])->get_type();
     // clang-format off
-    mul_exp->for_each_child([this, &res, &op](auto &&child){
-        std::visit(overloaded{
-            [&op](const TokenPtr &token) {
-                op = token->get_type();
-            },
-            [this, &res, &op](ASTNodePtr &node) {
-                auto rhs = visit<NodeType::UNARY_EXP, Constant, SINGLE>(node);
-                res = cal_binary_exp(res, rhs, op);
-            }
-        }, child);
-    }, 2);
+        mul_exp->for_each_child([this, &res, &op](auto &&child) {
+            std::visit(overloaded{
+                    [&op](const TokenPtr &token) {
+                        op = token->get_type();
+                    },
+                    [this, &res, &op](ASTNodePtr &node) {
+                        auto rhs = visit<NodeType::UNARY_EXP, Constant, SINGLE>(node);
+                        res = cal_binary_exp(res, rhs, op);
+                    }
+            }, child);
+        }, 2);
     // clang-format on
     return res;
 }
@@ -509,17 +515,17 @@ std::shared_ptr<Constant> Visitor::visit<NodeType::ADD_EXP, Constant, SINGLE>(AS
     if (add_exp->get_children().size() == 1) return res;
     auto op = std::get<TokenPtr>(add_exp->get_children()[1])->get_type();
     // clang-format off
-    add_exp->for_each_child([this, &res, &op](auto &&child){
-        std::visit(overloaded{
-            [&op](const TokenPtr &token) {
-                op = token->get_type();
-            },
-            [this, &res, &op](ASTNodePtr &node) {
-                auto rhs = visit<NodeType::MUL_EXP, Constant, SINGLE>(node);
-                res = cal_binary_exp(res, rhs, op);
-            }
-        }, child);
-    }, 2);
+        add_exp->for_each_child([this, &res, &op](auto &&child) {
+            std::visit(overloaded{
+                    [&op](const TokenPtr &token) {
+                        op = token->get_type();
+                    },
+                    [this, &res, &op](ASTNodePtr &node) {
+                        auto rhs = visit<NodeType::MUL_EXP, Constant, SINGLE>(node);
+                        res = cal_binary_exp(res, rhs, op);
+                    }
+            }, child);
+        }, 2);
     // clang-format on
     return res;
 }
@@ -939,19 +945,20 @@ std::list<std::shared_ptr<Argument>> Visitor::visit<NodeType::FUNC_F_PARAMS, Arg
     std::list<std::shared_ptr<Argument>> result_list;
 
     // clang-format off
-    func_f_params->for_each_child([this, &result_list](auto &&child) {
-        std::visit(overloaded{
-            [this, &result_list](ASTNodePtr &node) {
-                result_list.push_back(visit<NodeType::FUNC_F_PARAM, Argument, SINGLE>(node));
-            },
-            [](TokenPtr &token) {
-                if (token->get_type() != token_type::TokenType::COMMA) {
-                    logger::ERROR("[Visitor::visit] Unexpected token type: ", token->get_type(), " when visiting FUNC_F_PARAMS");
-                    __builtin_unreachable();
-                }
-            }
-        }, child);
-    });
+        func_f_params->for_each_child([this, &result_list](auto &&child) {
+            std::visit(overloaded{
+                    [this, &result_list](ASTNodePtr &node) {
+                        result_list.push_back(visit<NodeType::FUNC_F_PARAM, Argument, SINGLE>(node));
+                    },
+                    [](TokenPtr &token) {
+                        if (token->get_type() != token_type::TokenType::COMMA) {
+                            logger::ERROR("[Visitor::visit] Unexpected token type: ", token->get_type(),
+                                          " when visiting FUNC_F_PARAMS");
+                            __builtin_unreachable();
+                        }
+                    }
+            }, child);
+        });
     // clang-format on
 
     return result_list;
@@ -1321,60 +1328,60 @@ std::list<std::shared_ptr<GlobalVariable>> Visitor::visit<NodeType::DECL, Global
     // Decl -> ConstDecl | VarDecl
 
     // clang-format off
-    std::list<std::shared_ptr<GlobalVariable>> result_list;
-    decl->for_each_child([this, &result_list](auto &&child) {
-        std::visit(overloaded{
-            [this, &result_list](ASTNodePtr &node) {
-                if (node->get_type() == NodeType::CONST_DECL) {
-                    auto const_vars = visit<NodeType::CONST_DECL, GlobalVariable, LIST>(node);
-                    result_list.splice(result_list.end(), const_vars);
-                } else if (node->get_type() == NodeType::VAR_DECL) {
-                    auto var_vars = visit<NodeType::VAR_DECL, GlobalVariable, LIST>(node);
-                    result_list.splice(result_list.end(), var_vars);
-                } else {
-                    logger::ERROR("[Visitor::visit] unexpected node type ", node->get_type(), " in Decl");
-                    __builtin_unreachable();
-                }
-            },
-            [](const TokenPtr &token) {
-                logger::ERROR("[Visitor::visit] unexpected token type ", token->get_type(), " in Decl");
-                __builtin_unreachable();
-            }
-        }, child);
-    });
-    //clang-format on
+        std::list<std::shared_ptr<GlobalVariable>> result_list;
+        decl->for_each_child([this, &result_list](auto &&child) {
+            std::visit(overloaded{
+                    [this, &result_list](ASTNodePtr &node) {
+                        if (node->get_type() == NodeType::CONST_DECL) {
+                            auto const_vars = visit<NodeType::CONST_DECL, GlobalVariable, LIST>(node);
+                            result_list.splice(result_list.end(), const_vars);
+                        } else if (node->get_type() == NodeType::VAR_DECL) {
+                            auto var_vars = visit<NodeType::VAR_DECL, GlobalVariable, LIST>(node);
+                            result_list.splice(result_list.end(), var_vars);
+                        } else {
+                            logger::ERROR("[Visitor::visit] unexpected node type ", node->get_type(), " in Decl");
+                            __builtin_unreachable();
+                        }
+                    },
+                    [](const TokenPtr &token) {
+                        logger::ERROR("[Visitor::visit] unexpected token type ", token->get_type(), " in Decl");
+                        __builtin_unreachable();
+                    }
+            }, child);
+        });
+        //clang-format on
 
-    return result_list;
-}
+        return result_list;
+    }
 }  // namespace frontend::visitor
 
 // other helper function
 namespace frontend::visitor {
-void Visitor::visit(const ASTNodePtr &comp_unit) {
-    // Add lib funcs
-    for (const auto &lib_func : Function::get_lib_funcs()) {
-        symbol_table.insert(lib_func->get_name().substr(1), SymbolType::FUNC, lib_func);
-    }
+    void Visitor::visit(const ASTNodePtr &comp_unit) {
+        // Add lib funcs
+        for (const auto &lib_func: Function::get_lib_funcs()) {
+            symbol_table.insert(lib_func->get_name().substr(1), SymbolType::FUNC, lib_func);
+        }
 
-    // clang-format off
-    comp_unit->for_each_child([this](auto &&child) {
-        std::visit(overloaded{
-            [this](ASTNodePtr &node) {
-                if (node->get_type() == NodeType::FUNC_DEF) {
-                    module->add_function(visit<NodeType::FUNC_DEF, Function, SINGLE>(node));
-                } else if (node->get_type() == NodeType::DECL) {
-                    module->add_global_variables(visit<NodeType::DECL, GlobalVariable, LIST>(node));
-                } else {
-                    logger::ERROR("[Visitor::visit] node type", node->get_type(), " is invalid for CompUnit");
-                    __builtin_unreachable();
-                }
-            },
-            [](TokenPtr &) {
-                logger::ERROR("[Visitor::visit] token is invalid for CompUnit");
-                __builtin_unreachable();
-            }},
-    child);
-    });
+        // clang-format off
+        comp_unit->for_each_child([this](auto &&child) {
+            std::visit(overloaded{
+                               [this](ASTNodePtr &node) {
+                                   if (node->get_type() == NodeType::FUNC_DEF) {
+                                       module->add_function(visit<NodeType::FUNC_DEF, Function, SINGLE>(node));
+                                   } else if (node->get_type() == NodeType::DECL) {
+                                       module->add_global_variables(visit<NodeType::DECL, GlobalVariable, LIST>(node));
+                                   } else {
+                                       logger::ERROR("[Visitor::visit] node type", node->get_type(), " is invalid for CompUnit");
+                                       __builtin_unreachable();
+                                   }
+                               },
+                               [](TokenPtr &) {
+                                   logger::ERROR("[Visitor::visit] token is invalid for CompUnit");
+                                   __builtin_unreachable();
+                               }},
+                       child);
+        });
     // clang-format on
 
 #ifdef ENABLE_LOG
@@ -1547,6 +1554,14 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(ASTNode
 
     std::list<std::shared_ptr<Instruction>> ins_list;
 
+    auto arr_base_type = std::dynamic_pointer_cast<PointerType>(arr_ptr->get_type())->get_reference_type();
+    int arr_dim = 0;
+    auto &tmp = arr_base_type;
+    while (tmp->get_type_id() == ir::Type::TypeID::ARRAY_ID) {
+        arr_dim++;
+        tmp = std::dynamic_pointer_cast<ArrayType>(tmp)->get_element_type();
+    }
+
     // recursion end: parse to non array initial values
     if (init_val->get_children().size() == 1) {
         // 1. generate target value
@@ -1565,8 +1580,14 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(ASTNode
         }
 
         // 2. calculate index and generate Gep
+        int cnt = 0;
+        while (indexes.size() <= arr_dim) {
+            cnt++;
+            indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), 0));
+        }
         auto gep = Getelementptr::create(cur_basic_block, arr_ptr, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         ins_list.push_back(gep);
+        while (cnt--) indexes.pop_back();
 
         // 3. generate Store ins
         auto store = Store::create(cur_basic_block, tar_val, gep, LOCAL_VAR_PREFIX + gen_local_var_cnt());
@@ -1574,78 +1595,14 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(ASTNode
         return ins_list;
     }
 
-    auto current_type = arr_ptr->get_type();
-    if (current_type->get_type_id() == Type::TypeID::POINTER_ID) {
-        current_type = std::dynamic_pointer_cast<PointerType>(current_type)->get_reference_type();
-    }
-    for (size_t i = 1; i < indexes.size(); i++) {
-        if (current_type->get_type_id() == Type::TypeID::ARRAY_ID) {
-            current_type = std::dynamic_pointer_cast<ArrayType>(current_type)->get_element_type();
-        }
-    }
-
     // Recursive assignment
     int i = 0;
-
-    init_val->for_each_child([this, &indexes, &i, &ins_list, &arr_ptr, &current_type](auto &&child) {
-        if (!std::holds_alternative<ASTNodePtr>(child)) {
-            return;
-        }
-        auto &child_node = std::get<ASTNodePtr>(child);
-
-        // Check if the child node is an array initialization (contains braces)
-        bool is_array_init = child_node->get_children().size() > 1;
-
-        if (is_array_init) {
-            // Child node is array initialization, increment index normally
+    init_val->for_each_child([this, &indexes, &i, &ins_list, &arr_ptr](auto &&child) {
+        if (std::holds_alternative<ASTNodePtr>(child)) {
             indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i++));
-            ins_list.splice(ins_list.end(), store_init_val_to_array(child_node, arr_ptr, indexes));
-            indexes.pop_back();
-            return;
-        }
-
-        // Child node is a single value, need to calculate correct linear index
-        // We need to traverse all dimensions to reach the basic element
-        std::vector<int> dimensions;
-        auto temp_type = current_type;
-
-        // Collect all dimension sizes
-        while (temp_type->get_type_id() == Type::TypeID::ARRAY_ID) {
-            auto array_type = std::dynamic_pointer_cast<ArrayType>(temp_type);
-            dimensions.push_back(array_type->get_size());
-            temp_type = array_type->get_element_type();
-        }
-
-        if (!dimensions.empty()) {
-            // Calculate multi-dimensional indices from linear index i
-            std::vector<int> multi_indices;
-            int remaining = i;
-
-            // Calculate indices for each dimension (from innermost to outermost)
-            for (size_t dim_idx = dimensions.size() - 1; dim_idx >= 0; dim_idx--) {
-                multi_indices.insert(multi_indices.begin(), remaining % dimensions[dim_idx]);
-                remaining /= dimensions[dim_idx];
-            }
-
-            // Add all calculated indices
-            for (int idx : multi_indices) {
-                indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), idx));
-            }
-
-            ins_list.splice(ins_list.end(), store_init_val_to_array(child_node, arr_ptr, indexes));
-
-            // Remove all added indices
-            for (size_t j = 0; j < multi_indices.size(); j++) {
-                indexes.pop_back();
-            }
-        } else {
-            // Non-array type, handle normally
-            indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i));
-            ins_list.splice(ins_list.end(), store_init_val_to_array(child_node, arr_ptr, indexes));
+            ins_list.splice(ins_list.end(), store_init_val_to_array(std::get<ASTNodePtr>(child), arr_ptr, indexes));
             indexes.pop_back();
         }
-
-        i++;
     });
     return ins_list;
 }
