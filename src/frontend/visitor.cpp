@@ -264,7 +264,6 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
     }
     // call function
     auto ident_name = std::get<TokenPtr>(unary_exp->get_children().front())->get_content();
-    assert(symbol_table.lookup(ident_name));
     auto call_func = std::dynamic_pointer_cast<Function>(symbol_table.lookup(ident_name)->first);
     std::vector<std::shared_ptr<Value>> args;
     std::list<std::shared_ptr<Instruction>> ins_list;
@@ -278,14 +277,14 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
                 auto &arg_ptr = std::get<ASTNodePtr>(std::get<ASTNodePtr>(child)->get_children().front());
                 in_array_arg = param_types[cur_arg_num++]->get_type_id() == Type::TypeID::POINTER_ID;
                 auto [arg, new_ins] = visit_exps<NodeType::EXP>(arg_ptr);
+                in_array_arg = false;
                 ins_list.splice(ins_list.end(), new_ins);
                 args.push_back(arg);
-                in_array_arg = false;
             }
         }, 2);
         // clang-format on
     }
-    auto call = Call::create(cur_basic_block, call_func, {}, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+    auto call = Call::create(cur_basic_block, call_func, args, LOCAL_VAR_PREFIX + gen_local_var_cnt());
     ins_list.push_back(call);
     return {call, ins_list};
 }
