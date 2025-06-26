@@ -221,7 +221,7 @@ public:
 
     std::shared_ptr<ConstantInt> cast_to_int() const override { return std::make_shared<ConstantInt>(type, val); }
     std::shared_ptr<ConstantFloat> cast_to_float() const override {
-        return std::make_shared<ConstantFloat>(type, static_cast<float>(val));
+        return std::make_shared<ConstantFloat>(FloatType::get(), static_cast<float>(val));
     }
 
 private:
@@ -241,7 +241,7 @@ public:
     std::shared_ptr<Constant> operator-() const override;
 
     std::shared_ptr<ConstantInt> cast_to_int() const override {
-        return std::make_shared<ConstantInt>(type, static_cast<int>(val));
+        return std::make_shared<ConstantInt>(IntegerType::get(32), static_cast<int>(val));
     }
     std::shared_ptr<ConstantFloat> cast_to_float() const override { return std::make_shared<ConstantFloat>(type, val); }
 

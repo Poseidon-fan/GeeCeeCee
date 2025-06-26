@@ -93,9 +93,6 @@ public:
 
     template <typename Father>
     void for_each_child(Father &&father, size_t from = 0) {
-        if (from >= children.size()) {
-            return;
-        }
         assert(from < children.size());
         for (size_t i = from; i < children.size(); ++i) {
             std::invoke(std::forward<Father>(father), children[i]);
