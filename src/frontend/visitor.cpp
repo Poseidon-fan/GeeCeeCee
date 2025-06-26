@@ -1029,6 +1029,7 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::VAR_DEF, GlobalVariable
         PointerType::get(get_var_type(var_def->get_children().begin() + 1, var_def->get_children().end() + offset));
 
     // InitVal
+    // bool has_init = var_def->get_children().size() > 1 &&
     auto init_val = visit<NodeType::INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(var_def->get_children().back()));
 
     // add to symbol table
