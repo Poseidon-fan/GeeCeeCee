@@ -1125,6 +1125,14 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::VAR_DEF, Instru
     // insert to symbol table
     symbol_table.insert(ident_name, SymbolType::VAR, alloca);
 
+    // if there's no init val, return here
+    if (var_def->get_children().size() <= 1 ||
+        !std::holds_alternative<TokenPtr>(var_def->get_children()[var_def->get_children().size() - 2]) ||
+        std::get<TokenPtr>(var_def->get_children()[var_def->get_children().size() - 2])->get_type() !=
+            token_type::TokenType::ASSIGN) {
+        return ins_list;
+    }
+
     // InitVal
     if (type->get_type_id() == Type::TypeID::ARRAY_ID) {
         // Array Init
