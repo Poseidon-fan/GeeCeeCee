@@ -151,6 +151,7 @@ public:
     }
     explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
         : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
+    std::vector<std::shared_ptr<Instruction>> &get_instructions() { return instructions; }
 
     std::string to_string() const override;
 
