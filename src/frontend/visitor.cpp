@@ -273,9 +273,8 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
         // clang-format off
         unary_exp->for_each_child([this, &cur_arg_num, &param_types, &args, &ins_list](auto &&child) {
             if (std::holds_alternative<ASTNodePtr>(child)) {
-                cur_arg_num++;
                 auto &arg_ptr = std::get<ASTNodePtr>(std::get<ASTNodePtr>(child)->get_children().front());
-                in_array_arg = param_types[cur_arg_num]->get_type_id() == Type::TypeID::POINTER_ID;
+                in_array_arg = param_types[cur_arg_num++]->get_type_id() == Type::TypeID::POINTER_ID;
                 auto [arg, new_ins] = visit_exps<NodeType::EXP>(arg_ptr);
                 ins_list.splice(ins_list.end(), new_ins);
                 args.push_back(arg);
