@@ -236,23 +236,40 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
             return {val, ins_list};
         } else if (op == token_type::TokenType::MINU) {
             // minu by zero
-            std::shared_ptr<Constant> left_zero;
-            std::shared_ptr<Instruction> new_val;
             if (val->get_type() == IntegerType::get(32)) {
-                left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
-                new_val = Sub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                auto left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
+                auto new_val = Sub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                ins_list.push_back(new_val);
+                return {new_val, ins_list};
+            } else if (val->get_type() == FloatType::get()) {
+                auto left_zero = std::make_shared<ConstantFloat>(FloatType::get(), 0.0);
+                auto new_val = FSub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                ins_list.push_back(new_val);
+                return {new_val, ins_list};
             } else {
-                left_zero = std::make_shared<ConstantFloat>(FloatType::get(), 0.0);
-                new_val = FSub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                logger::ERROR("[Visitor::visit_exps<NodeType::UNARY_EXP>] Unexpected type for MINU operation, ",
+                              val->get_type()->to_string());
+                __builtin_unreachable();
             }
-            ins_list.push_back(new_val);
-            return {new_val, ins_list};
         } else if (op == token_type::TokenType::NOT) {
             // compare with zero
-            auto left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
-            ins_list.push_back(ICmp::create(
-                cur_basic_block, ICmp::ICmpType::EQ, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt()));
-            return {left_zero, ins_list};
+            if (val->get_type() == IntegerType::get(32)) {
+                auto left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
+                auto new_val = ICmp::create(
+                    cur_basic_block, ICmp::ICmpType::EQ, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                ins_list.push_back(new_val);
+                return {new_val, ins_list};
+            } else if (val->get_type() == FloatType::get()) {
+                auto left_zero = std::make_shared<ConstantInt>(FloatType::get(), 0.0);
+                auto new_val = FCmp::create(
+                    cur_basic_block, FCmp::FCmpType::OEQ, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                ins_list.push_back(new_val);
+                return {new_val, ins_list};
+            } else {
+                logger::ERROR("[Visitor::visit_exps<NodeType::UNARY_EXP>] Unexpected type for NOT operation, ",
+                              val->get_type()->to_string());
+                __builtin_unreachable();
+            }
         } else {
             logger::ERROR("[Visitor::visit_exps<NodeType::UNARY_EXP>] Unexpected operator type, ", op);
             __builtin_unreachable();
