@@ -99,7 +99,8 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
         lval->get_children().size() > 1) {
         std::list<std::shared_ptr<Instruction>> ins_list;
         std::vector<std::shared_ptr<Value>> indexes;
-        if (symbol->get_type()->get_type_id() == Type::TypeID::POINTER_ID) {
+        if (std::dynamic_pointer_cast<PointerType>(symbol->get_type())->get_reference_type()->get_type_id() ==
+            Type::TypeID::POINTER_ID) {
             // if inner type is pointer, load first
             auto load_ptr = Load::create(cur_basic_block, symbol, LOCAL_VAR_PREFIX + gen_local_var_cnt());
             ins_list.push_back(load_ptr);
