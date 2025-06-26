@@ -1,6 +1,7 @@
 #ifndef GEECEECEE_IR_MODULE_HPP
 #define GEECEECEE_IR_MODULE_HPP
 
+#include <cstddef>
 #include <list>
 #include <memory>
 #include <vector>
@@ -19,6 +20,16 @@ public:
         for (const auto &gv : global_variables) {
             str += gv->to_string() + "\n";
         }
+        str += "\n";
+        for (const auto &func : Function::get_lib_funcs()) {
+            str += "declare dso_local " + func->get_return_type()->to_string() + " " + func->get_name() + "(";
+            for (size_t i = 0; i < func->get_param_types().size(); i++) {
+                if (i) str += ", ";
+                str += func->get_param_types()[i]->to_string();
+            }
+            str += ")\n";
+        }
+        str += "\n";
         for (const auto &func : functions) {
             str += func->to_string() + "\n";
         }

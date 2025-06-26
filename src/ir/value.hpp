@@ -68,10 +68,13 @@ public:
     Function(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
     void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block);
     void set_arguments(std::vector<std::shared_ptr<Argument>> &&arguments) { this->arguments = arguments; }
-    std::shared_ptr<Type> get_return_type() const {
+    [[nodiscard]] std::shared_ptr<Type> get_return_type() const {
         return std::dynamic_pointer_cast<FunctionType>(type)->get_return_type();
     }
-    std::vector<std::shared_ptr<Argument>> &get_arguments() { return arguments; }
+    [[nodiscard]] std::vector<std::shared_ptr<Type>> get_param_types() const {
+        return std::dynamic_pointer_cast<FunctionType>(type)->get_param_types();
+    }
+    [[nodiscard]] std::vector<std::shared_ptr<Argument>> &get_arguments() { return arguments; }
     void add_basic_blocks(std::vector<std::shared_ptr<BasicBlock>> &&basic_blocks) {
         this->basic_blocks.insert(this->basic_blocks.end(), basic_blocks.begin(), basic_blocks.end());
     }
