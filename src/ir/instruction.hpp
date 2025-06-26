@@ -44,7 +44,7 @@ public:
                                                     const std::shared_ptr<BasicBlock> &false_target,
                                                     std::string name = "");
 
-    [[nodiscard]] constexpr bool is_cond_branch() const;
+    [[nodiscard]] bool is_cond_branch() const;
     std::string to_string() const override;
 
 private:

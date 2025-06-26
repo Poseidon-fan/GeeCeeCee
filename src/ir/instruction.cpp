@@ -271,7 +271,7 @@ std::string Getelementptr::to_string() const {
 
 // implementation for other method
 namespace ir {
-constexpr bool Br::is_cond_branch() const { return operands.size() == 3; }
+bool Br::is_cond_branch() const { return operands.size() == 3; }
 
 ICmp::ICmpType operator~(ICmp::ICmpType cmp_type) {
     using ICmpType = ICmp::ICmpType;
