@@ -107,15 +107,13 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
             indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), 0));
         }
 
-        lval->for_each_child(
-            [this, &ins_list, &indexes](auto &&child) {
-                if (std::holds_alternative<ASTNodePtr>(child)) {
-                    auto [index, new_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(child));
-                    ins_list.splice(ins_list.end(), new_ins);
-                    indexes.push_back(index);
-                }
-            },
-            2);
+        lval->for_each_child([this, &ins_list, &indexes](auto &&child) {
+            if (std::holds_alternative<ASTNodePtr>(child)) {
+                auto [index, new_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(child));
+                ins_list.splice(ins_list.end(), new_ins);
+                indexes.push_back(index);
+            }
+        });
 
         if (in_array_arg) {
             indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), 0));
