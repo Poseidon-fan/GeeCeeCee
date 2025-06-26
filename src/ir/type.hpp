@@ -22,6 +22,12 @@ public:
     bool operator!=(const Type &other) const { return this != &other; }
     friend std::ostream &operator<<(std::ostream &os, const Type &type);
     virtual ~Type() = default;
+    [[nodiscard]] bool is_void_ty() const { return id == TypeID::VOID_ID; }
+    [[nodiscard]] bool is_integer_ty() const { return id == TypeID::INTEGER_ID; }
+    [[nodiscard]] bool is_float_ty() const { return id == TypeID::FLOAT_ID; }
+    [[nodiscard]] bool is_function_ty() const { return id == TypeID::FUNCTION_ID; }
+    [[nodiscard]] bool is_pointer_ty() const { return id == TypeID::POINTER_ID; }
+    [[nodiscard]] bool is_array_ty() const { return id == TypeID::ARRAY_ID; }
 
 protected:
     explicit Type(TypeID id) : id(id) {}
@@ -102,6 +108,14 @@ public:
     static std::shared_ptr<ArrayType> get(const std::shared_ptr<Type> &element_type, int size);
     std::string to_string() const override;
     int get_size() const { return size; }
+    std::vector<int> get_dims() const {
+        if (element_type->is_array_ty()) {
+            auto tmp = std::dynamic_pointer_cast<ArrayType>(element_type)->get_dims();
+            tmp.push_back(size);
+            return tmp;
+        }
+        return {size};
+    }
 
 private:
     std::shared_ptr<Type> element_type;

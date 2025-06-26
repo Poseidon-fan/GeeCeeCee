@@ -6,10 +6,12 @@
 #include <ios>
 #include <list>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <sstream>
 #include <string>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
 #include "type.hpp"
@@ -287,6 +289,45 @@ private:
     std::vector<std::shared_ptr<Constant>> vals;
 };
 
+class ZeroInitializer : public Constant {
+public:
+    explicit ZeroInitializer(const std::shared_ptr<Type> &type) : Constant(type, "zeroinitializer") {}
+    std::string to_string() const override { return name; }
+};
+
+inline std::shared_ptr<Constant> get_zero(const std::shared_ptr<Type> &type) {
+    if (type->is_integer_ty()) return std::make_shared<ConstantInt>(IntegerType::get(32), 0);
+    if (type->is_float_ty()) return std::make_shared<ConstantFloat>(FloatType::get(), 0.0F);
+    if (type->is_array_ty()) return std::make_shared<ZeroInitializer>(type);
+    __builtin_unreachable();
+}
+
+}  // namespace ir
+
+namespace ir {
+// represents an array value
+// a value can either be a common value or an array value or none
+
+struct ArrayValueWrapper : public std::enable_shared_from_this<ArrayValueWrapper> {
+    using ValuePtr = std::shared_ptr<Value>;
+    using ValuePtrVec = std::vector<ValuePtr>;
+    using ValueType = std::variant<ValuePtr, ValuePtrVec>;
+    std::optional<ValueType> val;
+
+    explicit ArrayValueWrapper(const std::shared_ptr<Value> &val) : val(val) {}
+    explicit ArrayValueWrapper(std::vector<std::shared_ptr<Value>> val) : val(std::move(val)) {}
+    explicit ArrayValueWrapper() : val(std::nullopt) {}
+
+    std::shared_ptr<ArrayValueWrapper> format_as(const std::shared_ptr<ArrayType> &type) {
+        if (!val.has_value()) {
+            return std::make_shared<ArrayValueWrapper>(get_zero(type));
+        }
+        if (std::holds_alternative<ValuePtr>(val.value())) {
+            return shared_from_this();
+        }
+        // TODO unfinished
+    }
+};
 }  // namespace ir
 
 #endif
