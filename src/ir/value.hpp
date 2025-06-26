@@ -134,8 +134,10 @@ private:
 // LLVM Argument
 class Argument : public Value {
 public:
-    void set_parent(std::shared_ptr<Function> parent_func) { this->parent_func = parent_func; }
-    explicit Argument(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
+    explicit Argument(const std::shared_ptr<Type> &type,
+                      const std::shared_ptr<Function> &parent_func,
+                      std::string name = "")
+        : Value(type, std::move(name)), parent_func(parent_func) {}
 
     std::string to_string() const override;
 

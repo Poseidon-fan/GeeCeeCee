@@ -928,7 +928,7 @@ std::shared_ptr<Argument> Visitor::visit<NodeType::FUNC_F_PARAM, Argument, SINGL
 
     // NOTE here, tne name of the argument is set to be orginal token name,
     // it would be rewritten when first entrying visit<BLOCK, BasicBlock, LIST>
-    return std::make_shared<Argument>(arg_type, arg_name);
+    return std::make_shared<Argument>(arg_type, cur_function, arg_name);
 }
 
 template <>
