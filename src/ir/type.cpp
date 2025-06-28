@@ -6,7 +6,7 @@
 #include <string>
 #include <unordered_map>
 
-#include "../log.hpp"
+#include "log.hpp"
 namespace ir {
 std::ostream &operator<<(std::ostream &os, const Type &type) {
     os << type.to_string();

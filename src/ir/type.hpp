@@ -2,7 +2,6 @@
 #define GEECEECEE_IR_TYPE_HPP
 
 #include <memory>
-#include <numeric>
 #include <string>
 #include <utility>
 #include <vector>

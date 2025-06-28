@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "../log.hpp"
+#include "log.hpp"
 
 namespace frontend::token_type {
 // clang-format off

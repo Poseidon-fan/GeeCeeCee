@@ -10,9 +10,9 @@
 #include <variant>
 #include <vector>
 
-#include "../util.hpp"
 #include "ast.hpp"
 #include "token.hpp"
+#include "util.hpp"
 
 // symbol tabel related function
 namespace frontend::symbol_table {

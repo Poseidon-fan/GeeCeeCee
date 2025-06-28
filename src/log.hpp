@@ -7,8 +7,6 @@
 #include <sstream>
 #include <string_view>
 
-#define ENABLE_LOG
-
 #ifdef _WIN32
 #include <windows.h>
 #ifdef ERROR

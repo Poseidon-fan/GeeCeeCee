@@ -12,8 +12,8 @@
 #include <utility>
 #include <vector>
 
-#include "../ir/mod.hpp"
 #include "ast.hpp"
+#include "ir/mod.hpp"
 
 namespace frontend::symbol_table {
 enum class SymbolType { CON, VAR, FUNC };

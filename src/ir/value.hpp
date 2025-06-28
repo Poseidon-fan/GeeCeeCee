@@ -2,15 +2,11 @@
 #define GEECEECEE_IR_VALUE_HPP
 #include <array>
 #include <cassert>
-#include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <iomanip>
 #include <ios>
 #include <list>
 #include <memory>
-#include <numeric>
-#include <optional>
 #include <ostream>
 #include <sstream>
 #include <string>
