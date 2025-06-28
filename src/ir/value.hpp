@@ -1,16 +1,22 @@
 #ifndef GEECEECEE_IR_VALUE_HPP
 #define GEECEECEE_IR_VALUE_HPP
 #include <array>
+#include <cassert>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <iomanip>
 #include <ios>
 #include <list>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <ostream>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -306,28 +312,94 @@ inline std::shared_ptr<Constant> get_zero(const std::shared_ptr<Type> &type) {
 
 namespace ir {
 // represents an array value
-// a value can either be a common value or an array value or none
+// can either be a single value or an array of itself
+template <typename T>
+struct ArrayValueWrapper : std::enable_shared_from_this<ArrayValueWrapper<T>>, T {
+    static_assert(std::is_base_of_v<Value, T>, "T must be derived from Value");
 
-struct ArrayValueWrapper : public std::enable_shared_from_this<ArrayValueWrapper> {
-    using ValuePtr = std::shared_ptr<Value>;
-    using ValuePtrVec = std::vector<ValuePtr>;
-    using ValueType = std::variant<ValuePtr, ValuePtrVec>;
-    std::optional<ValueType> val;
+    using WrapperScalar = std::shared_ptr<T>;
+    using WrapperVec = std::vector<std::shared_ptr<ArrayValueWrapper<T>>>;
+    std::variant<WrapperScalar, WrapperVec> val;
 
-    explicit ArrayValueWrapper(const std::shared_ptr<Value> &val) : val(val) {}
-    explicit ArrayValueWrapper(std::vector<std::shared_ptr<Value>> val) : val(std::move(val)) {}
-    explicit ArrayValueWrapper() : val(std::nullopt) {}
+    explicit ArrayValueWrapper(const std::shared_ptr<T> &val) : T(PlaceholderType::get(), ""), val(val) {}
+    explicit ArrayValueWrapper(WrapperVec val) : T(PlaceholderType::get(), ""), val(std::move(val)) {}
 
-    std::shared_ptr<ArrayValueWrapper> format_as(const std::shared_ptr<ArrayType> &type) {
-        if (!val.has_value()) {
-            return std::make_shared<ArrayValueWrapper>(get_zero(type));
+    inline bool is_array() const { return std::holds_alternative<WrapperVec>(val); }
+    inline bool is_single() const { return std::holds_alternative<WrapperScalar>(val); }
+
+    std::string to_string() const override { __builtin_unreachable(); }
+
+    // format the array value to the given type
+    // note: ignore the concrete the base type(float | int) here, just construct the dims info
+    std::shared_ptr<ArrayValueWrapper> format_as(const std::shared_ptr<Type> &type) {
+        if (is_single()) {
+            return ArrayValueWrapper::shared_from_this();
         }
-        if (std::holds_alternative<ValuePtr>(val.value())) {
-            return shared_from_this();
+        assert(type->is_array_ty());
+        WrapperVec wrap_vec = {ArrayValueWrapper<T>::shared_from_this()};
+        auto [res, end_it] = collect_one(wrap_vec.begin(), wrap_vec.end(), type);
+        assert(end_it == wrap_vec.end());
+        return res;
+    }
+
+private:
+    // parse a `ArrayValueWrapper` with `type` from `begin` to `end`
+    // return the pair of the `ArrayValueWrapper` and the next iterator
+    std::pair<std::shared_ptr<ArrayValueWrapper<T>>, typename WrapperVec::const_iterator> collect_one(
+        typename WrapperVec::const_iterator begin,
+        typename WrapperVec::const_iterator end,
+        const std::shared_ptr<Type> type) {
+        // There are four cases to parse, depending on whether the current 'begin' and 'type' are arrays or not
+        // Recursion endpoint: no more elements in the iteration range
+        if (begin == end) {
+            return {std::make_shared<ArrayValueWrapper>(get_zero(type)), begin};
         }
-        // TODO unfinished
+        // Recursion endpoint: current 'begin' is an array, but it's empty, return zero type
+        if (std::holds_alternative<WrapperVec>((*begin)->val) && std::get<WrapperVec>((*begin)->val).empty()) {
+            return {std::make_shared<ArrayValueWrapper>(get_zero(type)), begin + 1};
+        }
+        // Both 'begin' and 'type' are not arrays
+        if (!(*begin)->is_array() && !type->is_array_ty()) {
+            return {*begin, begin + 1};
+        }
+        // Both 'begin' and 'type' are arrays
+        if ((*begin)->is_array() && type->is_array_ty()) {
+            WrapperVec res;
+            auto wrap_vec = std::get<WrapperVec>((*begin)->val);
+            auto arr_type = std::dynamic_pointer_cast<ArrayType>(type);
+            typename WrapperVec::const_iterator cur_it = wrap_vec.begin();
+            for (int i = 0; i < arr_type->get_size(); i++) {
+                auto [wrap, next_it] = collect_one(cur_it, wrap_vec.end(), arr_type->get_element_type());
+                res.push_back(wrap);
+                cur_it = next_it;
+            }
+            return {std::make_shared<ArrayValueWrapper>(std::move(res)), begin + 1};
+        }
+        // 'begin' is not an array, but 'type' is an array
+        if (!(*begin)->is_array() && type->is_array_ty()) {
+            WrapperVec res;
+            auto arr_type = std::dynamic_pointer_cast<ArrayType>(type);
+            typename WrapperVec::const_iterator cur_it = begin;
+            for (int i = 0; i < arr_type->get_size(); i++) {
+                auto [wrap, new_it] = collect_one(cur_it, end, arr_type->get_element_type());
+                res.push_back(wrap);
+                cur_it = new_it;
+            }
+            return {std::make_shared<ArrayValueWrapper>(std::move(res)), cur_it};
+        }
+        // 'begin' is an array but 'type' is not; empty array case has been handled earlier, this is only valid when
+        // 'begin' contains a single non-array element
+        if ((*begin)->is_array() && !type->is_array_ty()) {
+            auto wrap_vec = std::get<WrapperVec>((*begin)->val);
+            assert(wrap_vec.size() == 1);
+            assert(wrap_vec[0]->is_single());
+            return {wrap_vec[0], begin + 1};
+        }
+
+        __builtin_unreachable();
     }
 };
+
 }  // namespace ir
 
 #endif

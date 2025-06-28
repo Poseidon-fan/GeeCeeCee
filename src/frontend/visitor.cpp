@@ -1036,57 +1036,49 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(A
 }
 
 template <>
-std::shared_ptr<Constant> Visitor::visit<NodeType::INIT_VAL, Constant, SINGLE>(ASTNodePtr &init_val) {
+std::shared_ptr<ArrayValueWrapper<Constant>> Visitor::visit<NodeType::INIT_VAL, ArrayValueWrapper<Constant>, SINGLE>(
+    ASTNodePtr &init_val) {
     // InitVal -> Exp | '{' [InitVal {',' InitVal}] '}'
-    auto &children = init_val->get_children();
-    auto &first_child = children.front();
 
-    if (std::holds_alternative<TokenPtr>(first_child) &&
-        std::get<TokenPtr>(first_child)->get_type() == token_type::TokenType::LBRACE) {
-        std::vector<std::shared_ptr<Constant>> initializers;
-        for (auto &child : children) {
-            if (std::holds_alternative<ASTNodePtr>(child)) {
-                initializers.push_back(visit<NodeType::INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(child)));
-            }
-        }
-
-        if (initializers.empty()) {
-            return nullptr;
-        }
-
-        auto element_type = initializers.front()->get_type();
-        auto array_type = ArrayType::get(element_type, static_cast<int>(initializers.size()));
-
-        return std::make_shared<ConstantArray>(array_type, std::move(initializers));
+    if (init_val->get_children().size() == 2) {
+        return std::make_shared<ArrayValueWrapper<Constant>>(ArrayValueWrapper<Constant>::WrapperVec{});
     }
-    return visit<NodeType::EXP, Constant, SINGLE>(std::get<ASTNodePtr>(children[0]));
+
+    if (init_val->get_children().size() > 2) {
+        ArrayValueWrapper<Constant>::WrapperVec initializers;
+        init_val->for_each_child([this, &initializers](auto &&child) {
+            if (std::holds_alternative<ASTNodePtr>(child)) {
+                initializers.push_back(
+                    visit<NodeType::INIT_VAL, ArrayValueWrapper<Constant>, SINGLE>(std::get<ASTNodePtr>(child)));
+            }
+        });
+        return std::make_shared<ArrayValueWrapper<Constant>>(std::move(initializers));
+    }
+    return std::make_shared<ArrayValueWrapper<Constant>>(
+        visit<NodeType::EXP, Constant, SINGLE>(std::get<ASTNodePtr>(init_val->get_children()[0])));
 }
 
 template <>
-std::shared_ptr<Constant> Visitor::visit<NodeType::CONST_INIT_VAL, Constant, SINGLE>(ASTNodePtr &const_init_val) {
+std::shared_ptr<ArrayValueWrapper<Constant>>
+Visitor::visit<NodeType::CONST_INIT_VAL, ArrayValueWrapper<Constant>, SINGLE>(ASTNodePtr &const_init_val) {
     // ConstInitVal -> ConstExp | '{' [ConstInitVal {',' ConstInitVal}] '}'
-    auto &children = const_init_val->get_children();
-    auto &first_child = children.front();
 
-    if (std::holds_alternative<TokenPtr>(first_child) &&
-        std::get<TokenPtr>(first_child)->get_type() == token_type::TokenType::LBRACE) {
-        std::vector<std::shared_ptr<Constant>> initializers;
-        for (auto &child : children) {
-            if (std::holds_alternative<ASTNodePtr>(child)) {
-                initializers.push_back(visit<NodeType::CONST_INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(child)));
-            }
-        }
-
-        if (initializers.empty()) {
-            return nullptr;
-        }
-
-        auto element_type = initializers.front()->get_type();
-        auto array_type = ArrayType::get(element_type, static_cast<int>(initializers.size()));
-
-        return std::make_shared<ConstantArray>(array_type, std::move(initializers));
+    if (const_init_val->get_children().size() == 2) {
+        return std::make_shared<ArrayValueWrapper<Constant>>(ArrayValueWrapper<Constant>::WrapperVec{});
     }
-    return visit<NodeType::CONST_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(children[0]));
+
+    if (const_init_val->get_children().size() > 2) {
+        ArrayValueWrapper<Constant>::WrapperVec initializers;
+        const_init_val->for_each_child([this, &initializers](auto &&child) {
+            if (std::holds_alternative<ASTNodePtr>(child)) {
+                initializers.push_back(
+                    visit<NodeType::CONST_INIT_VAL, ArrayValueWrapper<Constant>, SINGLE>(std::get<ASTNodePtr>(child)));
+            }
+        });
+        return std::make_shared<ArrayValueWrapper<Constant>>(std::move(initializers));
+    }
+    return std::make_shared<ArrayValueWrapper<Constant>>(
+        visit<NodeType::CONST_EXP, Constant, SINGLE>(std::get<ASTNodePtr>(const_init_val->get_children()[0])));
 }
 
 template <>
@@ -1098,17 +1090,19 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::VAR_DEF, GlobalVariable
 
     // type, wrapped by pointer
     int offset = std::holds_alternative<TokenPtr>(var_def->get_children().back()) ? 0 : -2;
-    auto type =
-        PointerType::get(get_var_type(var_def->get_children().begin() + 1, var_def->get_children().end() + offset));
+    auto base_type = get_var_type(var_def->get_children().begin() + 1, var_def->get_children().end() + offset);
+    auto type = PointerType::get(base_type);
 
     // InitVal
     bool has_init = var_def->get_children().size() > 1 &&
                     std::holds_alternative<TokenPtr>(var_def->get_children()[var_def->get_children().size() - 2]) &&
                     std::get<TokenPtr>(var_def->get_children()[var_def->get_children().size() - 2])->get_type() ==
                         token_type::TokenType::ASSIGN;
-    auto init_val =
-        has_init ? visit<NodeType::INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(var_def->get_children().back()))
-                 : nullptr;
+    auto init_val = has_init ? wrap_cast_to_const(visit<NodeType::INIT_VAL, ArrayValueWrapper<Constant>, SINGLE>(
+                                                      std::get<ASTNodePtr>(var_def->get_children().back()))
+                                                      ->format_as(base_type),
+                                                  base_type)
+                             : nullptr;
 
     // add to symbol table
     auto var_value = std::make_shared<GlobalVariable>(type, init_val, false, GLOBAL_VAR_PREFIX + gen_global_var_cnt());
@@ -1129,11 +1123,11 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::CONST_DEF, GlobalVariab
     auto type = PointerType::get(base_type);
 
     // ConstInitVal
-    auto const_init_val =
-        visit<NodeType::CONST_INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(const_def->get_children().back()));
-
-    // add to symbol table
-    auto globale_var =
+    auto const_init_val = wrap_cast_to_const(visit<NodeType::CONST_INIT_VAL, ArrayValueWrapper<Constant>, SINGLE>(
+                                                 std::get<ASTNodePtr>(const_def->get_children().back()))
+                                                 ->format_as(base_type),
+                                             base_type);
+    auto global_variable =
         std::make_shared<GlobalVariable>(type, const_init_val, true, GLOBAL_VAR_PREFIX + gen_global_var_cnt());
 
     if (base_type->get_type_id() != Type::TypeID::ARRAY_ID) {
@@ -1141,10 +1135,10 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::CONST_DEF, GlobalVariab
         // TODO(Xingkun) is it necessary to collect const normal global var to module?
         symbol_table.insert(ident_name, SymbolType::CON, const_init_val);
     } else {
-        symbol_table.insert(ident_name, SymbolType::CON, globale_var);
+        symbol_table.insert(ident_name, SymbolType::CON, global_variable);
     }
 
-    return globale_var;
+    return global_variable;
 }
 
 template <>
@@ -1169,11 +1163,13 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::CONST_DEF, Inst
         // TODO(Xingkun): whether to insert as var or con
         symbol_table.insert(ident_name, SymbolType::CON, alloca);
 
+        // collect init array val
+        auto [ori_arr_wrap, new_ins] = visit_array_init_val(std::get<ASTNodePtr>(const_def->get_children().back()));
+        ins_list.splice(ins_list.end(), new_ins);
+        auto init_val_wrap = ori_arr_wrap->format_as(type);
         // store for alloca
         std::vector<std::shared_ptr<Value>> indexes = {std::make_shared<ConstantInt>(IntegerType::get(32), 0)};
-        ins_list.splice(
-            ins_list.end(),
-            store_init_val_to_array(std::get<ASTNodePtr>(const_def->get_children().back()), alloca, indexes));
+        ins_list.splice(ins_list.end(), store_init_val_to_array(init_val_wrap, alloca, indexes));
         return ins_list;
     }
 
@@ -1213,9 +1209,13 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::VAR_DEF, Instru
     // InitVal
     if (type->get_type_id() == Type::TypeID::ARRAY_ID) {
         // Array Init
+        // collect init array val
+        auto [ori_arr_wrap, new_ins] = visit_array_init_val(std::get<ASTNodePtr>(var_def->get_children().back()));
+        ins_list.splice(ins_list.end(), new_ins);
+        auto init_val_wrap = ori_arr_wrap->format_as(type);
+        // store for alloca
         std::vector<std::shared_ptr<Value>> indexes = {std::make_shared<ConstantInt>(IntegerType::get(32), 0)};
-        ins_list.splice(ins_list.end(),
-                        store_init_val_to_array(std::get<ASTNodePtr>(var_def->get_children().back()), alloca, indexes));
+        ins_list.splice(ins_list.end(), store_init_val_to_array(init_val_wrap, alloca, indexes));
         return ins_list;
     }
 
@@ -1555,66 +1555,82 @@ std::shared_ptr<Instruction> Visitor::get_icmp_create_func(token_type::TokenType
     }
 }
 
-std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(ASTNodePtr &init_val,
-                                                                         const std::shared_ptr<Value> &arr_ptr,
-                                                                         std::vector<std::shared_ptr<Value>> &indexes) {
+std::pair<std::shared_ptr<ArrayValueWrapper<Value>>, std::list<std::shared_ptr<Instruction>>>
+Visitor::visit_array_init_val(frontend::ast::ASTNodePtr &array_init_val) {
     // ConstInitVal -> ConstExp | '{' [ConstInitVal {',' ConstInitVal}] '}'
     // InitVal -> Exp | '{' [InitVal {',' InitVal}] '}'
 
-    std::list<std::shared_ptr<Instruction>> ins_list;
-
-    // TODO(Xingkun): make this cal clear
-    auto arr_base_type = std::dynamic_pointer_cast<PointerType>(arr_ptr->get_type())->get_reference_type();
-    int arr_dim = 0;
-    auto &tmp = arr_base_type;
-    while (tmp->get_type_id() == ir::Type::TypeID::ARRAY_ID) {
-        arr_dim++;
-        tmp = std::dynamic_pointer_cast<ArrayType>(tmp)->get_element_type();
+    if (array_init_val->get_children().size() == 2) {
+        return {std::make_shared<ArrayValueWrapper<Value>>(ArrayValueWrapper<Value>::WrapperVec{}), {}};
     }
+    if (array_init_val->get_children().size() > 2) {
+        std::list<std::shared_ptr<Instruction>> ins_list;
+        ArrayValueWrapper<Value>::WrapperVec initializers;
+        array_init_val->for_each_child([this, &ins_list, &initializers](auto &&child) {
+            if (std::holds_alternative<ASTNodePtr>(child)) {
+                auto [wrap, new_ins] = visit_array_init_val(std::get<ASTNodePtr>(child));
+                initializers.push_back(wrap);
+                ins_list.splice(ins_list.end(), new_ins);
+            }
+        });
+        return {std::make_shared<ArrayValueWrapper<Value>>(initializers), ins_list};
+    }
+    if (array_init_val->get_type() == NodeType::CONST_INIT_VAL) {
+        auto [tmp_val, new_ins] =
+            visit_exps<NodeType::CONST_EXP>(std::get<ASTNodePtr>(array_init_val->get_children().front()));
+        return {std::make_shared<ArrayValueWrapper<Value>>(tmp_val), new_ins};
+    } else if (array_init_val->get_type() == NodeType::INIT_VAL) {
+        auto [tmp_val, new_ins] =
+            visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(array_init_val->get_children().front()));
+        return {std::make_shared<ArrayValueWrapper<Value>>(tmp_val), new_ins};
+    } else {
+        __builtin_unreachable();
+    }
+}
 
-    // recursion end: parse to non array initial values
-    if (init_val->get_children().size() == 1) {
-        // 1. generate target value
-        std::shared_ptr<Value> tar_val;
-        if (init_val->get_type() == NodeType::CONST_INIT_VAL) {
-            auto [tmp_val, new_ins] =
-                visit_exps<NodeType::CONST_EXP>(std::get<ASTNodePtr>(init_val->get_children().front()));
-            tar_val = tmp_val;
-            ins_list.splice(ins_list.end(), new_ins);
-        } else if (init_val->get_type() == NodeType::INIT_VAL) {
-            auto [tmp_val, new_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(init_val->get_children().front()));
-            tar_val = tmp_val;
-            ins_list.splice(ins_list.end(), new_ins);
-        } else {
-            __builtin_unreachable();
+std::shared_ptr<Constant> Visitor::wrap_cast_to_const(const std::shared_ptr<ArrayValueWrapper<Constant>> &wrap,
+                                                      const std::shared_ptr<Type> &arr_type) {
+    if (wrap->is_single()) {
+        return std::get<ArrayValueWrapper<Constant>::WrapperScalar>(wrap->val);
+    }
+    auto arr_vec = std::get<ArrayValueWrapper<Constant>::WrapperVec>(wrap->val);
+    if (arr_vec.empty()) {
+        return nullptr;
+    }
+    std::vector<std::shared_ptr<Constant>> inits;
+    inits.reserve(arr_vec.size());
+    for (const auto &init : arr_vec) {
+        inits.push_back(wrap_cast_to_const(init, std::dynamic_pointer_cast<ArrayType>(arr_type)->get_element_type()));
+    }
+    return std::make_shared<ConstantArray>(arr_type, std::move(inits));
+}
+
+std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(
+    const std::shared_ptr<ArrayValueWrapper<Value>> &wrapper,
+    const std::shared_ptr<Value> &arr_ptr,
+    std::vector<std::shared_ptr<Value>> &indexes) {
+    std::list<std::shared_ptr<Instruction>> ins_list;
+    if (wrapper->is_single()) {
+        auto value = std::get<ArrayValueWrapper<Value>::WrapperScalar>(wrapper->val);
+        if (std::dynamic_pointer_cast<ZeroInitializer>(value)) {
+            // zero initializer, do nothing
+            return ins_list;
         }
 
-        // 2. calculate index and generate Gep
-        // TODO(Xingkun): make this cal clear
-        int cnt = 0;
-        while (indexes.size() <= arr_dim) {
-            cnt++;
-            indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), 0));
-        }
+        // generate gep to get addr
         auto gep = Getelementptr::create(cur_basic_block, arr_ptr, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         ins_list.push_back(gep);
-        while (cnt--) indexes.pop_back();
-
-        // 3. generate Store ins
-        auto store = Store::create(cur_basic_block, tar_val, gep, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        // generate store instruction
+        auto store = Store::create(cur_basic_block, value, gep, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         ins_list.push_back(store);
         return ins_list;
     }
-
-    // Recursive assignment
-    int i = 0;
-    init_val->for_each_child([this, &indexes, &i, &ins_list, &arr_ptr](auto &&child) {
-        if (std::holds_alternative<ASTNodePtr>(child)) {
-            indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i++));
-            ins_list.splice(ins_list.end(), store_init_val_to_array(std::get<ASTNodePtr>(child), arr_ptr, indexes));
-            indexes.pop_back();
-        }
-    });
+    auto arr_wrap = std::get<ArrayValueWrapper<Value>::WrapperVec>(wrapper->val);
+    for (size_t i = 0; i < arr_wrap.size(); ++i) {
+        indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i));
+        ins_list.splice(ins_list.end(), store_init_val_to_array(arr_wrap[i], arr_ptr, indexes));
+        indexes.pop_back();
+    }
     return ins_list;
 }
 

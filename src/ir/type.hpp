@@ -2,7 +2,9 @@
 #define GEECEECEE_IR_TYPE_HPP
 
 #include <memory>
+#include <numeric>
 #include <string>
+#include <utility>
 #include <vector>
 namespace ir {
 
@@ -104,18 +106,10 @@ private:
 
 class ArrayType : public Type {
 public:
-    std::shared_ptr<Type> get_element_type() const { return element_type; }
     static std::shared_ptr<ArrayType> get(const std::shared_ptr<Type> &element_type, int size);
     std::string to_string() const override;
-    int get_size() const { return size; }
-    std::vector<int> get_dims() const {
-        if (element_type->is_array_ty()) {
-            auto tmp = std::dynamic_pointer_cast<ArrayType>(element_type)->get_dims();
-            tmp.push_back(size);
-            return tmp;
-        }
-        return {size};
-    }
+    [[nodiscard]] std::shared_ptr<Type> get_element_type() const { return element_type; }
+    [[nodiscard]] int get_size() const { return size; }
 
 private:
     std::shared_ptr<Type> element_type;

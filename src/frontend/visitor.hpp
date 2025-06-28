@@ -89,10 +89,19 @@ private:
     // pass an iterator range of `GrammarNode`
     std::shared_ptr<Type> get_var_type(GrammarNodeIterator begin, GrammarNodeIterator end);
 
+    // visit ConstInitVal or InitVal, return the ArrayWrapper and a list of Instructions
+    std::pair<std::shared_ptr<ArrayValueWrapper<Value>>, std::list<std::shared_ptr<Instruction>>> visit_array_init_val(
+        ASTNodePtr &array_init_val);
+
     // Store the InitVal or ConstInitVal to array
-    std::list<std::shared_ptr<Instruction>> store_init_val_to_array(ASTNodePtr &init_val,
-                                                                    const std::shared_ptr<Value> &arr_ptr,
-                                                                    std::vector<std::shared_ptr<Value>> &indexes);
+    std::list<std::shared_ptr<Instruction>> store_init_val_to_array(
+        const std::shared_ptr<ArrayValueWrapper<Value>> &wrapper,
+        const std::shared_ptr<Value> &arr_ptr,
+        std::vector<std::shared_ptr<Value>> &indexes);
+
+    // convert an ArrayValueWrapper<Constant> to standard Constant format
+    inline static std::shared_ptr<Constant> wrap_cast_to_const(const std::shared_ptr<ArrayValueWrapper<Constant>> &wrap,
+                                                               const std::shared_ptr<Type> &arr_type);
 
     std::string gen_local_var_cnt();
     std::string gen_label_cnt();
