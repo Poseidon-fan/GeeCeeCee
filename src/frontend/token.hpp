@@ -1,6 +1,7 @@
 #ifndef GEECEECEE_FRONTEND_TOKEN_HPP
 #define GEECEECEE_FRONTEND_TOKEN_HPP
 
+#include <algorithm>
 #include <ostream>
 #include <string>
 #include <unordered_map>
