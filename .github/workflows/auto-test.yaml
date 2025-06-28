@@ -24,6 +24,11 @@ jobs:
           path: ${{github.workspace}}/build
           key: ${{runner.os}}-cmake-${{hashFiles('src/**')}}
 
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libtinfo5
+
       - name: Install Toolkit
         if: steps.cache-cmake.outputs.cache-hit != 'true'
         uses: KyleMayes/install-llvm-action@v2
