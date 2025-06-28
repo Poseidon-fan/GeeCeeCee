@@ -24,11 +24,19 @@ jobs:
           path: ${{github.workspace}}/build
           key: ${{runner.os}}-cmake-${{hashFiles('src/**')}}
 
-      - name: Install Toolkit
-        if: steps.cache-cmake.outputs.cache-hit != 'true'
-        uses: KyleMayes/install-llvm-action@v2
-        with:
-          version: "10.0"
+      - name: Install LLVM 18 from apt.llvm.org
+        run: |
+          sudo apt update
+          sudo apt install -y wget gnupg software-properties-common lsb-release
+          wget https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh 18
+
+      - name: CMake Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
+          cmake --build build --config Debug
 
       - name: CMake Build
         if: steps.cache-cmake.outputs.cache-hit != 'true'
