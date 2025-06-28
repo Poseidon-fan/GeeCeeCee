@@ -28,7 +28,7 @@ jobs:
         if: steps.cache-cmake.outputs.cache-hit != 'true'
         uses: KyleMayes/install-llvm-action@v2
         with:
-          version: "18.0"
+          version: "18"
 
       - name: CMake Build
         if: steps.cache-cmake.outputs.cache-hit != 'true'
