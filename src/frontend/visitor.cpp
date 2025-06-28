@@ -1175,7 +1175,9 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::CONST_DEF, Inst
 
     // Otherwise, only set init value to symbol table
     auto const_init_val =
-        visit<NodeType::CONST_INIT_VAL, Constant, SINGLE>(std::get<ASTNodePtr>(const_def->get_children().back()));
+        std::get<std::shared_ptr<Constant>>(visit<NodeType::CONST_INIT_VAL, ArrayValueWrapper<Constant>, SINGLE>(
+                                                std::get<ASTNodePtr>(const_def->get_children().back()))
+                                                ->val);
     symbol_table.insert(ident_name, SymbolType::CON, const_init_val);
     return {};
 }

@@ -30,10 +30,11 @@ struct Config {
                 llvm_ir = true;
             } else if (arg == "-o" && i + 1 < argc) {
                 output_path = argv[++i];
-            } else if (arg.substr(0, 1) != "-" && input_path.empty()) {
+            } else if (arg.substr(0, 1) != "-") {
                 input_path = arg;
             } else {
-                throw std::runtime_error("Unknown option: " + arg);
+                // TODO parse opt_level
+                // throw std::runtime_error("Unknown option: " + arg);
             }
         }
     }
