@@ -1,5 +1,8 @@
 name: Auto Test
 
+env:
+  BUILD_TYPE: Debug
+
 on:
   push:
     branches:
@@ -9,8 +12,27 @@ on:
       - master
 
 jobs:
-  hello:
+  compile:
     runs-on: ubuntu-latest
     steps:
-      - name: Hello GitHub Actions
-        run: echo "Hello GitHub Actions!"
+      - uses: actions/checkout@v4
+
+      - name: Cache CMake
+        id: cache-cmake
+        uses: actions/cache@v4
+        with:
+          path: ${{github.workspace}}/build
+          key: ${{runner.os}}-cmake-${{hashFiles('src/**')}}
+
+      - name: Install Toolkit
+        if: steps.cache-cmake.outputs.cache-hit != 'true'
+        uses: KyleMayes/install-llvm-action@v2
+        with:
+          version: "18.0"
+
+      - name: CMake Build
+        if: steps.cache-cmake.outputs.cache-hit != 'true'
+        run: |
+          cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \
+            -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++
+          cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
