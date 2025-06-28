@@ -28,13 +28,7 @@ jobs:
         if: steps.cache-cmake.outputs.cache-hit != 'true'
         uses: KyleMayes/install-llvm-action@v2
         with:
-          version: "18"
-
-      - name: Fix missing libtinfo.so.5 for Clang 18
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libtinfo6
-          sudo ln -s /lib/x86_64-linux-gnu/libtinfo.so.6 /lib/x86_64-linux-gnu/libtinfo.so.5 || true
+          version: "10.0"
 
       - name: CMake Build
         if: steps.cache-cmake.outputs.cache-hit != 'true'
