@@ -223,7 +223,8 @@ VisitExpsResult Visitor::visit_exps<NodeType::PRIMARY_EXP>(ASTNodePtr &primary_e
         if (token->is_type(token_type::TokenType::FLOATCON)) {
             return {std::make_shared<ConstantFloat>(FloatType::get(), std::stof(token->get_content())), {}};
         } else if (token->is_type(token_type::TokenType::INTCON)) {
-            return {std::make_shared<ConstantInt>(IntegerType::get(32), std::stoi(token->get_content())), {}};
+            return {std::make_shared<ConstantInt>(IntegerType::get(32), std::stoi(token->get_content(), nullptr, 0)),
+                    {}};
         } else {
             __builtin_unreachable();
         }
