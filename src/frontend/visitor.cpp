@@ -894,9 +894,12 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::ASSIGN_STMT, In
     auto [left, left_ins] = visit_exps<NodeType::LVAL>(std::get<ASTNodePtr>(assign_stmt->get_children().front()));
     is_left.pop();
     auto [right, right_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(assign_stmt->get_children()[2]));
-    auto store = Store::create(cur_basic_block, right, left, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+    auto [actual_right, new_ins] = make_collect_type_conversion(
+        right, std::dynamic_pointer_cast<PointerType>(left->get_type())->get_reference_type());
+    auto store = Store::create(cur_basic_block, actual_right, left, LOCAL_VAR_PREFIX + gen_local_var_cnt());
     ins_list.splice(ins_list.end(), left_ins);
     ins_list.splice(ins_list.end(), right_ins);
+    ins_list.splice(ins_list.end(), new_ins);
     ins_list.push_back(store);
     return ins_list;
 }
@@ -1630,8 +1633,14 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(
         // generate gep to get addr
         auto gep = Getelementptr::create(cur_basic_block, arr_ptr, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         ins_list.push_back(gep);
+
+        // type conversion
+        auto [collected_val, new_ins] = make_collect_type_conversion(
+            value, std::dynamic_pointer_cast<PointerType>(gep->get_type())->get_reference_type());
+        ins_list.splice(ins_list.end(), new_ins);
+
         // generate store instruction
-        auto store = Store::create(cur_basic_block, value, gep, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto store = Store::create(cur_basic_block, collected_val, gep, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         ins_list.push_back(store);
         return ins_list;
     }
