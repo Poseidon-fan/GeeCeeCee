@@ -101,7 +101,8 @@ def process_one_case(test_case_dir: Path, args: argparse.Namespace, error_list: 
         with open(expected_result_file, 'r', encoding='utf-8') as f:
             expected_data = json.load(f)
         expected_return, expected_out = str(expected_data['return']), expected_data['out']
-        lli_cmd = ["lli", str(final_linked_ir)]
+        # lli_cmd = ["lli", str(final_linked_ir)]
+        lli_cmd = ["bash", "-c", "ulimit -s unlimited && lli " + str(final_linked_ir)]
         if lli_stdin_file.exists():
             with open(lli_stdin_file, 'r', encoding='utf-8') as f_in:
                 result = subprocess.run(lli_cmd, stdin=f_in, capture_output=True, text=True, encoding='utf-8')
