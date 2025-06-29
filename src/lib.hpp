@@ -38,6 +38,9 @@ inline int run(const Config &config) {
     frontend::visitor::Visitor visitor(module);
     visitor.visit(comp_unit);
 
+    // TODO config this by controll macro
+    module->static_check();
+
     if (config.llvm_ir) {
         std::ofstream file(config.llvm_ir_path());
         file << module->to_string();

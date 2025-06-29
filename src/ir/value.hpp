@@ -83,6 +83,8 @@ public:
         return std::dynamic_pointer_cast<FunctionType>(type)->get_param_types();
     }
     [[nodiscard]] std::vector<std::shared_ptr<Argument>> &get_arguments() { return arguments; }
+    [[nodiscard]] std::vector<std::shared_ptr<BasicBlock>> &get_basic_blocks() { return basic_blocks; }
+
     void add_basic_blocks(std::vector<std::shared_ptr<BasicBlock>> &&basic_blocks) {
         this->basic_blocks.insert(this->basic_blocks.end(), basic_blocks.begin(), basic_blocks.end());
     }
@@ -157,7 +159,8 @@ public:
     }
     explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
         : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
-    std::vector<std::shared_ptr<Instruction>> &get_instructions() { return instructions; }
+    [[nodiscard]] std::vector<std::shared_ptr<Instruction>> &get_instructions() { return instructions; }
+    [[nodiscard]] std::shared_ptr<Function> get_parent_func() { return parent_func.lock(); }
 
     std::string to_string() const override;
 
@@ -190,6 +193,7 @@ public:
     };
     // clang-format on
     friend std::ostream &operator<<(std::ostream &os, const InstructionType &type);
+    [[nodiscard]] std::shared_ptr<BasicBlock> get_parent_block() { return parent_block.lock(); }
 
 protected:
     explicit Instruction(const std::shared_ptr<Type> &type,

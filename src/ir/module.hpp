@@ -1,6 +1,7 @@
 #ifndef GEECEECEE_IR_MODULE_HPP
 #define GEECEECEE_IR_MODULE_HPP
 
+#include <cassert>
 #include <cstddef>
 #include <list>
 #include <memory>
@@ -36,6 +37,17 @@ public:
         }
         return str;
     };
+
+    void static_check() {
+        for (const auto &func : functions) {
+            for (const auto &block : func->get_basic_blocks()) {
+                assert(block->get_parent_func() == func);
+                for (const auto &instr : block->get_instructions()) {
+                    assert(instr->get_parent_block() == block);
+                }
+            }
+        }
+    }
 
 private:
     std::vector<std::shared_ptr<Function>> functions;
