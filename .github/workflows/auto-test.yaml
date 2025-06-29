@@ -81,6 +81,5 @@ jobs:
       - name: Run function test
         run: |
           cd tests
-          ls -l
           chmod +x compiler
           python3 checker.py function -c ./compiler -l ../lib/lib.ll -t ./SysY-testcase/function

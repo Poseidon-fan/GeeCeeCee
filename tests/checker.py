@@ -40,7 +40,7 @@ def compile_source_code(
 ) -> bool:
     """Compile according to the given compilation options"""
     logger.info("  -> Compiling source code")
-    cmd = [str(compiler_path), str(source_code_path)]
+    cmd = [str(compiler_path.absolute()), str(source_code_path)]
     cmd.extend(["-o", str(output_path)])
     if assembly:
         cmd.append("-S")
