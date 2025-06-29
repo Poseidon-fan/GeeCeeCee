@@ -36,11 +36,16 @@ cur_case_name = None
 
 
 def compile_source_code(
-    compiler_path: Path, source_code_path: Path, output_path: Path, assembly: bool, llvm_ir: bool, opt_level: int = 0
+    compiler_path: Path,
+    source_code_path: Path,
+    output_path: Path,
+    assembly: bool,
+    llvm_ir: bool,
+    opt_level: int = 0,
 ) -> bool:
     """Compile according to the given compilation options"""
     logger.info("  -> Compiling source code")
-    cmd = [str(compiler_path.absolute()), str(source_code_path)]
+    cmd = [str(compiler_path), str(source_code_path)]
     cmd.extend(["-o", str(output_path)])
     if assembly:
         cmd.append("-S")
@@ -77,7 +82,14 @@ def run_lli(llvm_path: Path, stdin_path: Path) -> (bool, str, str):
     try:
         if stdin_path.exists():
             with open(stdin_path, encoding="utf-8") as f_in:
-                result = subprocess.run(cmd, stdin=f_in, text=True, capture_output=True, check=False, encoding="utf-8")
+                result = subprocess.run(
+                    cmd,
+                    stdin=f_in,
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                    encoding="utf-8",
+                )
         else:
             result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
         return True, str(result.returncode), result.stdout
@@ -88,9 +100,9 @@ def run_lli(llvm_path: Path, stdin_path: Path) -> (bool, str, str):
 
 def check_function(args: argparse.Namespace):
     global cur_case_name
-    compiler_path: Path = args.compiler
-    lib_path: Path = args.lib
-    test_dir_path: Path = args.testdir
+    compiler_path: Path = args.compiler.absolute()
+    lib_path: Path = args.lib.absolute()
+    test_dir_path: Path = args.testdir.absolute()
     logger.info("------- Start Function Test -------")
     if not test_dir_path.exists() or not test_dir_path.is_dir():
         logger.error("❌ test dir invalid")
@@ -116,7 +128,12 @@ def check_function(args: argparse.Namespace):
                 continue
             # 1. Compile
             if not compile_source_code(
-                compiler_path, case_dir_path / "input.txt", Path.cwd() / "compile_res", True, True, 0
+                compiler_path,
+                case_dir_path / "input.txt",
+                Path.cwd() / "compile_res",
+                True,
+                True,
+                0,
             ):
                 bad_cases.append(cur_case_name)
                 logger.error(f"❌ Case {cur_case_name} Failed")
@@ -138,7 +155,10 @@ def check_function(args: argparse.Namespace):
             # 4. Get expected results
             with open(case_dir_path / "result.json", encoding="utf-8") as f:
                 expected_data = json.load(f)
-            expected_return_code, expected_stdout = str(expected_data["return"]), expected_data["out"]
+            expected_return_code, expected_stdout = (
+                str(expected_data["return"]),
+                expected_data["out"],
+            )
 
             # 5. Compare lli execution results
             stdout = stdout.strip().replace("\r\n", "\n")
@@ -173,9 +193,19 @@ def main() -> None:
     # Function testing
     function_parser = subparser.add_parser("function", help="Function testing")
     function_parser.add_argument("--compiler", "-c", type=Path, default=Path.cwd(), help="Compiler path")
-    function_parser.add_argument("--lib", "-l", type=Path, default=Path.cwd() / "lib.ll", help="LLVM library file path")
     function_parser.add_argument(
-        "-testdir", "-t", type=Path, default=Path.cwd() / "cases", help="Function test case directory"
+        "--lib",
+        "-l",
+        type=Path,
+        default=Path.cwd() / "lib.ll",
+        help="LLVM library file path",
+    )
+    function_parser.add_argument(
+        "-testdir",
+        "-t",
+        type=Path,
+        default=Path.cwd() / "cases",
+        help="Function test case directory",
     )
     function_parser.set_defaults(func=check_function)
     args = parser.parse_args()

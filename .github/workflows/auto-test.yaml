@@ -14,6 +14,8 @@ on:
 jobs:
   compile:
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/llvm/llvm-dev:llvm-18
     steps:
       - uses: actions/checkout@v4
 
@@ -24,50 +26,26 @@ jobs:
           path: ${{github.workspace}}/build
           key: ${{runner.os}}-cmake-${{hashFiles('src/**')}}
 
-      - name: Install LLVM 18 from apt.llvm.org
-        run: |
-          sudo apt update
-          sudo apt install -y wget gnupg software-properties-common lsb-release
-          wget https://apt.llvm.org/llvm.sh
-          chmod +x llvm.sh
-          sudo ./llvm.sh 18
-
-      - name: CMake Build
-        run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
-          cmake --build build --config Debug
-
       - name: CMake Build
         if: steps.cache-cmake.outputs.cache-hit != 'true'
         run: |
           cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \
-            -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
           cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
 
       - name: Upload compiler
         uses: actions/upload-artifact@v4
         with:
           name: 'compiler'
-          path: build/compiler
+          path: ${{github.workspace}}/build/compiler
 
   function-test:
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/llvm/llvm-dev:llvm-18
     needs: compile
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install LLVM 18 from apt.llvm.org
-        run: |
-          sudo apt update
-          sudo apt install -y wget gnupg software-properties-common lsb-release
-          wget https://apt.llvm.org/llvm.sh
-          chmod +x llvm.sh
-          sudo ./llvm.sh 18
-
-          # Add llvm-link and lli symlinks
-          sudo ln -sf /usr/bin/llvm-link-18 /usr/local/bin/llvm-link
-          sudo ln -sf /usr/bin/lli-18 /usr/local/bin/lli
 
       - name: Download compiler
         uses: actions/download-artifact@v4
