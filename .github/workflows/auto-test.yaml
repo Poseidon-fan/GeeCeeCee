@@ -71,9 +71,6 @@ jobs:
           name: compiler
           path: tests/
 
-      - name: Move compiler to tests/
-        run: mv tests/build/compiler tests/compiler
-
       - name: Download testcases
         run: |
           cd tests
@@ -84,5 +81,6 @@ jobs:
       - name: Run function test
         run: |
           cd tests
+          ls -l
           chmod +x compiler
           python3 checker.py function -c compiler -l ../lib/lib.ll -t SysY-testcase/function
