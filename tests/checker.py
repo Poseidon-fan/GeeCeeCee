@@ -1,244 +1,185 @@
+# Command-line testing tool that performs functional/architectural tests on the compiler based on different parameters
+# It will evaluate the generated LLVM intermediate code and target architecture assembly code
+
 import argparse
 import json
 import logging
-import shutil
 import subprocess
 import sys
-import textwrap
 from pathlib import Path
 
 
-def setup_logger() -> logging.Logger:
-    logger = logging.getLogger("CompilerChecker")
+def setup_logger(file_path: Path) -> logging.Logger:
+    logger = logging.getLogger()
+    logger.setLevel(logging.DEBUG)
     if logger.hasHandlers():
         logger.handlers.clear()
 
-    logger.setLevel(logging.INFO)
-    handler = logging.StreamHandler()
-    formatter = logging.Formatter("%(message)s")
-    handler.setFormatter(formatter)
-    logger.addHandler(handler)
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(logging.INFO)
+    console_formatter = logging.Formatter("%(levelname)s [line:%(lineno)d] %(message)s")
+    console_handler.setFormatter(console_formatter)
+
+    file_handler = logging.FileHandler(file_path, encoding="utf-8")
+    file_handler.setLevel(logging.WARNING)
+    file_formatter = logging.Formatter("%(levelname)s %(message)s")
+    file_handler.setFormatter(file_formatter)
+
+    logger.addHandler(console_handler)
+    logger.addHandler(file_handler)
+
     return logger
 
 
-logger = setup_logger()
+logger = setup_logger(Path.cwd() / "checker_res.log")
+cur_case_name = None
 
 
-def process_one_case(test_case_dir: Path, args: argparse.Namespace, error_list: list):
-    test_name = test_case_dir.name
-
-    source_code_file = test_case_dir / "input.txt"
-    lli_stdin_file = test_case_dir / "in"
-    expected_result_file = test_case_dir / "result.json"
-
-    temp_sysy_src = args.workdir / "testcase.sysy"
-    temp_compiler_out_ir = args.workdir / "testcase.ll"
-
-    final_linked_ir = test_case_dir / "out.ll"
-
-    try:
-        shutil.copyfile(source_code_file, temp_sysy_src)
-        logger.info(f"  -> PREPARING: Copied '{source_code_file.name}' to '{temp_sysy_src}'")
-
-        logger.info("  [1/3] Compiling...")
-        compile_cmd = [str(args.compiler)]
-
-        result = subprocess.run(
-            compile_cmd,
-            capture_output=True,
-            text=True,
-            encoding='utf-8',
-            cwd=args.workdir
+def compile_source_code(
+    compiler_path: Path, source_code_path: Path, output_path: Path, assembly: bool, llvm_ir: bool, opt_level: int = 0
+) -> bool:
+    """Compile according to the given compilation options"""
+    logger.info("  -> Compiling source code")
+    cmd = [str(compiler_path), str(source_code_path)]
+    cmd.extend(["-o", str(output_path)])
+    if assembly:
+        cmd.append("-S")
+    if llvm_ir:
+        cmd.append("-emit-llvm")
+    if opt_level > 0:
+        # TODO add option here
+        pass
+    result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
+    if result.returncode != 0:
+        logger.error(
+            f"  -> Case {cur_case_name} compilation failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}"
         )
-
-        if result.returncode != 0 or not temp_compiler_out_ir.exists():
-            if result.returncode != 0:
-                logger.error(
-                    f"  -> ERROR: Compilation failed! (Compiler returned non-zero exit code: {result.returncode})")
-                error_reason = "Compiler returned non-zero exit code"
-            else:
-                logger.error(
-                    f"  -> ERROR: Compilation succeeded but 'testcase.ll' was not generated in the working directory!")
-                logger.error(f"     Script expected file at: {temp_compiler_out_ir}")
-                error_reason = "Compiler returned 0 but did not create 'testcase.ll' in the working directory"
-
-            details = {
-                "issue": error_reason,
-                "working_directory": str(args.workdir),
-                "exit_code": result.returncode,
-                "stdout": result.stdout.strip(),
-                "stderr": result.stderr.strip(),
-            }
-            logger.info("  --- Compiler Debug Info ---")
-            logger.info(f"  Command: {args.compiler.name} (executed in {args.workdir})")
-            logger.info(f"  Exit Code: {details['exit_code']}")
-            stdout_log = textwrap.indent(details['stdout'] or '(empty)', '    ')
-            stderr_log = textwrap.indent(details['stderr'] or '(empty)', '    ')
-            logger.info(f"  Standard Output (stdout):\n{stdout_log}")
-            logger.info(f"  Standard Error (stderr):\n{stderr_log}")
-            logger.info("  ------------------------")
-
-            error_list.append((test_name, "Compilation Error", details))
-            return
-
-        logger.info(f"  -> SUCCESS: Compilation finished.")
-
-        logger.info("  [2/3] Linking...")
-        link_cmd = ["llvm-link", str(temp_compiler_out_ir), str(args.lib), "-S", "-o", str(final_linked_ir)]
-        result = subprocess.run(link_cmd, capture_output=True, text=True, encoding='utf-8')
-        if result.returncode != 0:
-            logger.error(f"  -> ERROR: Linking failed! (Exit code: {result.returncode})");
-            error_list.append(
-                (test_name, "Linking Error", {"exit_code": result.returncode, "stderr": result.stderr.strip()}));
-            return
-        logger.info(f"  -> SUCCESS: Linking finished.")
-
-        logger.info("  [3/3] Executing & Verifying...")
-        if not expected_result_file.exists():
-            logger.warning(
-                f"  -> WARNING: Skipping verification: Expected result file '{expected_result_file}' not found");
-            return
-        with open(expected_result_file, 'r', encoding='utf-8') as f:
-            expected_data = json.load(f)
-        expected_return, expected_out = str(expected_data['return']), expected_data['out']
-        # lli_cmd = ["lli", str(final_linked_ir)]
-        lli_cmd = ["bash", "-c", "ulimit -s unlimited && lli " + str(final_linked_ir)]
-        if lli_stdin_file.exists():
-            with open(lli_stdin_file, 'r', encoding='utf-8') as f_in:
-                result = subprocess.run(lli_cmd, stdin=f_in, capture_output=True, text=True, encoding='utf-8')
-        else:
-            result = subprocess.run(lli_cmd, capture_output=True, text=True, encoding='utf-8')
-        actual_return = str(result.returncode);
-        actual_out = result.stdout.strip().replace('\r\n', '\n');
-        expected_out = expected_out.strip().replace('\r\n', '\n')
-        if actual_return != expected_return or actual_out != expected_out:
-            logger.error("  -> ERROR: Execution result mismatch!");
-            details = {};
-            if actual_return != expected_return: details["exit_code_mismatch"] = {"expected": expected_return,
-                                                                                  "actual": actual_return}
-            if actual_out != expected_out: details["stdout_mismatch"] = {"expected": repr(expected_out),
-                                                                         "actual": repr(actual_out)}
-            if result.stderr: details["runtime_stderr"] = result.stderr.strip()
-            error_list.append((test_name, "Execution Result Mismatch", details));
-            return
-        logger.info(f"  -> SUCCESS: Execution correct!");
-        logger.info(f"  -> SUCCESS: {test_name} PASSED!")
-
-    except Exception as e:
-        logger.error(f"  -> UNEXPECTED ERROR: {e}");
-        error_list.append((test_name, "Unexpected Runtime Error", {"exception": str(e)}))
-    finally:
-        if temp_sysy_src.exists():
-            temp_sysy_src.unlink()
-        if temp_compiler_out_ir.exists():
-            temp_compiler_out_ir.unlink()
+        return False
+    logger.info("  -> Compilation successful")
+    return True
 
 
-def write_error_summary(error_cases: list, work_dir: Path):
-    if not error_cases:
-        logger.info("\n" + "=" * 25 + " TEST RESULTS " + "=" * 25)
-        logger.info("Congratulations! All test cases passed!")
-        return
+def link_lib(lib_path: Path, ir_path: Path, output_path: Path) -> bool:
+    """Link LLVM IR with standard library"""
+    logger.info("  -> Linking libraries")
+    cmd = ["llvm-link", str(lib_path), str(ir_path), "-S", "-o", str(output_path)]
+    result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
+    if result.returncode != 0:
+        logger.error(f"  -> Case {cur_case_name} link failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}")
+        return False
+    logger.info("  -> Linking successful")
+    return True
 
-    summary_file = work_dir / "test_failures.log"
-    logger.info("\n" + "=" * 25 + " TEST RESULTS " + "=" * 25)
-    logger.error(f"Found {len(error_cases)} failed test case(s) -> See '{summary_file}' for details")
 
+def run_lli(llvm_path: Path, stdin_path: Path) -> (bool, str, str):
+    """Run lli command, return whether execution was successful, return code and stdout content"""
+    cmd = ["bash", "-c", "ulimit -s unlimited && lli " + str(llvm_path)]
     try:
-        with open(summary_file, 'w', encoding='utf-8') as f:
-            f.write(f"Test Failure Summary (Total: {len(error_cases)})\n")
-            f.write("=" * 80 + "\n\n")
-            for case_name, error_type, details in error_cases:
-                f.write(f"Test Case: {case_name}\n")
-                f.write(f"Failed Stage: {error_type}\n")
-                f.write("Details:\n")
-                details_str = json.dumps(details, ensure_ascii=False, indent=4)
-                f.write(textwrap.indent(details_str, '    '))
-                f.write("\n\n" + "-" * 80 + "\n\n")
+        if stdin_path.exists():
+            with open(stdin_path, encoding="utf-8") as f_in:
+                result = subprocess.run(cmd, stdin=f_in, text=True, capture_output=True, check=False, encoding="utf-8")
+        else:
+            result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
+        return True, str(result.returncode), result.stdout
     except Exception as e:
-        logger.error(f"Error writing to summary file '{summary_file}': {e}")
+        logger.error(f"Case {cur_case_name} lli failed! err: {e}")
+        return False, "", ""
 
 
-def run_functional_test(args: argparse.Namespace):
-    logger.info("--- Starting Batch Test Execution ---")
-    logger.info(f"Compiler: {args.compiler}")
-    logger.info(f"Library File: {args.lib}")
-    logger.info(f"Test Directory: {args.testdir}")
-    logger.info(f"Working Directory (Compiler's CWD): {args.workdir}")
-
-    if not args.compiler.exists():
-        logger.critical(f"FATAL ERROR: Compiler '{args.compiler}' not found.")
+def check_function(args: argparse.Namespace):
+    global cur_case_name
+    compiler_path: Path = args.compiler
+    lib_path: Path = args.lib
+    test_dir_path: Path = args.testdir
+    logger.info("------- Start Function Test -------")
+    if not test_dir_path.exists() or not test_dir_path.is_dir():
+        logger.error("❌ test dir invalid")
         sys.exit(1)
-    if not args.lib.exists():
-        logger.critical(f"FATAL ERROR: Library file '{args.lib}' not found.")
+    if not lib_path.exists() or not lib_path.is_file():
+        logger.error("❌ lib path invalid")
         sys.exit(1)
-    if not args.testdir.is_dir():
-        logger.critical(f"FATAL ERROR: Test directory '{args.testdir}' not found.")
-        sys.exit(1)
-    if not shutil.which("llvm-link"):
-        logger.critical(
-            f"FATAL ERROR: 'llvm-link' command not found. Please check if LLVM is installed and in your PATH.")
-        sys.exit(1)
-    if not shutil.which("lli"):
-        logger.critical(f"FATAL ERROR: 'lli' command not found. Please check if LLVM is installed and in your PATH.")
+    if not compiler_path.exists() or not compiler_path.is_file():
+        logger.error("❌ compiler path invalid")
         sys.exit(1)
 
-    args.workdir.mkdir(exist_ok=True)
+    case_num = 0
+    bad_cases = []
+    for case_dir_path in test_dir_path.iterdir():
+        case_num += 1
+        cur_case_name = case_dir_path.name
+        compile_llvm_res_path = Path.cwd() / "compile_res.ll"
+        link_res_path = Path.cwd() / "link_res.ll"
+        logger.info(f"  -> case {cur_case_name} check start")
+        try:
+            if not case_dir_path.is_dir():
+                logger.warning(f"⚠️ case path {cur_case_name} is not a directory")
+                continue
+            # 1. Compile
+            if not compile_source_code(
+                compiler_path, case_dir_path / "input.txt", Path.cwd() / "compile_res", True, True, 0
+            ):
+                bad_cases.append(cur_case_name)
+                logger.error(f"❌ Case {cur_case_name} Failed")
+                continue
 
-    error_cases = []
-    test_dirs = sorted([d for d in args.testdir.iterdir() if d.is_dir()])
-    total_tests = len(test_dirs)
+            # 2. Link libraries
+            if not link_lib(lib_path, compile_llvm_res_path, link_res_path):
+                bad_cases.append(cur_case_name)
+                logger.error(f"❌ Case {cur_case_name} Failed")
+                continue
 
-    for i, test_case_dir in enumerate(test_dirs):
-        logger.info(f"\n--- [ {i + 1}/{total_tests} ] Running: {test_case_dir.name} ---")
-        process_one_case(test_case_dir, args, error_cases)
+            # 3. Run lli
+            ok, ret_code, stdout = run_lli(link_res_path, case_dir_path / "in")
+            if not ok:
+                bad_cases.append(cur_case_name)
+                logger.error(f"❌ Case {cur_case_name} Failed")
+                continue
 
-    write_error_summary(error_cases, args.workdir)
+            # 4. Get expected results
+            with open(case_dir_path / "result.json", encoding="utf-8") as f:
+                expected_data = json.load(f)
+            expected_return_code, expected_stdout = str(expected_data["return"]), expected_data["out"]
 
-    if error_cases:
-        logger.error("\nTests did not fully pass.")
+            # 5. Compare lli execution results
+            stdout = stdout.strip().replace("\r\n", "\n")
+            expected_stdout = expected_stdout.strip().replace("\r\n", "\n")
+            if ret_code != expected_return_code or stdout != expected_stdout:
+                bad_cases.append(cur_case_name)
+                logger.error(f"Case {cur_case_name} lli res not match.")
+                if ret_code != expected_return_code:
+                    logger.error(f"Expected return code: {expected_return_code}, but got {ret_code}")
+                if stdout != expected_stdout:
+                    logger.error(f"Expected stdout: {expected_stdout}, but got {stdout}")
+                logger.error(f"❌ Case {cur_case_name} Failed")
+                continue
+            logger.info(f"✅ Case {cur_case_name} passed")
+        finally:
+            if compile_llvm_res_path.exists():
+                compile_llvm_res_path.unlink()
+            if link_res_path.exists():
+                link_res_path.unlink()
+
+    if len(bad_cases) > 0:
+        logger.critical(f"Passed {case_num - len(bad_cases)} / {case_num} cases. Bad cases: {bad_cases}")
         sys.exit(1)
     else:
-        logger.info("\nAll tests passed.")
-        sys.exit(0)
+        logger.info(f"Passed all {case_num} cases")
 
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="A CI script to compile, link, and run test cases.",
-        formatter_class=argparse.RawTextHelpFormatter
-    )
-    parser.add_argument(
-        "--compiler", "-c", type=Path, required=True,
-        help="Path to the compiler executable."
-    )
-    parser.add_argument(
-        "--lib", "-l", type=Path, required=True,
-        help="Path to the .ll library file for linking (e.g., sysy.ll)."
-    )
-    parser.add_argument(
-        "--testdir", "-t", type=Path, required=True,
-        help="Root directory containing all test cases.\nEach subdirectory should contain input.txt, result.json, etc."
-    )
-    parser.add_argument(
-        "--workdir", "-w", type=Path, default=Path.cwd() / "build",
-        help="Working directory for temporary files (testcase.sysy, testcase.ll).\nThis is also the CWD for compiler execution. Defaults to './build'.\nUse --workdir . to operate in the project root."
-    )
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Compiler automated testing command-line tool")
+    subparser = parser.add_subparsers(dest="command")
 
-    subparsers = parser.add_subparsers(title="Sub-commands", dest="command", required=True)
-    functional_test_parser = subparsers.add_parser(
-        "function", help="Run functional tests."
+    # Function testing
+    function_parser = subparser.add_parser("function", help="Function testing")
+    function_parser.add_argument("--compiler", "-c", type=Path, default=Path.cwd(), help="Compiler path")
+    function_parser.add_argument("--lib", "-l", type=Path, default=Path.cwd() / "lib.ll", help="LLVM library file path")
+    function_parser.add_argument(
+        "-testdir", "-t", type=Path, default=Path.cwd() / "cases", help="Function test case directory"
     )
-    functional_test_parser.set_defaults(func=run_functional_test)
-
+    function_parser.set_defaults(func=check_function)
     args = parser.parse_args()
-
-    args.compiler = args.compiler.resolve()
-    args.lib = args.lib.resolve()
-    args.testdir = args.testdir.resolve()
-    args.workdir = args.workdir.resolve()
-
-    if hasattr(args, 'func'):
+    if hasattr(args, "func"):
         args.func(args)
     else:
         parser.print_help()

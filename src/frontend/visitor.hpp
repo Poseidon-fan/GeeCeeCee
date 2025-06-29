@@ -119,8 +119,8 @@ private:
     std::list<std::shared_ptr<BasicBlock>> loop_exit_blocks;
     // TODO: change to stack
     std::shared_ptr<Type> cur_b_type;
-    bool func_arg_init;
-    bool in_array_arg;
+    bool func_arg_init = false;
+    bool in_array_arg = false;
     std::stack<bool> is_left;  // determine whether to load out value when visti LVal
 };
 }  // namespace frontend::visitor
