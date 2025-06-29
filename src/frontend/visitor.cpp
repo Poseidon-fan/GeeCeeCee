@@ -1231,7 +1231,11 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::VAR_DEF, Instru
         auto [init_val, new_ins] = visit_exps<NodeType::EXP>(
             std::get<ASTNodePtr>(std::get<ASTNodePtr>(var_def->get_children().back())->get_children().front()));
         ins_list.splice(ins_list.end(), new_ins);
-        auto store = Store::create(cur_basic_block, init_val, alloca, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        // type conversion
+        auto [actual_val, conv_ins] = make_collect_type_conversion(
+            init_val, std::dynamic_pointer_cast<PointerType>(alloca->get_type())->get_reference_type());
+        ins_list.splice(ins_list.end(), conv_ins);
+        auto store = Store::create(cur_basic_block, actual_val, alloca, LOCAL_VAR_PREFIX + gen_local_var_cnt());
         ins_list.push_back(store);
     }
 

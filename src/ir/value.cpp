@@ -104,7 +104,7 @@ std::shared_ptr<Function> Function::putfloat =
 std::shared_ptr<Function> Function::putarray = std::make_shared<Function>(
     FunctionType::get(VoidType::get(), {IntegerType::get(32), PointerType::get(IntegerType::get(32))}), "@putarray");
 std::shared_ptr<Function> Function::putfarray = std::make_shared<Function>(
-    FunctionType::get(VoidType::get(), {IntegerType::get(32), PointerType::get(IntegerType::get(32))}), "@putfarray");
+    FunctionType::get(VoidType::get(), {IntegerType::get(32), PointerType::get(FloatType::get())}), "@putfarray");
 std::shared_ptr<Function> Function::starttime =
     std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "@starttime");
 std::shared_ptr<Function> Function::stoptime =
