@@ -304,7 +304,17 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
         return visit_exps<NodeType::PRIMARY_EXP>(std::get<ASTNodePtr>(unary_exp->get_children().front()));
     }
     // call function
-    auto ident_name = std::get<TokenPtr>(unary_exp->get_children().front())->get_content();
+    auto &ident = std::get<TokenPtr>(unary_exp->get_children().front());
+    auto ident_name = ident->get_content();
+    // NOTE lib function `starttime` and `stoptime` are not in symbol table, need to judge here
+    if (ident_name == "starttime" || ident_name == "stoptime") {
+        auto func = std::dynamic_pointer_cast<Function>(symbol_table.lookup("_sysy_" + ident_name)->first);
+        auto call = Call::create(cur_basic_block,
+                                 func,
+                                 {std::make_shared<ConstantInt>(IntegerType::get(32), ident->get_line())},
+                                 LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        return {call, {}};
+    }
     auto call_func = std::dynamic_pointer_cast<Function>(symbol_table.lookup(ident_name)->first);
     std::vector<std::shared_ptr<Value>> args;
     std::list<std::shared_ptr<Instruction>> ins_list;

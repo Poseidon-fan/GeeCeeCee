@@ -106,9 +106,9 @@ std::shared_ptr<Function> Function::putarray = std::make_shared<Function>(
 std::shared_ptr<Function> Function::putfarray = std::make_shared<Function>(
     FunctionType::get(VoidType::get(), {IntegerType::get(32), PointerType::get(FloatType::get())}), "@putfarray");
 std::shared_ptr<Function> Function::starttime =
-    std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "@starttime");
+    std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "@_sysy_starttime");
 std::shared_ptr<Function> Function::stoptime =
-    std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "@stoptime");
+    std::make_shared<Function>(FunctionType::get(VoidType::get(), {IntegerType::get(32)}), "@_sysy_stoptime");
 }  // namespace ir
 
 namespace ir {
