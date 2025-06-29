@@ -33,23 +33,17 @@ jobs:
           sudo ./llvm.sh 18
 
       - name: CMake Build
-        run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
-          cmake --build build --config Debug
-
-      - name: CMake Build
         if: steps.cache-cmake.outputs.cache-hit != 'true'
         run: |
           cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \
-            -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++
+            -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
           cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
 
       - name: Upload compiler
         uses: actions/upload-artifact@v4
         with:
           name: 'compiler'
-          path: build/compiler
+          path: ${{github.workspace}}/build/compiler
 
   function-test:
     runs-on: ubuntu-latest
