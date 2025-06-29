@@ -18,6 +18,7 @@ public:
 public:
     TypeID get_type_id() const { return id; }
     virtual std::string to_string() const = 0;
+    [[nodiscard]] virtual int bits_num() const = 0;
 
     bool operator==(const Type &other) const { return this == &other; }
     bool operator!=(const Type &other) const { return this != &other; }
@@ -41,6 +42,7 @@ class VoidType : public Type {
 public:
     static std::shared_ptr<VoidType> get();
     std::string to_string() const override;
+    int bits_num() const override { __builtin_unreachable(); }
 
 private:
     VoidType() : Type(TypeID::VOID_ID) {}
@@ -50,6 +52,7 @@ class LabelType : public Type {
 public:
     static std::shared_ptr<LabelType> get();
     std::string to_string() const override;
+    int bits_num() const override { __builtin_unreachable(); }
 
 private:
     LabelType() : Type(TypeID::LABEL_ID) {}
@@ -59,6 +62,7 @@ class IntegerType : public Type {
 public:
     static std::shared_ptr<IntegerType> get(int bits);
     std::string to_string() const override;
+    int bits_num() const override { return bits; }
 
 private:
     int bits;
@@ -69,6 +73,7 @@ class FloatType : public Type {
 public:
     static std::shared_ptr<FloatType> get();
     std::string to_string() const override;
+    int bits_num() const override { return 32; }
 
 private:
     FloatType() : Type(TypeID::FLOAT_ID) {}
@@ -81,6 +86,7 @@ public:
     static std::shared_ptr<FunctionType> get(const std::shared_ptr<Type> &return_type,
                                              const std::vector<std::shared_ptr<Type>> &param_types);
     std::string to_string() const override;
+    int bits_num() const override { __builtin_unreachable(); }
 
 private:
     std::shared_ptr<Type> return_type;
@@ -96,6 +102,7 @@ public:
     std::shared_ptr<Type> get_reference_type() const { return reference_type; }
     static std::shared_ptr<PointerType> get(const std::shared_ptr<Type> &reference_type);
     std::string to_string() const override;
+    int bits_num() const override { return 32; }
 
 private:
     std::shared_ptr<Type> reference_type;
@@ -109,6 +116,7 @@ public:
     std::string to_string() const override;
     [[nodiscard]] std::shared_ptr<Type> get_element_type() const { return element_type; }
     [[nodiscard]] int get_size() const { return size; }
+    int bits_num() const override { return size * element_type->bits_num(); }
 
 private:
     std::shared_ptr<Type> element_type;
@@ -122,6 +130,7 @@ class PlaceholderType : public Type {
 public:
     static std::shared_ptr<PlaceholderType> get();
     std::string to_string() const override;
+    int bits_num() const override { __builtin_unreachable(); }
 
 private:
     PlaceholderType() : Type(TypeID::PLACEHOLDER_ID) {}

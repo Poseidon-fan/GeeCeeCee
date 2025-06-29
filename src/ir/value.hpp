@@ -184,7 +184,7 @@ public:
         // Memory instructions
         ALLOCA, LOAD, STORE, GETELEMENTPTR,
         // Conversion instructions
-        TRUNC, ZEXT, SEXT, FPTOUI, FPTOSI, UITOFP, SITOFP,
+        TRUNC, ZEXT, SEXT, BITCAST, FPTOUI, FPTOSI, UITOFP, SITOFP,
         // Functional instructions
         ICMP, FCMP, PHI, SELECT, CALL, MEMSET,
     };
