@@ -65,6 +65,10 @@ jobs:
           chmod +x llvm.sh
           sudo ./llvm.sh 18
 
+          # Add llvm-link and lli symlinks
+          sudo ln -sf /usr/bin/llvm-link-18 /usr/local/bin/llvm-link
+          sudo ln -sf /usr/bin/lli-18 /usr/local/bin/lli
+
       - name: Download compiler
         uses: actions/download-artifact@v4
         with:
