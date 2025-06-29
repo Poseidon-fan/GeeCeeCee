@@ -157,6 +157,17 @@ std::shared_ptr<Getelementptr> Getelementptr::create(const std::shared_ptr<Basic
     return gep;
 }
 
+std::shared_ptr<Memset> Memset::create(const std::shared_ptr<BasicBlock> &parent_block,
+                                       const std::shared_ptr<Value> &ptr,
+                                       int val,
+                                       int size,
+                                       std::string name) {
+    auto memset = std::shared_ptr<Memset>(new Memset(parent_block, val, size, name));
+    memset->add_operand(ptr);
+    ptr->add_user(memset);
+    return memset;
+}
+
 }  // namespace ir
 
 // implementation for `to_string` method
@@ -265,6 +276,11 @@ std::string Getelementptr::to_string() const {
         res += ", " + operands[i]->get_type()->to_string() + " " + operands[i]->get_name();
     }
     return res;
+}
+
+std::string Memset::to_string() const {
+    return "call void @llvm.memset.p0.i32(i8* " + operands[0]->get_name() + ", i8 " + std::to_string(val) + +", i32 " +
+           std::to_string(size) + ", i1 false)";
 }
 
 }  // namespace ir

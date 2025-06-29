@@ -76,6 +76,7 @@ const std::unordered_map<InstructionType, std::string> CONVERSION_INS_TYPE_TO_ST
     {InstructionType::TRUNC, "trunc"},
     {InstructionType::ZEXT, "zext"},
     {InstructionType::SEXT, "sext"},
+    {InstructionType::BITCAST, "bitcast"},
     {InstructionType::FPTOUI, "fptoui"},
     {InstructionType::FPTOSI, "fptosi"},
     {InstructionType::UITOFP, "uitofp"},

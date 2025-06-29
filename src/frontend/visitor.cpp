@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "ast.hpp"
+#include "ir/instruction.hpp"
+#include "ir/type.hpp"
 #include "token.hpp"
 #include "util.hpp"
 
@@ -1615,7 +1617,13 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(
     if (wrapper->is_single()) {
         auto value = std::get<ArrayValueWrapper<Value>::WrapperScalar>(wrapper->val);
         if (std::dynamic_pointer_cast<ZeroInitializer>(value)) {
-            // zero initializer, do nothing
+            // zero initializer, make all elements zero
+            auto gep = Getelementptr::create(cur_basic_block, arr_ptr, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            auto bitcast = Bitcast::create(
+                cur_basic_block, gep, PointerType::get(IntegerType::get(8)), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            auto memset = Memset::create(
+                cur_basic_block, bitcast, 0, value->get_type()->bits_num() / 8, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            ins_list.splice(ins_list.end(), {gep, bitcast, memset});
             return ins_list;
         }
 

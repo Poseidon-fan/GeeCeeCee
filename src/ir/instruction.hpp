@@ -135,6 +135,7 @@ private:
 using Trunc = ConversionInstructionImpl<Instruction::InstructionType::TRUNC>;
 using ZExt = ConversionInstructionImpl<Instruction::InstructionType::ZEXT>;
 using SExt = ConversionInstructionImpl<Instruction::InstructionType::SEXT>;
+using Bitcast = ConversionInstructionImpl<Instruction::InstructionType::BITCAST>;
 using FPToUI = ConversionInstructionImpl<Instruction::InstructionType::FPTOUI>;
 using FPToSI = ConversionInstructionImpl<Instruction::InstructionType::FPTOSI>;
 using UIToFP = ConversionInstructionImpl<Instruction::InstructionType::UITOFP>;
@@ -276,6 +277,22 @@ private:
                            const std::shared_ptr<Type> &type,
                            std::string name = "")
         : Instruction(type, InstructionType::GETELEMENTPTR, parent_block, name) {}
+};
+
+class Memset : public Instruction {
+public:
+    [[nodiscard]] static std::shared_ptr<Memset> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                        const std::shared_ptr<Value> &ptr,
+                                                        int val,
+                                                        int size,
+                                                        std::string name = "");
+    std::string to_string() const override;
+
+private:
+    explicit Memset(const std::shared_ptr<BasicBlock> &parent_block, int val, int size, std::string name = "")
+        : Instruction(VoidType::get(), InstructionType::MEMSET, parent_block, name), val(val), size(size) {}
+    int val;
+    int size;
 };
 
 }  // namespace ir
