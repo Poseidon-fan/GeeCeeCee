@@ -1,0 +1,26 @@
+{
+    "name": "GeeCeeCee dev container",
+    "build": {
+        "dockerfile": "Dockerfile"
+    },
+    "customizations": {
+        "vscode": {
+            "settings": {
+                "clangd.path": "/usr/lib/llvm-18/bin/clangd",
+                "terminal.integrated.defaultProfile.linux": "bash"
+            },
+            "extensions": [
+                "llvm-vs-code-extensions.vscode-clangd",
+                "ms-vscode.cmake-tools"
+            ]
+        }
+    },
+    "remoteEnv": {
+        "PATH": "/usr/lib/llvm-18/bin:${containerEnv:PATH}",
+        "CC": "clang-18",
+        "CXX": "clang++-18",
+        "LLVM_CONFIG": "/usr/lib/llvm-18/bin/llvm-config"
+    },
+    "remoteUser": "vscode",
+    "postCreateCommand": "git config --global --add safe.directory $(pwd) && cmake -S . -B build -G Ninja"
+}
