@@ -45,6 +45,8 @@ inline int run(const Config &config) {
     }
 
     optimization::RemoveUnreachableInstructions().run(module);
+    optimization::ControlFlowGraphAnalyzation().run(module);
+    optimization::RemoveUnreachableBasicBlocks().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());

@@ -19,4 +19,17 @@ inline bool can_parse_to_int(std::string_view str) {
     return ec == std::errc() && ptr == str.data() + str.size();
 }
 
+template <typename T>
+std::vector<std::weak_ptr<T>> to_weak_vector(const std::vector<std::shared_ptr<T>> &shared_vec) {
+    std::vector<std::weak_ptr<T>> weak_vec;
+    weak_vec.reserve(shared_vec.size());
+
+    std::transform(
+        shared_vec.cbegin(), shared_vec.cend(), std::back_inserter(weak_vec), [](const std::shared_ptr<T> &sp) {
+            return std::weak_ptr<T>(sp);
+        });
+
+    return weak_vec;
+}
+
 #endif

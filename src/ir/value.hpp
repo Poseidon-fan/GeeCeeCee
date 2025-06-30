@@ -7,11 +7,13 @@
 #include <ios>
 #include <list>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <sstream>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -61,6 +63,7 @@ private:
 class User : public Value {
 public:
     void add_operand(std::shared_ptr<Value> operand);
+    std::vector<std::shared_ptr<Value>> &get_operands_ref() { return operands; }
 
 public:
     explicit User(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
@@ -172,6 +175,18 @@ public:
     std::vector<std::weak_ptr<BasicBlock>> &get_predecessors_ref() { return predecessors; }
     std::vector<std::weak_ptr<BasicBlock>> get_predecessors() { return predecessors; }
 
+    void set_dominated(std::vector<std::weak_ptr<BasicBlock>> &&dominated) { this->dominated = std::move(dominated); }
+    std::vector<std::weak_ptr<BasicBlock>> &get_dominated_ref() { return dominated; }
+
+    void set_immediate_dominator(const std::weak_ptr<BasicBlock> &immediate_dominator) {
+        this->immediate_dominator = immediate_dominator;
+    }
+    std::weak_ptr<BasicBlock> get_immediate_dominator() const { return immediate_dominator; }
+    void set_immediate_dominated(std::vector<std::weak_ptr<BasicBlock>> &&immediate_dominated) {
+        this->immediate_dominated = std::move(immediate_dominated);
+    }
+    std::vector<std::weak_ptr<BasicBlock>> &get_immediate_dominated_ref() { return immediate_dominated; }
+
     void remove_successor(const std::shared_ptr<BasicBlock> &successor_to_remove);
     void remove_predecessor(const std::shared_ptr<BasicBlock> &predecessor_to_remove);
     void remove_self();
@@ -180,9 +195,18 @@ public:
 
 private:
     std::vector<std::shared_ptr<Instruction>> instructions;
+    std::weak_ptr<Function> parent_func;
+
+    // control flow graph
     std::vector<std::weak_ptr<BasicBlock>> successors;
     std::vector<std::weak_ptr<BasicBlock>> predecessors;
-    std::weak_ptr<Function> parent_func;
+
+    // dominance
+    std::vector<std::weak_ptr<BasicBlock>> dominated;
+    std::weak_ptr<BasicBlock> immediate_dominator;
+    std::vector<std::weak_ptr<BasicBlock>> immediate_dominated;
+    std::optional<int> dominance_depth;
+    std::vector<std::weak_ptr<BasicBlock>> dominance_frontier;
 };
 
 // LLVM Instruction, base class of all IR instructions

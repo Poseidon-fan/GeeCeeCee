@@ -205,23 +205,26 @@ void BasicBlock::remove_predecessor(const std::shared_ptr<BasicBlock> &predecess
 
 void BasicBlock::remove_self() {
     for (const auto &instruction : instructions) {
-        //
+        // TODO: remove instructions
     }
 
+    // remove from the successors' predecessors
     for (const auto &weak_successor : successors) {
         if (auto successor = weak_successor.lock()) {
             successor->remove_predecessor(shared_from_this());
         }
     }
 
+    // remove from the predecessors' successors
     for (const auto &weak_predecessor : predecessors) {
         if (auto predecessor = weak_predecessor.lock()) {
             predecessor->remove_successor(shared_from_this());
         }
     }
 
-    successors.clear();
-    predecessors.clear();
+    // Remove from parent function
+    auto &basic_blocks = parent_func.lock()->get_basic_blocks_ref();
+    basic_blocks.erase(std::remove(basic_blocks.begin(), basic_blocks.end(), shared_from_this()), basic_blocks.end());
 }
 
 std::string BasicBlock::to_string() const {
