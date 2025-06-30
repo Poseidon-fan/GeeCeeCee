@@ -3,6 +3,7 @@
 #include <array>
 #include <cassert>
 #include <cstdint>
+#include <functional>
 #include <iomanip>
 #include <ios>
 #include <list>
@@ -13,7 +14,6 @@
 #include <string>
 #include <type_traits>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -38,6 +38,7 @@ public:
     std::string get_name() { return name; }
     void set_name(std::string name) { this->name = std::move(name); }
     void set_type(const std::shared_ptr<Type> &type) { this->type = type; }
+    std::vector<std::weak_ptr<User>> &get_users_ref() { return users; }
 
 public:
     virtual std::string to_string() const = 0;
@@ -90,6 +91,12 @@ public:
     [[nodiscard]] std::vector<std::shared_ptr<Argument>> &get_arguments() { return arguments; }
     void add_basic_blocks(std::vector<std::shared_ptr<BasicBlock>> &&basic_blocks) {
         this->basic_blocks.insert(this->basic_blocks.end(), basic_blocks.begin(), basic_blocks.end());
+    }
+    template <typename Func>
+    void for_each_block(Func &&f) {
+        for (auto block : basic_blocks) {
+            std::invoke(std::forward<Func>(f), block);
+        }
     }
 
     std::string to_string() const override;
@@ -186,6 +193,13 @@ public:
         this->immediate_dominated = std::move(immediate_dominated);
     }
     std::vector<std::weak_ptr<BasicBlock>> &get_immediate_dominated_ref() { return immediate_dominated; }
+
+    template <typename Func>
+    void for_each_instruction(Func &&f) {
+        for (auto instruction : instructions) {
+            std::invoke(std::forward<Func>(f), instruction);
+        }
+    }
 
     void remove_successor(const std::shared_ptr<BasicBlock> &successor_to_remove);
     void remove_predecessor(const std::shared_ptr<BasicBlock> &predecessor_to_remove);

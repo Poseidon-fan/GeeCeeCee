@@ -1,35 +1,29 @@
-#ifndef OPTIMIZATION_H
-#define OPTIMIZATION_H
+#ifndef GEECEECEE_OPT_PASS_HPP
+#define GEECEECEE_OPT_PASS_HPP
 #include <memory>
-#include <unordered_set>
 
 #include "ir/module.hpp"
 
-namespace optimization {
+namespace opt::pass {
 class Pass;
 
 class Pass {
 public:
-    explicit Pass() = default;
     virtual ~Pass() = default;
     virtual void run(ir::Module *module) const = 0;
 };
 
-class RemoveUnreachableInstructions : public Pass {
-public:
-    explicit RemoveUnreachableInstructions() = default;
-    void run(ir::Module *module) const override;
-};
+#define COMMON_PASS(ClassName)                       \
+    class ClassName : public Pass {                  \
+    public:                                          \
+        void run(ir::Module *module) const override; \
+    }
 
-class ControlFlowGraphAnalyzation : public Pass {
-public:
-    explicit ControlFlowGraphAnalyzation() = default;
-    void run(ir::Module *module) const override;
-};
+COMMON_PASS(RemoveUnreachableInstructions);
+COMMON_PASS(ControlFlowGraphAnalyzation);
 
 class RemoveUnreachableBasicBlocks : public Pass {
 public:
-    explicit RemoveUnreachableBasicBlocks() = default;
     void run(ir::Module *module) const override;
 
 private:
@@ -39,7 +33,6 @@ private:
 
 class DominanceAnalyzation : public Pass {
 public:
-    explicit DominanceAnalyzation() = default;
     void run(ir::Module *module) const override;
 
 private:
@@ -53,9 +46,8 @@ private:
 
 class Mem2Reg : public Pass {
 public:
-    explicit Mem2Reg() = default;
     void run(ir::Module *module) const override;
 };
-}  // namespace optimization
+}  // namespace opt::pass
 
-#endif  // OPTIMIZATION_H
+#endif  // GEECEECEE_OPT_PASS_HPP

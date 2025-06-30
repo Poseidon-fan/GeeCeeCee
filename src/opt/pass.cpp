@@ -1,4 +1,4 @@
-#include "optimization.h"
+#include "pass.hpp"
 
 #include <algorithm>
 #include <vector>
@@ -6,43 +6,44 @@
 #include "ir/instruction.hpp"
 #include "log.hpp"
 #include "util.hpp"
-namespace optimization {
+namespace opt::pass {
 void RemoveUnreachableInstructions::run(ir::Module *module) const {
     logger::INFO("RemoveUnreachableInstructions::run");
 
-    for (const auto &func : module->get_functions_ref()) {
-        for (const auto &basic_block : func->get_basic_blocks_ref()) {
+    module->for_each_func([&](const auto &func) {
+        func->for_each_block([&](const auto &basic_block) {
             bool reachable = true;
-            auto &instructions = basic_block->get_instructions_ref();
-            for (auto it = instructions.begin(); it != instructions.end();) {
+            // 用临时 vector 存储需要保留的指令
+            std::vector<std::shared_ptr<ir::Instruction>> new_instructions;
+            basic_block->for_each_instruction([&](const auto &ins) {
                 if (!reachable) {
                     // TODO: remove
-                    it = instructions.erase(it);
-                } else {
-                    if ((*it)->get_ins_type() == ir::Instruction::InstructionType::BR ||
-                        (*it)->get_ins_type() == ir::Instruction::InstructionType::RET) {
-                        reachable = false;
-                    }
-                    ++it;
+                    return;
                 }
-            }
-        }
-    }
+                new_instructions.push_back(ins);
+                if (ins->get_ins_type() == ir::Instruction::InstructionType::BR ||
+                    ins->get_ins_type() == ir::Instruction::InstructionType::RET) {
+                    reachable = false;
+                }
+            });
+            basic_block->get_instructions_ref() = std::move(new_instructions);
+        });
+    });
 }
 
 void ControlFlowGraphAnalyzation::run(ir::Module *module) const {
     logger::INFO("ControlFlowGraphAnalyzation::run");
 
-    for (const auto &func : module->get_functions_ref()) {
+    module->for_each_func([&](const auto &func) {
         std::unordered_map<std::shared_ptr<ir::BasicBlock>, std::vector<std::shared_ptr<ir::BasicBlock>>>
             predecessor_map;
         std::unordered_map<std::shared_ptr<ir::BasicBlock>, std::vector<std::shared_ptr<ir::BasicBlock>>> successor_map;
 
-        for (const auto &basic_block : func->get_basic_blocks_ref()) {
+        func->for_each_block([&](const auto &basic_block) {
             auto &br = basic_block->get_instructions_ref().back();
 
             if (br->get_ins_type() != ir::Instruction::InstructionType::BR) {
-                continue;
+                return;
             }
             const auto br_ins = std::dynamic_pointer_cast<ir::Br>(br);
 
@@ -68,38 +69,34 @@ void ControlFlowGraphAnalyzation::run(ir::Module *module) const {
             } else {
                 __builtin_unreachable();
             }
-        }
+        });
 
         // set predecessors and successors
-        for (const auto &basic_block : func->get_basic_blocks_ref()) {
+        func->for_each_block([&](const auto &basic_block) {
             basic_block->set_successors(to_weak_vector(successor_map[basic_block]));
-        TODO:
             basic_block->set_predecessors(to_weak_vector(predecessor_map[basic_block]));
-        }
-    }
+        });
+    });
 }
 
 void RemoveUnreachableBasicBlocks::run(ir::Module *module) const {
     logger::INFO("RemoveUnreachableBasicBlocks::run");
 
-    for (const auto &func : module->get_functions_ref()) {
+    module->for_each_func([&](const auto &func) {
         // create a map to check if basic blocks are reachable
         std::unordered_map<std::shared_ptr<ir::BasicBlock>, bool> reachable_map;
-        for (const auto &basic_block : func->get_basic_blocks_ref()) {
-            reachable_map.emplace(basic_block, false);
-        }
+        func->for_each_block([&](const auto &basic_block) { reachable_map.emplace(basic_block, false); });
 
         // check reachability
         check_reachable(func->get_basic_blocks_ref().front(), reachable_map);
 
         // remove unreachable basic blocks
-        std::vector<std::shared_ptr<ir::BasicBlock>> to_remove;
         for (const auto &p : reachable_map) {
             if (!p.second) {
                 p.first->remove_self();
             }
         }
-    }
+    });
 }
 
 void RemoveUnreachableBasicBlocks::check_reachable(
@@ -124,28 +121,28 @@ void RemoveUnreachableBasicBlocks::check_reachable(
 void DominanceAnalyzation::run(ir::Module *module) const {
     logger::INFO("DominanceAnalyzation::run");
 
-    for (const auto &func : module->get_functions_ref()) {
+    module->for_each_func([&](const auto &func) {
         build_dominance(func);
         build_immediate_dominance(func);
         // build_dominance_frontier(func);
-    }
+    });
 }
 
 void DominanceAnalyzation::build_dominance(std::shared_ptr<ir::Function> func) {
-    for (auto &dominator : func->get_basic_blocks_ref()) {
+    func->for_each_block([&](const auto &dominator) {
         std::vector<std::shared_ptr<ir::BasicBlock>> reachable;
         build_reachable(reachable, func->get_basic_blocks().at(0), dominator);
 
         // dominated = all - reachable
         std::vector<std::shared_ptr<ir::BasicBlock>> dominated;
-        for (const auto &bb : func->get_basic_blocks_ref()) {
+        func->for_each_block([&](const auto &bb) {
             if (std::find(reachable.begin(), reachable.end(), bb) == reachable.end()) {
                 dominated.push_back(bb);
             }
-        }
+        });
 
         dominator->set_dominated(to_weak_vector(dominated));
-    }
+    });
 }
 
 void DominanceAnalyzation::build_immediate_dominance(std::shared_ptr<ir::Function> func) {
@@ -153,17 +150,17 @@ void DominanceAnalyzation::build_immediate_dominance(std::shared_ptr<ir::Functio
     std::unordered_map<std::shared_ptr<ir::BasicBlock>, std::vector<std::shared_ptr<ir::BasicBlock>>>
         immediate_dominated_map;
 
-    for (const auto &dominator : func->get_basic_blocks_ref()) {
+    func->for_each_block([&](const auto &dominator) {
         for (const auto &weak_dominated : dominator->get_dominated_ref()) {
             if (std::shared_ptr<ir::BasicBlock> dominated = weak_dominated.lock()) {
             }
         }
-    }
+    });
 
-    for (const auto &basic_block : func->get_basic_blocks_ref()) {
+    func->for_each_block([&](const auto &basic_block) {
         basic_block->set_immediate_dominator(immediate_dominator_map[basic_block]);
         basic_block->set_immediate_dominated(to_weak_vector(immediate_dominated_map[basic_block]));
-    }
+    });
 }
 
 void DominanceAnalyzation::build_reachable(std::vector<std::shared_ptr<ir::BasicBlock>> &reachable,
@@ -187,8 +184,6 @@ void DominanceAnalyzation::build_reachable(std::vector<std::shared_ptr<ir::Basic
 void Mem2Reg::run(ir::Module *module) const {
     logger::INFO("Mem2Reg::run");
 
-    for (const auto &func : module->get_functions_ref()) {
-        auto &basic_blocks = func->get_basic_blocks_ref();
-    }
+    module->for_each_func([&](const auto &func) { auto &basic_blocks = func->get_basic_blocks_ref(); });
 }
-}  // namespace optimization
+}  // namespace opt::pass
