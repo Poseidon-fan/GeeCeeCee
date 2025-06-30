@@ -76,6 +76,8 @@ public:
     Function(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
     void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block);
     void set_arguments(std::vector<std::shared_ptr<Argument>> &&arguments) { this->arguments = arguments; }
+    std::vector<std::shared_ptr<BasicBlock>> &get_basic_blocks_ref() { return basic_blocks; }
+    std::vector<std::shared_ptr<BasicBlock>> get_basic_blocks() { return basic_blocks; }
     [[nodiscard]] std::shared_ptr<Type> get_return_type() const {
         return std::dynamic_pointer_cast<FunctionType>(type)->get_return_type();
     }
@@ -150,19 +152,36 @@ private:
 };
 
 // LLVM BasicBlock
-class BasicBlock : public Value {
+class BasicBlock : public Value, public std::enable_shared_from_this<BasicBlock> {
 public:
+    explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
+        : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
     void add_instructions(std::list<std::shared_ptr<Instruction>> instructions) {
         this->instructions.insert(this->instructions.end(), instructions.begin(), instructions.end());
     }
-    explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
-        : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
-    std::vector<std::shared_ptr<Instruction>> &get_instructions() { return instructions; }
+    std::vector<std::shared_ptr<Instruction>> &get_instructions_ref() { return instructions; }
+    std::vector<std::shared_ptr<Instruction>> get_instructions() { return instructions; }
+    void set_successors(std::vector<std::weak_ptr<BasicBlock>> &&successors) {
+        this->successors = std::move(successors);
+    }
+    std::vector<std::weak_ptr<BasicBlock>> &get_successors_ref() { return successors; }
+    std::vector<std::weak_ptr<BasicBlock>> get_successors() { return successors; }
+    void set_predecessors(std::vector<std::weak_ptr<BasicBlock>> &&predecessors) {
+        this->predecessors = std::move(predecessors);
+    }
+    std::vector<std::weak_ptr<BasicBlock>> &get_predecessors_ref() { return predecessors; }
+    std::vector<std::weak_ptr<BasicBlock>> get_predecessors() { return predecessors; }
+
+    void remove_successor(const std::shared_ptr<BasicBlock> &successor_to_remove);
+    void remove_predecessor(const std::shared_ptr<BasicBlock> &predecessor_to_remove);
+    void remove_self();
 
     std::string to_string() const override;
 
 private:
     std::vector<std::shared_ptr<Instruction>> instructions;
+    std::vector<std::weak_ptr<BasicBlock>> successors;
+    std::vector<std::weak_ptr<BasicBlock>> predecessors;
     std::weak_ptr<Function> parent_func;
 };
 
@@ -190,6 +209,7 @@ public:
     };
     // clang-format on
     friend std::ostream &operator<<(std::ostream &os, const InstructionType &type);
+    InstructionType get_ins_type() const { return ins_type; }
 
 protected:
     explicit Instruction(const std::shared_ptr<Type> &type,

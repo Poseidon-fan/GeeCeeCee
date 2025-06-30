@@ -11,6 +11,8 @@ namespace ir {
 class Module {
 public:
     void add_function(std::shared_ptr<Function> func) { functions.push_back(func); }
+    std::vector<std::shared_ptr<Function>> &get_functions_ref() { return functions; }
+    std::vector<std::shared_ptr<Function>> get_functions() { return functions; }
 
     void add_global_variables(std::list<std::shared_ptr<GlobalVariable>> gvs) {
         global_variables.insert(global_variables.end(), gvs.begin(), gvs.end());
@@ -35,7 +37,7 @@ public:
             str += func->to_string() + "\n";
         }
         return str;
-    };
+    }
 
 private:
     std::vector<std::shared_ptr<Function>> functions;

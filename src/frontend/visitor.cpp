@@ -1026,8 +1026,8 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(A
     cur_function->add_basic_blocks(std::vector(basic_block_list.begin(), basic_block_list.end()));
 
     // if the function has no return statement, add a return instruction
-    if (cur_basic_block->get_instructions().empty() ||
-        !std::dynamic_pointer_cast<Ret>(cur_basic_block->get_instructions().back())) {
+    if (cur_basic_block->get_instructions_ref().empty() ||
+        !std::dynamic_pointer_cast<Ret>(cur_basic_block->get_instructions_ref().back())) {
         if (cur_function->get_return_type()->get_type_id() == Type::TypeID::VOID_ID) {
             cur_basic_block->add_instructions({Ret::create(cur_basic_block)});
         } else {

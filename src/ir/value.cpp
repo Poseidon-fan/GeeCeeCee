@@ -179,6 +179,51 @@ std::string ConstantArray::to_string() const {
 
 std::string Argument::to_string() const { return type->to_string() + " " + name; }
 
+void BasicBlock::remove_successor(const std::shared_ptr<BasicBlock> &successor_to_remove) {
+    // clang-format off
+    successors.erase(
+        std::remove_if(successors.begin(), successors.end(),
+            [&](const std::weak_ptr<BasicBlock> &weak_successor) {
+                return weak_successor.expired() || weak_successor.lock() == successor_to_remove;
+            }),
+        successors.end()
+    );
+    // clang-format on
+}
+
+void BasicBlock::remove_predecessor(const std::shared_ptr<BasicBlock> &predecessor_to_remove) {
+    // clang-format off
+    predecessors.erase(
+        std::remove_if(predecessors.begin(), predecessors.end(),
+            [&](const std::weak_ptr<BasicBlock> &weak_predecessor) {
+                return weak_predecessor.expired() || weak_predecessor.lock() == predecessor_to_remove;
+            }),
+        predecessors.end()
+    );
+    // clang-format on
+}
+
+void BasicBlock::remove_self() {
+    for (const auto &instruction : instructions) {
+        //
+    }
+
+    for (const auto &weak_successor : successors) {
+        if (auto successor = weak_successor.lock()) {
+            successor->remove_predecessor(shared_from_this());
+        }
+    }
+
+    for (const auto &weak_predecessor : predecessors) {
+        if (auto predecessor = weak_predecessor.lock()) {
+            predecessor->remove_successor(shared_from_this());
+        }
+    }
+
+    successors.clear();
+    predecessors.clear();
+}
+
 std::string BasicBlock::to_string() const {
     std::string res = name + ":\n";
     for (const auto &ins : instructions) {

@@ -12,6 +12,7 @@ struct Config {
 
     std::string asm_path() const { return output_path + ".s"; }
     std::string llvm_ir_path() const { return output_path + ".ll"; }
+    std::string optimized_llvm_ir_path() const { return output_path + ".opt.ll"; }
 
     explicit Config() {
         input_path = "testcase.sysy";

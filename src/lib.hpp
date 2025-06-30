@@ -11,6 +11,7 @@
 #include "frontend/visitor.hpp"
 #include "ir/mod.hpp"
 #include "log.hpp"
+#include "optimization/optimization.h"
 
 inline int run(const Config &config) {
     logger::set_log_level(logger::LogLevel::INFO);  // TODO(Xingkun) make this inside Config
@@ -40,6 +41,13 @@ inline int run(const Config &config) {
 
     if (config.llvm_ir) {
         std::ofstream file(config.llvm_ir_path());
+        file << module->to_string();
+    }
+
+    optimization::RemoveUnreachableInstructions().run(module);
+
+    if (config.llvm_ir) {
+        std::ofstream file(config.optimized_llvm_ir_path());
         file << module->to_string();
     }
 
