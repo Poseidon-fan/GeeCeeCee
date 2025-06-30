@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "ir/mod.hpp"
 
 namespace opr::util {
@@ -6,7 +8,9 @@ void remove_value(const std::shared_ptr<ir::Value> &value) {
     for (const auto &weak_user : value->get_users_ref()) {
         if (auto user = weak_user.lock()) {
             auto &ops = user->get_operands_ref();
-            ops.erase(std::remove(ops.begin(), ops.end(), value), ops.end());
+            ops.erase(std::remove_if(
+                          ops.begin(), ops.end(), [&value](const std::shared_ptr<ir::Value> &v) { return v == value; }),
+                      ops.end());
         }
     }
     value->get_users_ref().clear();
@@ -16,13 +20,10 @@ void remove_value(const std::shared_ptr<ir::Value> &value) {
         for (auto &operand : user->get_operands_ref()) {
             if (operand) {
                 auto &us = operand->get_users_ref();
-                us.erase(std::remove_if(us.begin(),
-                                        us.end(),
-                                        [&user](const std::weak_ptr<ir::User> &w) {
-                                            auto s = w.lock();
-                                            return s == user;
-                                        }),
-                         us.end());
+                us.erase(
+                    std::remove_if(
+                        us.begin(), us.end(), [&user](const std::weak_ptr<ir::User> &w) { return w.lock() == user; }),
+                    us.end());
             }
         }
         user->get_operands_ref().clear();
