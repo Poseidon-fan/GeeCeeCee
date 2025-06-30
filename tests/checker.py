@@ -192,12 +192,14 @@ def main() -> None:
 
     # Function testing
     function_parser = subparser.add_parser("function", help="Function testing")
-    function_parser.add_argument("--compiler", "-c", type=Path, default=Path.cwd(), help="Compiler path")
+    function_parser.add_argument(
+        "--compiler", "-c", type=Path, default=Path("..") / "build" / "compiler", help="Compiler path"
+    )
     function_parser.add_argument(
         "--lib",
         "-l",
         type=Path,
-        default=Path.cwd() / "lib.ll",
+        default=Path("..") / "lib" / "lib.ll",
         help="LLVM library file path",
     )
     function_parser.add_argument(
