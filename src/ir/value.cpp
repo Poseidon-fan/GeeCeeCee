@@ -203,25 +203,22 @@ void BasicBlock::remove_predecessor(const std::shared_ptr<BasicBlock> &predecess
     // clang-format on
 }
 
-void BasicBlock::remove_self() {
-    for (const auto &instruction : instructions) {
-        //
+bool BasicBlock::is_immediate_dominator_of(const std::shared_ptr<BasicBlock> &basic_block) {
+    // strict dominance: dominator basic block must not be the dominated basic block itself
+    if (shared_from_this() == basic_block) {
+        return false;
     }
 
-    for (const auto &weak_successor : successors) {
-        if (auto successor = weak_successor.lock()) {
-            successor->remove_predecessor(shared_from_this());
+    // immediate dominance: dominator basic block must be directly dominated by dominated basic block
+    for (const auto &weak_dominated_basic_block : dominated) {
+        auto dominated_basic_block = weak_dominated_basic_block.lock();
+        if (dominated_basic_block != shared_from_this() && dominated_basic_block != basic_block &&
+            dominated_basic_block->dominates(basic_block)) {
+            return false;
         }
     }
 
-    for (const auto &weak_predecessor : predecessors) {
-        if (auto predecessor = weak_predecessor.lock()) {
-            predecessor->remove_successor(shared_from_this());
-        }
-    }
-
-    successors.clear();
-    predecessors.clear();
+    return true;
 }
 
 std::string BasicBlock::to_string() const {

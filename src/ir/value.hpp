@@ -1,12 +1,15 @@
 #ifndef GEECEECEE_IR_VALUE_HPP
 #define GEECEECEE_IR_VALUE_HPP
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdint>
+#include <functional>
 #include <iomanip>
 #include <ios>
 #include <list>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <sstream>
 #include <string>
@@ -17,6 +20,7 @@
 #include <vector>
 
 #include "type.hpp"
+#include "util.hpp"
 namespace ir {
 class Value;
 class User;
@@ -36,6 +40,7 @@ public:
     std::string get_name() { return name; }
     void set_name(std::string name) { this->name = std::move(name); }
     void set_type(const std::shared_ptr<Type> &type) { this->type = type; }
+    std::vector<std::weak_ptr<User>> &get_users_ref() { return users; }
 
 public:
     virtual std::string to_string() const = 0;
@@ -61,6 +66,7 @@ private:
 class User : public Value {
 public:
     void add_operand(std::shared_ptr<Value> operand);
+    std::vector<std::shared_ptr<Value>> &get_operands_ref() { return operands; }
 
 public:
     explicit User(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
@@ -87,6 +93,12 @@ public:
     [[nodiscard]] std::vector<std::shared_ptr<Argument>> &get_arguments() { return arguments; }
     void add_basic_blocks(std::vector<std::shared_ptr<BasicBlock>> &&basic_blocks) {
         this->basic_blocks.insert(this->basic_blocks.end(), basic_blocks.begin(), basic_blocks.end());
+    }
+    template <typename Func>
+    void for_each_block(Func &&f) {
+        for (auto block : basic_blocks) {
+            std::invoke(std::forward<Func>(f), block);
+        }
     }
 
     std::string to_string() const override;
@@ -161,28 +173,68 @@ public:
     }
     std::vector<std::shared_ptr<Instruction>> &get_instructions_ref() { return instructions; }
     std::vector<std::shared_ptr<Instruction>> get_instructions() { return instructions; }
+    std::weak_ptr<Function> get_parent_func() const { return parent_func; }
+
+    // control flow graph
     void set_successors(std::vector<std::weak_ptr<BasicBlock>> &&successors) {
         this->successors = std::move(successors);
     }
     std::vector<std::weak_ptr<BasicBlock>> &get_successors_ref() { return successors; }
     std::vector<std::weak_ptr<BasicBlock>> get_successors() { return successors; }
+    void remove_successor(const std::shared_ptr<BasicBlock> &successor_to_remove);
     void set_predecessors(std::vector<std::weak_ptr<BasicBlock>> &&predecessors) {
         this->predecessors = std::move(predecessors);
     }
     std::vector<std::weak_ptr<BasicBlock>> &get_predecessors_ref() { return predecessors; }
     std::vector<std::weak_ptr<BasicBlock>> get_predecessors() { return predecessors; }
-
-    void remove_successor(const std::shared_ptr<BasicBlock> &successor_to_remove);
     void remove_predecessor(const std::shared_ptr<BasicBlock> &predecessor_to_remove);
-    void remove_self();
+
+    // dominance
+    void set_dominated(std::vector<std::weak_ptr<BasicBlock>> &&dominated) { this->dominated = std::move(dominated); }
+    std::vector<std::weak_ptr<BasicBlock>> &get_dominated_ref() { return dominated; }
+    bool dominates(std::shared_ptr<BasicBlock> block) {
+        auto shared_dominated = to_shared_vector(dominated);
+        return std::find(shared_dominated.begin(), shared_dominated.end(), block) != shared_dominated.end();
+    }
+    void set_immediate_dominator(const std::weak_ptr<BasicBlock> &immediate_dominator) {
+        this->immediate_dominator = immediate_dominator;
+    }
+    std::weak_ptr<BasicBlock> get_immediate_dominator() const { return immediate_dominator; }
+    void set_immediate_dominated(std::vector<std::weak_ptr<BasicBlock>> &&immediate_dominated) {
+        this->immediate_dominated = std::move(immediate_dominated);
+    }
+    std::vector<std::weak_ptr<BasicBlock>> &get_immediate_dominated_ref() { return immediate_dominated; }
+    void set_dominance_depth(int depth) { dominance_depth = depth; }
+    int get_dominance_depth() const { return dominance_depth.value(); }
+    void set_dominance_frontier(std::vector<std::weak_ptr<BasicBlock>> &&dominance_frontier) {
+        this->dominance_frontier = std::move(dominance_frontier);
+    }
+    std::vector<std::weak_ptr<BasicBlock>> &get_dominance_frontier_ref() { return dominance_frontier; }
+    bool is_immediate_dominator_of(const std::shared_ptr<BasicBlock> &basic_block);
+
+    template <typename Func>
+    void for_each_instruction(Func &&f) {
+        for (auto instruction : instructions) {
+            std::invoke(std::forward<Func>(f), instruction);
+        }
+    }
 
     std::string to_string() const override;
 
 private:
     std::vector<std::shared_ptr<Instruction>> instructions;
+    std::weak_ptr<Function> parent_func;
+
+    // control flow graph
     std::vector<std::weak_ptr<BasicBlock>> successors;
     std::vector<std::weak_ptr<BasicBlock>> predecessors;
-    std::weak_ptr<Function> parent_func;
+
+    // dominance
+    std::vector<std::weak_ptr<BasicBlock>> dominated;
+    std::weak_ptr<BasicBlock> immediate_dominator;
+    std::vector<std::weak_ptr<BasicBlock>> immediate_dominated;
+    std::optional<int> dominance_depth;
+    std::vector<std::weak_ptr<BasicBlock>> dominance_frontier;
 };
 
 // LLVM Instruction, base class of all IR instructions

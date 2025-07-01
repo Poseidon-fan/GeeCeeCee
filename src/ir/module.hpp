@@ -2,21 +2,38 @@
 #define GEECEECEE_IR_MODULE_HPP
 
 #include <cstddef>
+#include <functional>
 #include <list>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "value.hpp"
 namespace ir {
 class Module {
 public:
-    void add_function(std::shared_ptr<Function> func) { functions.push_back(func); }
+    void add_function(const std::shared_ptr<Function> &func) { functions.push_back(func); }
     std::vector<std::shared_ptr<Function>> &get_functions_ref() { return functions; }
     std::vector<std::shared_ptr<Function>> get_functions() { return functions; }
 
     void add_global_variables(std::list<std::shared_ptr<GlobalVariable>> gvs) {
         global_variables.insert(global_variables.end(), gvs.begin(), gvs.end());
     }
+
+    template <typename Func>
+    void for_each_func(Func &&f) {
+        for (auto func : functions) {
+            std::invoke(std::forward<Func>(f), func);
+        }
+    }
+
+    template <typename Func>
+    void for_each_global_variable(Func &&f) {
+        for (auto gv : global_variables) {
+            std::invoke(std::forward<Func>(f), gv);
+        }
+    }
+
     std::string to_string() const {
         std::string str;
         for (const auto &gv : global_variables) {
