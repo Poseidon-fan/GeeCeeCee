@@ -8,14 +8,14 @@
 #include "opt_util.hpp"
 #include "util.hpp"
 namespace opt::pass {
-void RemoveUnreachableInstructions::run(ir::Module *module) const {
+void RemoveUnreachableInstructions::run(ir::Module *module) {
     logger::INFO("RemoveUnreachableInstructions::run");
 
     module->for_each_func([&](const auto &func) {
         func->for_each_block([&](const auto &basic_block) {
             bool reachable = true;
-            // 用临时 vector 存储需要保留的指令
             std::vector<std::shared_ptr<ir::Instruction>> new_instructions;
+            new_instructions.reserve(basic_block->get_instructions().size());
             basic_block->for_each_instruction([&](const auto &ins) {
                 if (!reachable) {
                     util::remove_value(ins);
@@ -32,7 +32,7 @@ void RemoveUnreachableInstructions::run(ir::Module *module) const {
     });
 }
 
-void ControlFlowGraphAnalyzation::run(ir::Module *module) const {
+void ControlFlowGraphAnalyzation::run(ir::Module *module) {
     logger::INFO("ControlFlowGraphAnalyzation::run");
 
     module->for_each_func([&](const auto &func) {
@@ -80,7 +80,7 @@ void ControlFlowGraphAnalyzation::run(ir::Module *module) const {
     });
 }
 
-void RemoveUnreachableBasicBlocks::run(ir::Module *module) const {
+void RemoveUnreachableBasicBlocks::run(ir::Module *module) {
     logger::INFO("RemoveUnreachableBasicBlocks::run");
 
     module->for_each_func([&](const auto &func) {
@@ -94,7 +94,7 @@ void RemoveUnreachableBasicBlocks::run(ir::Module *module) const {
         // remove unreachable basic blocks
         for (const auto &p : reachable_map) {
             if (!p.second) {
-                p.first->remove_self();
+                util::remove_value(p.first);
             }
         }
     });
@@ -119,7 +119,7 @@ void RemoveUnreachableBasicBlocks::check_reachable(
     }
 }
 
-void DominanceAnalyzation::run(ir::Module *module) const {
+void DominanceAnalyzation::run(ir::Module *module) {
     logger::INFO("DominanceAnalyzation::run");
 
     module->for_each_func([&](const auto &func) {
@@ -217,7 +217,7 @@ void DominanceAnalyzation::build_dominance_depth(std::shared_ptr<ir::BasicBlock>
     }
 }
 
-void Mem2Reg::run(ir::Module *module) const {
+void Mem2Reg::run(ir::Module *module) {
     logger::INFO("Mem2Reg::run");
 
     module->for_each_func([&](const auto &func) { auto &basic_blocks = func->get_basic_blocks_ref(); });

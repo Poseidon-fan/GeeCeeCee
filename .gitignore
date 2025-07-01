@@ -33,6 +33,7 @@
 
 # Build
 build/
+.cache/
 
 # VSCode
 .vscode/

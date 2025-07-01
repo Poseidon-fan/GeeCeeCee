@@ -10,13 +10,13 @@ class Pass;
 class Pass {
 public:
     virtual ~Pass() = default;
-    virtual void run(ir::Module *module) const = 0;
+    virtual void run(ir::Module *module) = 0;
 };
 
-#define COMMON_PASS(ClassName)                       \
-    class ClassName : public Pass {                  \
-    public:                                          \
-        void run(ir::Module *module) const override; \
+#define COMMON_PASS(ClassName)                 \
+    class ClassName : public Pass {            \
+    public:                                    \
+        void run(ir::Module *module) override; \
     }
 
 COMMON_PASS(RemoveUnreachableInstructions);
@@ -24,7 +24,7 @@ COMMON_PASS(ControlFlowGraphAnalyzation);
 
 class RemoveUnreachableBasicBlocks : public Pass {
 public:
-    void run(ir::Module *module) const override;
+    void run(ir::Module *module) override;
 
 private:
     static void check_reachable(const std::shared_ptr<ir::BasicBlock> &basic_block,
@@ -33,7 +33,7 @@ private:
 
 class DominanceAnalyzation : public Pass {
 public:
-    void run(ir::Module *module) const override;
+    void run(ir::Module *module) override;
 
 private:
     static void build_dominance(std::shared_ptr<ir::Function> func);
@@ -47,7 +47,7 @@ private:
 
 class Mem2Reg : public Pass {
 public:
-    void run(ir::Module *module) const override;
+    void run(ir::Module *module) override;
 };
 }  // namespace opt::pass
 

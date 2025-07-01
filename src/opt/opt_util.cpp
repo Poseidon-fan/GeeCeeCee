@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <memory>
 
 #include "ir/mod.hpp"
 
@@ -29,4 +30,23 @@ void remove_value(const std::shared_ptr<ir::Value> &value) {
         user->get_operands_ref().clear();
     }
 }
+
+void remove_value(const std::shared_ptr<ir::BasicBlock> &basic_block) {
+    for (const auto &instruction : basic_block->get_instructions_ref()) {
+        remove_value(instruction);
+    }
+    for (const auto &weak_successor : basic_block->get_successors_ref()) {
+        if (auto successor = weak_successor.lock()) {
+            successor->remove_predecessor(basic_block);
+        }
+    }
+    for (const auto &weak_predecessor : basic_block->get_predecessors_ref()) {
+        if (auto predecessor = weak_predecessor.lock()) {
+            predecessor->remove_successor(basic_block);
+        }
+    }
+    auto &basic_blocks = basic_block->get_parent_func().lock()->get_basic_blocks_ref();
+    basic_blocks.erase(std::remove(basic_blocks.begin(), basic_blocks.end(), basic_block), basic_blocks.end());
+}
+
 }  // namespace opt::util

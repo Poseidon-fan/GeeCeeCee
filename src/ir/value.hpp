@@ -173,6 +173,7 @@ public:
     }
     std::vector<std::shared_ptr<Instruction>> &get_instructions_ref() { return instructions; }
     std::vector<std::shared_ptr<Instruction>> get_instructions() { return instructions; }
+    std::weak_ptr<Function> get_parent_func() const { return parent_func; }
 
     // control flow graph
     void set_successors(std::vector<std::weak_ptr<BasicBlock>> &&successors) {
@@ -217,8 +218,6 @@ public:
             std::invoke(std::forward<Func>(f), instruction);
         }
     }
-
-    void remove_self();
 
     std::string to_string() const override;
 

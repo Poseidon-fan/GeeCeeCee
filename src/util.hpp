@@ -1,8 +1,11 @@
 #ifndef GEECEECEE_UTIL_HPP
 #define GEECEECEE_UTIL_HPP
 
+#include <algorithm>
 #include <charconv>
+#include <memory>
 #include <string_view>
+#include <vector>
 template <typename... Args>
 struct overloaded : Args... {  // NOLINT
     using Args::operator()...;
