@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <iomanip>
@@ -34,7 +33,7 @@ class Constant;
 
 // LLVM Value, base class of all IR values
 // all other IR values inherit from this class
-class Value : std::enable_shared_from_this<Value> {
+class Value {
 public:
     std::shared_ptr<Type> get_type() const { return type; }
     void add_user(std::shared_ptr<User> user);

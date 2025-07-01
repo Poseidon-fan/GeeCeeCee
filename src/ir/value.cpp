@@ -205,14 +205,14 @@ void BasicBlock::remove_predecessor(const std::shared_ptr<BasicBlock> &predecess
 
 bool BasicBlock::is_immediate_dominator_of(const std::shared_ptr<BasicBlock> &basic_block) {
     // strict dominance: dominator basic block must not be the dominated basic block itself
-    if (shared_from_this() == basic_block) {
+    if (this == basic_block.get()) {
         return false;
     }
 
     // immediate dominance: dominator basic block must be directly dominated by dominated basic block
     for (const auto &weak_dominated_basic_block : dominated) {
         auto dominated_basic_block = weak_dominated_basic_block.lock();
-        if (dominated_basic_block != shared_from_this() && dominated_basic_block != basic_block &&
+        if (dominated_basic_block.get() != this && dominated_basic_block != basic_block &&
             dominated_basic_block->dominates(basic_block)) {
             return false;
         }
