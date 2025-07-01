@@ -1,0 +1,58 @@
+#ifndef GEECEECEE_RV_TRANSLATOR_HPP
+#define GEECEECEE_RV_TRANSLATOR_HPP
+
+#pragma once
+#include <memory>
+#include <unordered_map>
+#include "../../ir/module.hpp"
+#include "../../ir/value.hpp"
+#include "rv_module.hpp"
+#include "rv_operand.hpp"
+
+namespace backend::riscv {
+
+class RVTranslator {
+public:
+    static RVModule::Ptr translate(ir::Module* ir_module);
+
+private:
+    explicit RVTranslator(ir::Module* ir_mod) : ir_module(ir_mod) {}
+    
+    RVModule::Ptr run();
+    void translate_function(std::shared_ptr<ir::Function> ir_func);
+    void translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVFunction::Ptr rv_func);
+    void translate_instruction(std::shared_ptr<ir::Instruction> ir_inst, RVBasicBlock::Ptr rv_bb);
+    
+    // 辅助方法
+    std::shared_ptr<RVOperand> get_operand(std::shared_ptr<ir::Value> ir_value);
+    std::shared_ptr<RVOperand> allocate_register();
+    std::string get_label_name(std::shared_ptr<ir::BasicBlock> bb);
+    
+    // 指令翻译方法
+    void translate_binary_op(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::Ptr bb);
+    void translate_store(std::shared_ptr<ir::Store> store, RVBasicBlock::Ptr bb);
+    void translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::Ptr bb);
+    void translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::Ptr bb);
+    void translate_br(std::shared_ptr<ir::Br> br, RVBasicBlock::Ptr bb);
+    void translate_ret(std::shared_ptr<ir::Ret> ret, RVBasicBlock::Ptr bb);
+    void translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::Ptr bb);
+    void translate_alloca(std::shared_ptr<ir::Alloca> alloca, RVBasicBlock::Ptr bb);
+    
+private:
+    ir::Module* ir_module;
+    RVModule::Ptr rv_module;
+    RVFunction::Ptr current_function;
+    
+    // 映射表
+    std::unordered_map<ir::Value*, std::shared_ptr<RVOperand>> value_to_operand;
+    std::unordered_map<ir::BasicBlock*, std::string> bb_to_label;
+    
+    // 寄存器分配
+    int next_temp_reg = 5;  // 从 t0(x5) 开始分配临时寄存器
+    int stack_offset = 0;   // 栈偏移
+};
+
+} // namespace backend::riscv
+
+#endif 
