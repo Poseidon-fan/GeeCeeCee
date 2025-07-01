@@ -2,6 +2,7 @@
 #include <memory>
 
 #include "ir/mod.hpp"
+#include "ir/value.hpp"
 
 namespace opt::util {
 void remove_value(const std::shared_ptr<ir::Value> &value) {
@@ -31,6 +32,8 @@ void remove_value(const std::shared_ptr<ir::Value> &value) {
     }
 }
 
+void remove_instruction(const std::shared_ptr<ir::Instruction> &instruction) { remove_value(instruction); }
+
 void remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
     for (const auto &instruction : basic_block->get_instructions_ref()) {
         remove_value(instruction);
@@ -47,6 +50,42 @@ void remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
     }
     auto &basic_blocks = basic_block->get_parent_func().lock()->get_basic_blocks_ref();
     basic_blocks.erase(std::remove(basic_blocks.begin(), basic_blocks.end(), basic_block), basic_blocks.end());
+}
+
+void substitude_operand(std::shared_ptr<ir::User> user, size_t pos, std::shared_ptr<ir::Value> new_operand) {
+    auto &old_operand = user->get_operands_ref()[pos];
+    auto &users = old_operand->get_users_ref();
+
+    // remove user in old operand's users
+    users.erase(std::remove_if(
+                    users.begin(), users.end(), [&user](const std::weak_ptr<ir::User> &w) { return w.lock() == user; }),
+                users.end());
+    // set new opernad
+    user->get_operands_ref()[pos] = new_operand;
+    // add user to new operand's users
+    new_operand->add_user(user);
+}
+
+void substitude_operand(std::shared_ptr<ir::User> user,
+                        std::shared_ptr<ir::Value> old_operand,
+                        std::shared_ptr<ir::Value> new_operand) {
+    for (size_t i = 0; i < user->get_operands_ref().size(); i++) {
+        if (user->get_operands_ref()[i] == old_operand) {
+            substitude_operand(user, i, new_operand);
+        }
+    }
+}
+
+inline void substitude(const std::shared_ptr<ir::Value> &cur, const std::shared_ptr<ir::Value> &target) {
+    if (cur == target) return;
+    if (target->get_users_ref().empty()) {
+        cur->swap_users(target);
+        return;
+    }
+    for (const auto &weak_user : cur->get_users_ref()) {
+        substitude_operand(weak_user.lock(), cur, target);
+    }
+    assert(cur->get_users_ref().empty());
 }
 
 }  // namespace opt::util

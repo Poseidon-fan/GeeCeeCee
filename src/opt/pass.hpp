@@ -21,6 +21,7 @@ public:
 
 COMMON_PASS(RemoveUnreachableInstructions);
 COMMON_PASS(ControlFlowGraphAnalyzation);
+COMMON_PASS(ConstFold);
 
 class RemoveUnreachableBasicBlocks : public Pass {
 public:

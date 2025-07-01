@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <iomanip>
@@ -33,7 +34,7 @@ class Constant;
 
 // LLVM Value, base class of all IR values
 // all other IR values inherit from this class
-class Value {
+class Value : std::enable_shared_from_this<Value> {
 public:
     std::shared_ptr<Type> get_type() const { return type; }
     void add_user(std::shared_ptr<User> user);
@@ -41,6 +42,7 @@ public:
     void set_name(std::string name) { this->name = std::move(name); }
     void set_type(const std::shared_ptr<Type> &type) { this->type = type; }
     std::vector<std::weak_ptr<User>> &get_users_ref() { return users; }
+    inline void swap_users(std::shared_ptr<Value> other) { std::swap(users, other->users); }
 
 public:
     virtual std::string to_string() const = 0;
@@ -164,7 +166,7 @@ private:
 };
 
 // LLVM BasicBlock
-class BasicBlock : public Value, public std::enable_shared_from_this<BasicBlock> {
+class BasicBlock : public Value {
 public:
     explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
         : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
@@ -262,6 +264,7 @@ public:
     // clang-format on
     friend std::ostream &operator<<(std::ostream &os, const InstructionType &type);
     InstructionType get_ins_type() const { return ins_type; }
+    std::weak_ptr<BasicBlock> get_parent_block() const { return parent_block; }
 
 protected:
     explicit Instruction(const std::shared_ptr<Type> &type,
