@@ -42,6 +42,7 @@ private:
     static void build_reachable(std::vector<std::shared_ptr<ir::BasicBlock>> &reachable,
                                 const std::shared_ptr<ir::BasicBlock> &root,
                                 const std::shared_ptr<ir::BasicBlock> &dominator);
+    static void build_dominance_depth(std::shared_ptr<ir::BasicBlock> root, int current_depth);
 };
 
 class Mem2Reg : public Pass {

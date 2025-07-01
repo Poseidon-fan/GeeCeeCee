@@ -5,6 +5,7 @@
 
 #include "ir/instruction.hpp"
 #include "log.hpp"
+#include "opt_util.hpp"
 #include "util.hpp"
 namespace opt::pass {
 void RemoveUnreachableInstructions::run(ir::Module *module) const {
@@ -17,7 +18,7 @@ void RemoveUnreachableInstructions::run(ir::Module *module) const {
             std::vector<std::shared_ptr<ir::Instruction>> new_instructions;
             basic_block->for_each_instruction([&](const auto &ins) {
                 if (!reachable) {
-                    // TODO: remove
+                    util::remove_value(ins);
                     return;
                 }
                 new_instructions.push_back(ins);
@@ -150,17 +151,44 @@ void DominanceAnalyzation::build_immediate_dominance(std::shared_ptr<ir::Functio
     std::unordered_map<std::shared_ptr<ir::BasicBlock>, std::vector<std::shared_ptr<ir::BasicBlock>>>
         immediate_dominated_map;
 
-    func->for_each_block([&](const auto &dominator) {
+    for (const auto &dominator : func->get_basic_blocks_ref()) {
         for (const auto &weak_dominated : dominator->get_dominated_ref()) {
-            if (std::shared_ptr<ir::BasicBlock> dominated = weak_dominated.lock()) {
+            std::shared_ptr<ir::BasicBlock> dominated = weak_dominated.lock();
+            if (dominator->is_immediate_dominator_of(dominated)) {
+                immediate_dominator_map[dominated] = dominator;
+                immediate_dominated_map[dominator].push_back(dominated);
             }
         }
-    });
+    }
 
-    func->for_each_block([&](const auto &basic_block) {
+    for (const auto &basic_block : func->get_basic_blocks_ref()) {
         basic_block->set_immediate_dominator(immediate_dominator_map[basic_block]);
         basic_block->set_immediate_dominated(to_weak_vector(immediate_dominated_map[basic_block]));
-    });
+    }
+
+    build_dominance_depth(func->get_basic_blocks().at(0), 0);
+}
+
+void DominanceAnalyzation::build_dominance_frontier(std::shared_ptr<ir::Function> func) {
+    std::unordered_map<std::shared_ptr<ir::BasicBlock>, std::vector<std::shared_ptr<ir::BasicBlock>>>
+        dominance_frontier_map;
+
+    for (const auto &basic_block : func->get_basic_blocks_ref()) {
+        for (const auto &weak_successor : basic_block->get_successors_ref()) {
+            auto successor = weak_successor.lock();
+            auto predecessor = basic_block;
+
+            // predecessor dominates the predecessor of successor and does not strictly dominate successor
+            while (!predecessor->dominates(successor) || predecessor == successor) {
+                dominance_frontier_map[predecessor].push_back(successor);
+                predecessor = predecessor->get_immediate_dominator().lock();
+            }
+        }
+    }
+
+    for (const auto &basic_block : func->get_basic_blocks_ref()) {
+        basic_block->set_dominance_frontier(to_weak_vector(dominance_frontier_map[basic_block]));
+    }
 }
 
 void DominanceAnalyzation::build_reachable(std::vector<std::shared_ptr<ir::BasicBlock>> &reachable,
@@ -178,6 +206,14 @@ void DominanceAnalyzation::build_reachable(std::vector<std::shared_ptr<ir::Basic
                 build_reachable(reachable, successor, dominator);
             }
         }
+    }
+}
+
+void DominanceAnalyzation::build_dominance_depth(std::shared_ptr<ir::BasicBlock> root, int current_depth) {
+    root->set_dominance_depth(current_depth);
+
+    for (const std::weak_ptr<ir::BasicBlock> &immediate_dominated : root->get_immediate_dominated_ref()) {
+        build_dominance_depth(immediate_dominated.lock(), current_depth + 1);
     }
 }
 

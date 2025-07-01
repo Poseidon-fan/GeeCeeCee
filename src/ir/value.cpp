@@ -7,6 +7,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "opt/opt_util.hpp"
 #include "type.hpp"
 namespace ir {
 
@@ -203,9 +204,27 @@ void BasicBlock::remove_predecessor(const std::shared_ptr<BasicBlock> &predecess
     // clang-format on
 }
 
+bool BasicBlock::is_immediate_dominator_of(const std::shared_ptr<BasicBlock> &basic_block) {
+    // strict dominance: dominator basic block must not be the dominated basic block itself
+    if (shared_from_this() == basic_block) {
+        return false;
+    }
+
+    // immediate dominance: dominator basic block must be directly dominated by dominated basic block
+    for (const auto &weak_dominated_basic_block : dominated) {
+        auto dominated_basic_block = weak_dominated_basic_block.lock();
+        if (dominated_basic_block != shared_from_this() && dominated_basic_block != basic_block &&
+            dominated_basic_block->dominates(basic_block)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 void BasicBlock::remove_self() {
     for (const auto &instruction : instructions) {
-        // TODO: remove instructions
+        opt::util::remove_value(instruction);
     }
 
     // remove from the successors' predecessors

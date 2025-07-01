@@ -2,7 +2,7 @@
 
 #include "ir/mod.hpp"
 
-namespace opr::util {
+namespace opt::util {
 void remove_value(const std::shared_ptr<ir::Value> &value) {
     // remove from all users' operands
     for (const auto &weak_user : value->get_users_ref()) {
@@ -29,4 +29,4 @@ void remove_value(const std::shared_ptr<ir::Value> &value) {
         user->get_operands_ref().clear();
     }
 }
-}  // namespace opr::util
+}  // namespace opt::util

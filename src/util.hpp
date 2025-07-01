@@ -32,4 +32,16 @@ std::vector<std::weak_ptr<T>> to_weak_vector(const std::vector<std::shared_ptr<T
     return weak_vec;
 }
 
+template <typename T>
+std::vector<std::shared_ptr<T>> to_shared_vector(const std::vector<std::weak_ptr<T>> &weak_vec) {
+    std::vector<std::shared_ptr<T>> shared_vec;
+    shared_vec.reserve(weak_vec.size());
+
+    std::transform(weak_vec.cbegin(), weak_vec.cend(), std::back_inserter(shared_vec), [](const std::weak_ptr<T> &wp) {
+        return wp.lock();
+    });
+
+    return shared_vec;
+}
+
 #endif
