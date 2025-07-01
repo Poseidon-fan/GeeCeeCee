@@ -47,7 +47,7 @@ inline int run(const Config &config) {
     opt::pass::RemoveUnreachableInstructions().run(module);
     opt::pass::ControlFlowGraphAnalyzation().run(module);
     opt::pass::RemoveUnreachableBasicBlocks().run(module);
-    opt::pass::DominanceAnalyzation().run(module);
+    // opt::pass::DominanceAnalyzation().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());

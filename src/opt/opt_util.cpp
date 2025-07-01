@@ -31,7 +31,7 @@ void remove_value(const std::shared_ptr<ir::Value> &value) {
     }
 }
 
-void remove_value(const std::shared_ptr<ir::BasicBlock> &basic_block) {
+void remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
     for (const auto &instruction : basic_block->get_instructions_ref()) {
         remove_value(instruction);
     }

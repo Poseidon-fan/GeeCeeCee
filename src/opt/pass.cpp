@@ -7,6 +7,7 @@
 #include "log.hpp"
 #include "opt_util.hpp"
 #include "util.hpp"
+
 namespace opt::pass {
 void RemoveUnreachableInstructions::run(ir::Module *module) {
     logger::INFO("RemoveUnreachableInstructions::run");
@@ -94,7 +95,7 @@ void RemoveUnreachableBasicBlocks::run(ir::Module *module) {
         // remove unreachable basic blocks
         for (const auto &p : reachable_map) {
             if (!p.second) {
-                util::remove_value(p.first);
+                util::remove_basic_block(p.first);
             }
         }
     });
