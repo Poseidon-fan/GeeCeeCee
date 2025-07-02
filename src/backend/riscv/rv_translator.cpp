@@ -38,7 +38,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     auto entry_bb = current_function->new_block(get_label_name(ir_func->get_basic_blocks().front()));
     int int_arg_idx = 0;
     int float_arg_idx = 0;
-    for (auto& arg : ir_func->get_args()) {
+    for (auto& arg : ir_func->get_arguments()) {
         if (arg->get_type()->is_float_ty()) {
             if (float_arg_idx < 8) {
                 auto freg = allocate_fregister();
@@ -389,7 +389,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
 }
 
 void RVTranslator::translate_alloca(std::shared_ptr<ir::Alloca> alloca, RVBasicBlock::Ptr bb) {
-    auto alloca_ty = alloca->get_alloca_type();
+    auto alloca_ty = alloca->get_type();
     int size = 0;
     if (alloca_ty->is_integer_ty() || alloca_ty->is_float_ty() || alloca_ty->is_pointer_ty()) {
         size = 4; // Assuming 32-bit architecture

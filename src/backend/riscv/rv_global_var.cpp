@@ -5,7 +5,7 @@
 namespace {
 // Helper to print constants
 void print_constant(ir::Constant* constant, std::string& out) {
-    if (auto fp_val = dynamic_cast<ir::ConstantFP*>(constant)) {
+    if (auto fp_val = dynamic_cast<ir::ConstantFloat*>(constant)) {
         float f_val = fp_val->get_val();
         int i_val;
         std::memcpy(&i_val, &f_val, sizeof(int));
@@ -13,7 +13,7 @@ void print_constant(ir::Constant* constant, std::string& out) {
     } else if (auto int_val = dynamic_cast<ir::ConstantInt*>(constant)) {
         out += "\t.word\t" + std::to_string(int_val->get_val()) + "\n";
     } else if (auto arr_val = dynamic_cast<ir::ConstantArray*>(constant)) {
-        for (const auto& elem : arr_val->get_operands()) {
+        for (const auto& elem : arr_val->get_vals()) { // todo:check
             print_constant(dynamic_cast<ir::Constant*>(elem.get()), out);
         }
     }

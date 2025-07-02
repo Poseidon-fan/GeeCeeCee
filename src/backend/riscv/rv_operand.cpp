@@ -1,9 +1,12 @@
 #include "rv_operand.hpp"
+
 #include <array>
-#include <utility>
-#include "rv_instruction.hpp"
-#include "ir/value.hpp"
 #include <cstring>
+#include <utility>
+
+#include "ir/value.hpp"
+#include "rv_global_var.hpp"
+#include "rv_instruction.hpp"
 
 namespace backend::riscv {
 
@@ -40,9 +43,11 @@ void RVRegister::add_use(const std::shared_ptr<RVInstruction>& inst) {
 }
 
 void RVRegister::remove_use(const std::shared_ptr<RVInstruction>& inst) {
-    std::erase_if(uses, [&](const std::weak_ptr<RVInstruction>& weak_inst) {
-        return weak_inst.expired() || weak_inst.lock() == inst;
-    });
+    auto it = std::remove_if(uses.begin(), uses.end(), // todo:check
+        [&](const std::weak_ptr<RVInstruction>& weak_inst) {
+            return weak_inst.expired() || weak_inst.lock() == inst;
+        });
+    uses.erase(it, uses.end());
 }
 
 /* -------- Immediate -------- */
@@ -59,23 +64,24 @@ RVLabel::Ptr RVLabel::create(std::string name) {
     return Ptr(new RVLabel(std::move(name)));
 }
 
-std::string RiscvGlobalVariable::printAsm() const {
-    std::string ret = "";
-    auto init = dynamic_cast<ConstantData*>(gv->getOperand(0));
-    if (init->isZoreinit()) {
-        ret += ".zero\t4\n";
-    } else {
-        if (gv->getValueType()->isFloatTy()) {
-            auto f_val = dynamic_cast<ConstantFP *>(gv->getOperand(0))->getVal();
-            int i_val;
-            memcpy(&i_val, &f_val, sizeof(int));
-            ret += ".word\t" + std::to_string(i_val) + "\n";
-        } else {
-            ret += ".word\t" + std::to_string(init->getVal()) + "\n";
-        }
-    }
-    return ret;
-}
+// 报错
+// std::string RVGlobalVar::printAsm() const {
+//     std::string ret = "";
+//     auto init = dynamic_cast<ConstantData*>(gv->getOperand(0));
+//     if (init->isZoreinit()) {
+//         ret += ".zero\t4\n";
+//     } else {
+//         if (gv->getValueType()->isFloatTy()) {
+//             auto f_val = dynamic_cast<ConstantFP *>(gv->getOperand(0))->getVal();
+//             int i_val;
+//             memcpy(&i_val, &f_val, sizeof(int));
+//             ret += ".word\t" + std::to_string(i_val) + "\n";
+//         } else {
+//             ret += ".word\t" + std::to_string(init->getVal()) + "\n";
+//         }
+//     }
+//     return ret;
+// }
 
 /* -------- Symbol Address Parts -------- */
 RVHi::Ptr RVHi::create(std::string name) {

@@ -20,6 +20,14 @@ public:
         global_variables.insert(global_variables.end(), gvs.begin(), gvs.end());
     }
 
+    std::vector<std::shared_ptr<GlobalVariable>>& get_global_variables_ref() {
+        return global_variables;
+    }
+
+    const std::vector<std::shared_ptr<GlobalVariable>>& get_global_variables() const {
+        return global_variables;
+    }
+
     template <typename Func>
     void for_each_func(Func &&f) {
         for (auto func : functions) {
