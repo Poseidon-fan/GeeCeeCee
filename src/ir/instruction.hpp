@@ -159,7 +159,9 @@ public:
     [[nodiscard]] static std::shared_ptr<Alloca> create(const std::shared_ptr<BasicBlock> &parent_block,
                                                         const std::shared_ptr<Type> &content_type,
                                                         std::string name = "");
-
+    std::shared_ptr<Type> get_content_type() const {
+        return std::dynamic_pointer_cast<PointerType>(type)->get_reference_type();
+    }
     std::string to_string() const override;
 
 private:
@@ -293,6 +295,20 @@ private:
         : Instruction(VoidType::get(), InstructionType::MEMSET, parent_block, name), val(val), size(size) {}
     int val;
     int size;
+};
+
+class Phi : public Instruction {
+public:
+    [[nodiscard]] static std::shared_ptr<Phi> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                     const std::shared_ptr<Type> &type,
+                                                     std::string name = "");
+    std::string to_string() const override;
+
+private:
+    explicit Phi(const std::shared_ptr<BasicBlock> &parent_block,
+                 const std::shared_ptr<Type> &type,
+                 std::string name = "")
+        : Instruction(type, InstructionType::PHI, parent_block, name) {}
 };
 
 }  // namespace ir
