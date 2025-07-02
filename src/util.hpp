@@ -47,4 +47,9 @@ std::vector<std::shared_ptr<T>> to_shared_vector(const std::vector<std::weak_ptr
     return shared_vec;
 }
 
+template <typename Container, typename T>
+bool contains(const Container &container, const T &value) {
+    return std::find(container.begin(), container.end(), value) != container.end();
+}
+
 #endif
