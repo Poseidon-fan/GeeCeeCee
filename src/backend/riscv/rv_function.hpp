@@ -10,6 +10,8 @@
 
 namespace backend::riscv {
 
+class RVVirtualRegister; // Forward declaration
+
 class RVFunction {
 public:
     using Ptr = std::shared_ptr<RVFunction>;
@@ -24,12 +26,17 @@ public:
     int alloc_stack(int size);
     int get_stack_size() const { return stack_size; }
 
+    // Virtual register management
+    void add_virtual_register(std::shared_ptr<RVVirtualRegister> vir_reg);
+    const std::vector<std::shared_ptr<RVVirtualRegister>>& get_virtual_registers() const { return virtual_registers; }
+
 private:
     explicit RVFunction(std::string name);
 
     std::string name;
     std::list<RVBasicBlock::Ptr> blocks;
     int stack_size = 0;
+    std::vector<std::shared_ptr<RVVirtualRegister>> virtual_registers;
 };
 
 } // namespace backend::riscv

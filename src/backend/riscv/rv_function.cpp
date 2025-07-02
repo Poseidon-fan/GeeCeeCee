@@ -1,6 +1,7 @@
 #include "rv_function.hpp"
 #include "rv_instruction.hpp"
 #include "rv_operand.hpp"
+#include "rv_reg_info.hpp"
 #include <utility>
 
 namespace backend::riscv {
@@ -23,7 +24,8 @@ std::string RVFunction::to_string() const {
     ret += name + ":\n";
 
     // Prologue
-    auto sp = RVRegister::create(2);
+    auto sp = reg_info::get_sp();
+    auto ra = reg_info::get_ra();
     // 16-byte alignment
     int real_stack_size = (stack_size + 15) / 16 * 16;
     if (real_stack_size > 0) {
@@ -44,6 +46,10 @@ int RVFunction::alloc_stack(int size) {
     int old_size = stack_size;
     stack_size += size;
     return old_size;
+}
+
+void RVFunction::add_virtual_register(std::shared_ptr<RVVirtualRegister> vir_reg) {
+    virtual_registers.push_back(std::move(vir_reg));
 }
 
 } // namespace backend::riscv 
