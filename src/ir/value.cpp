@@ -24,7 +24,15 @@ void Value::add_user(std::shared_ptr<User> user) {
     }
 }
 
-void User::add_operand(std::shared_ptr<Value> operand) { operands.push_back(operand); }
+void Value::remove_user(const std::shared_ptr<User> &user) {
+    users.erase(std::remove_if(users.begin(),
+                               users.end(),
+                               [&user](const std::weak_ptr<User> &u) {
+                                   auto locked = u.lock();
+                                   return !locked || locked == user;
+                               }),
+                users.end());
+}
 
 using InstructionType = Instruction::InstructionType;
 const std::unordered_map<InstructionType, std::string> BINARY_INS_TYPE_TO_STRING_MAP = {
@@ -112,7 +120,6 @@ std::shared_ptr<Function> Function::stoptime =
 }  // namespace ir
 
 namespace ir {
-void Function::add_basic_block(const std::shared_ptr<BasicBlock> &basic_block) { basic_blocks.push_back(basic_block); }
 
 std::string Function::to_string() const {
     std::string res = "define ";

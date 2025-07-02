@@ -31,6 +31,9 @@ class BasicBlock;
 class Instruction;
 class Constant;
 
+using BasicBlockNode = std::list<std::shared_ptr<BasicBlock>>::iterator;
+using InstructionNode = std::list<std::shared_ptr<Instruction>>::iterator;
+
 // LLVM Value, base class of all IR values
 // all other IR values inherit from this class
 class Value {
@@ -42,6 +45,7 @@ public:
     void set_type(const std::shared_ptr<Type> &type) { this->type = type; }
     std::vector<std::weak_ptr<User>> &get_users_ref() { return users; }
     inline void swap_users(std::shared_ptr<Value> other) { std::swap(users, other->users); }
+    void remove_user(const std::shared_ptr<User> &user);
 
 public:
     virtual std::string to_string() const = 0;
@@ -66,7 +70,7 @@ private:
 // LLVM User, base class of all IR users
 class User : public Value {
 public:
-    void add_operand(std::shared_ptr<Value> operand);
+    void add_operand(std::shared_ptr<Value> operand) { operands.push_back(operand); }
     std::vector<std::shared_ptr<Value>> &get_operands_ref() { return operands; }
 
 public:
@@ -81,19 +85,19 @@ protected:
 class Function : public Value {
 public:
     Function(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
-    void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block);
+    void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block) { basic_blocks.push_back(basic_block); }
     void set_arguments(std::vector<std::shared_ptr<Argument>> &&arguments) { this->arguments = arguments; }
-    std::vector<std::shared_ptr<BasicBlock>> &get_basic_blocks_ref() { return basic_blocks; }
-    std::vector<std::shared_ptr<BasicBlock>> get_basic_blocks() { return basic_blocks; }
+    std::list<std::shared_ptr<BasicBlock>> &get_basic_blocks_ref() { return basic_blocks; }
+    std::list<std::shared_ptr<BasicBlock>> get_basic_blocks() { return basic_blocks; }
     [[nodiscard]] std::shared_ptr<Type> get_return_type() const {
         return std::dynamic_pointer_cast<FunctionType>(type)->get_return_type();
     }
     [[nodiscard]] std::vector<std::shared_ptr<Type>> get_param_types() const {
         return std::dynamic_pointer_cast<FunctionType>(type)->get_param_types();
     }
-    [[nodiscard]] std::vector<std::shared_ptr<Argument>> &get_arguments() { return arguments; }
-    void add_basic_blocks(std::vector<std::shared_ptr<BasicBlock>> &&basic_blocks) {
-        this->basic_blocks.insert(this->basic_blocks.end(), basic_blocks.begin(), basic_blocks.end());
+    [[nodiscard]] std::vector<std::shared_ptr<Argument>> &get_arguments_ref() { return arguments; }
+    void add_basic_blocks(std::list<std::shared_ptr<BasicBlock>> &&basic_blocks) {
+        this->basic_blocks.splice(this->basic_blocks.end(), std::move(basic_blocks));
     }
     template <typename Func>
     void for_each_block(Func &&f) {
@@ -130,7 +134,7 @@ public:
 
 private:
     std::vector<std::shared_ptr<Argument>> arguments;
-    std::vector<std::shared_ptr<BasicBlock>> basic_blocks;
+    std::list<std::shared_ptr<BasicBlock>> basic_blocks;
 };
 
 // LLVM GlobalVariable
@@ -169,11 +173,11 @@ class BasicBlock : public Value {
 public:
     explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
         : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
-    void add_instructions(std::list<std::shared_ptr<Instruction>> instructions) {
-        this->instructions.insert(this->instructions.end(), instructions.begin(), instructions.end());
+    void add_instructions(std::list<std::shared_ptr<Instruction>> &&instructions) {
+        this->instructions.splice(this->instructions.end(), std::move(instructions));
     }
-    std::vector<std::shared_ptr<Instruction>> &get_instructions_ref() { return instructions; }
-    std::vector<std::shared_ptr<Instruction>> get_instructions() { return instructions; }
+    std::list<std::shared_ptr<Instruction>> &get_instructions_ref() { return instructions; }
+    std::list<std::shared_ptr<Instruction>> get_instructions() { return instructions; }
     std::weak_ptr<Function> get_parent_func() const { return parent_func; }
 
     // control flow graph
@@ -222,8 +226,11 @@ public:
 
     std::string to_string() const override;
 
+public:
+    BasicBlockNode node{};
+
 private:
-    std::vector<std::shared_ptr<Instruction>> instructions;
+    std::list<std::shared_ptr<Instruction>> instructions;
     std::weak_ptr<Function> parent_func;
 
     // control flow graph
@@ -264,6 +271,9 @@ public:
     friend std::ostream &operator<<(std::ostream &os, const InstructionType &type);
     InstructionType get_ins_type() const { return ins_type; }
     std::weak_ptr<BasicBlock> get_parent_block() const { return parent_block; }
+
+public:
+    InstructionNode node{};
 
 protected:
     explicit Instruction(const std::shared_ptr<Type> &type,
