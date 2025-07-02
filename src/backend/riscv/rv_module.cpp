@@ -11,14 +11,52 @@ RVFunction::Ptr RVModule::new_function(const std::string& name) {
 std::string RVModule::emit() const {
     std::string output;
     
-    // 生成汇编头部
-    output += ".text\n";
-    output += ".global _start\n\n";
-    
-    // 生成所有函数
-    for (const auto& [name, func] : functions) {
-        output += func->to_string();
+    // 生成.data段
+    if (!data_variables.empty()) {
+        output += ".data\n";
+        output += "\t.align 2\n";
+        for (const auto& gv : data_variables) {
+            output += gv->printAsm();
+        }
         output += "\n";
+    }
+
+    // 生成.bss段
+    if (!bss_variables.empty()) {
+        output += ".bss\n";
+        output += "\t.align 2\n";
+        for (const auto& gv : bss_variables) {
+            output += gv->printAsm();
+        }
+        output += "\n";
+    }
+
+    // 生成浮点常量数据段
+    if (!float_constants.empty()) {
+        output += ".section .rodata\n";
+        output += "\t.align 2\n";
+        for (const auto& [val, f_const] : float_constants) {
+            output += f_const->printAsm();
+        }
+        output += "\n";
+    }
+
+    // 生成.text段
+    output += ".text\n";
+    output += "\t.align 2\n";
+    
+    // 优先生成main函数
+    if (functions.count("main")) {
+        output += functions.at("main")->to_string();
+        output += "\n";
+    }
+
+    // 生成其他函数
+    for (const auto& [name, func] : functions) {
+        if (name != "main") {
+            output += func->to_string();
+            output += "\n";
+        }
     }
     
     return output;
@@ -34,6 +72,22 @@ RVFunction::Ptr RVModule::get_function(const std::string& name) const {
 
 const std::unordered_map<std::string, RVFunction::Ptr>& RVModule::get_functions() const {
     return functions;
+}
+
+void RVModule::add_global_variable(const RVGlobalVar::Ptr& var) {
+    if (var->is_zero_initialized()) {
+        bss_variables.push_back(var);
+    } else {
+        data_variables.push_back(var);
+    }
+}
+
+RVConstFloat::Ptr RVModule::get_or_create_float_const(float val) {
+    if (float_constants.find(val) == float_constants.end()) {
+        auto name = ".LCF" + std::to_string(float_constants.size());
+        float_constants[val] = RVConstFloat::create(val, name);
+    }
+    return float_constants[val];
 }
 
 } // namespace backend::riscv 
