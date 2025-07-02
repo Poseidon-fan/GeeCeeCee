@@ -7,8 +7,8 @@
 #include <vector>
 #include <unordered_map>
 #include "rv_function.hpp"
-// #include "rv_global_variable.hpp"
-// #include "rv_const_float.hpp"
+#include "rv_const_float.hpp"
+#include "rv_global_var.hpp"
 
 namespace backend::riscv {
 
@@ -19,17 +19,17 @@ public:
     RVFunction::Ptr new_function(const std::string& name);
     std::string     emit() const;   // 生成完整 .S 文本
 
-    // void add_data_var(const RVGlobalVariable::Ptr& var);
-    // void add_bss_var(const RVGlobalVariable::Ptr& var);
+    void add_global_variable(const RVGlobalVar::Ptr& var);
+    RVConstFloat::Ptr get_or_create_float_const(float val);
 
     RVFunction::Ptr get_function(const std::string& name) const;
     const std::unordered_map<std::string, RVFunction::Ptr>& get_functions() const;
 
 private:
-    // std::vector<RVGlobalVariable::Ptr> data_global_variables;
-    // std::vector<RVGlobalVariable::Ptr> bss_global_variables;
+    std::vector<RVGlobalVar::Ptr> data_variables;
+    std::vector<RVGlobalVar::Ptr> bss_variables;
     std::unordered_map<std::string, RVFunction::Ptr> functions;
-    // std::unordered_map<float, RVConstFloat::Ptr> float_constants;
+    std::unordered_map<float, RVConstFloat::Ptr> float_constants;
 };
 
 } // namespace backend::riscv

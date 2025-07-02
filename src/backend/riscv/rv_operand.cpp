@@ -1,5 +1,9 @@
 #include "rv_operand.hpp"
 #include <array>
+#include <utility>
+#include "rv_instruction.hpp"
+#include "ir/value.hpp"
+#include <cstring>
 
 namespace backend::riscv {
 
@@ -16,7 +20,8 @@ RVRegister::Ptr RVRegister::create(int phys_id, std::string alias) {
     return Ptr(new RVRegister(phys_id, std::move(alias)));
 }
 
-RVRegister::RVRegister(int id, std::string alias) : phys_id(id), nick(std::move(alias)) {}
+RVRegister::RVRegister(int id, std::string alias)
+    : phys_id(id), nick(std::move(alias)) {}
 
 std::string RVRegister::to_string() const {
     if (!nick.empty()) {
@@ -28,6 +33,16 @@ std::string RVRegister::to_string() const {
     }
     
     return "x" + std::to_string(phys_id);
+}
+
+void RVRegister::add_use(const std::shared_ptr<RVInstruction>& inst) {
+    uses.emplace_back(inst);
+}
+
+void RVRegister::remove_use(const std::shared_ptr<RVInstruction>& inst) {
+    std::erase_if(uses, [&](const std::weak_ptr<RVInstruction>& weak_inst) {
+        return weak_inst.expired() || weak_inst.lock() == inst;
+    });
 }
 
 /* -------- Immediate -------- */
@@ -42,6 +57,50 @@ std::string RVImmediate::to_string() const {
 /* -------- Label -------- */
 RVLabel::Ptr RVLabel::create(std::string name) {
     return Ptr(new RVLabel(std::move(name)));
+}
+
+std::string RiscvGlobalVariable::printAsm() const {
+    std::string ret = "";
+    auto init = dynamic_cast<ConstantData*>(gv->getOperand(0));
+    if (init->isZoreinit()) {
+        ret += ".zero\t4\n";
+    } else {
+        if (gv->getValueType()->isFloatTy()) {
+            auto f_val = dynamic_cast<ConstantFP *>(gv->getOperand(0))->getVal();
+            int i_val;
+            memcpy(&i_val, &f_val, sizeof(int));
+            ret += ".word\t" + std::to_string(i_val) + "\n";
+        } else {
+            ret += ".word\t" + std::to_string(init->getVal()) + "\n";
+        }
+    }
+    return ret;
+}
+
+/* -------- Symbol Address Parts -------- */
+RVHi::Ptr RVHi::create(std::string name) {
+    return Ptr(new RVHi(std::move(name)));
+}
+
+std::string RVHi::to_string() const {
+    return "%hi(" + name + ")";
+}
+
+RVLo::Ptr RVLo::create(std::string name) {
+    return Ptr(new RVLo(std::move(name)));
+}
+
+std::string RVLo::to_string() const {
+    return "%lo(" + name + ")";
+}
+
+/* -------- Stack Location -------- */
+RVStk::Ptr RVStk::create(int offset) {
+    return Ptr(new RVStk(offset));
+}
+
+std::string RVStk::to_string() const {
+    return std::to_string(offset) + "(sp)";
 }
 
 } // namespace backend::riscv 
