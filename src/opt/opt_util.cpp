@@ -76,16 +76,19 @@ void substitude_operand(std::shared_ptr<ir::User> user,
     }
 }
 
-inline void substitude(const std::shared_ptr<ir::Value> &cur, const std::shared_ptr<ir::Value> &target) {
+inline void substitude(const std::shared_ptr<ir::Instruction> &cur, const std::shared_ptr<ir::Instruction> &target) {
     if (cur == target) return;
-    if (target->get_users_ref().empty()) {
-        cur->swap_users(target);
-        return;
-    }
+
+    // substitude from user
     for (const auto &weak_user : cur->get_users_ref()) {
         substitude_operand(weak_user.lock(), cur, target);
     }
     assert(cur->get_users_ref().empty());
+
+    // remove from operand
+    for (const auto &operand : cur->get_operands_ref()) {
+        operand->remove_user(cur);
+    }
 }
 
 }  // namespace opt::util
