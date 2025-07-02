@@ -19,7 +19,7 @@ void RemoveUnreachableInstructions::run(ir::Module *module) {
             new_instructions.reserve(basic_block->get_instructions().size());
             basic_block->for_each_instruction([&](const auto &ins) {
                 if (!reachable) {
-                    util::remove_value(ins);
+                    util::remove_instruction(ins);
                     return;
                 }
                 new_instructions.push_back(ins);
