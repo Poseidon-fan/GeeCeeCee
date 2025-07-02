@@ -580,7 +580,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
     symbol_table.enter_scope();
     // alloca for function arguments
     if (!func_arg_init) {
-        for (auto &arg : cur_function->get_arguments()) {
+        for (auto &arg : cur_function->get_arguments_ref()) {
             auto alloca = Alloca::create(cur_basic_block, arg->get_type(), LOCAL_VAR_PREFIX + gen_local_var_cnt());
             auto store = Store::create(cur_basic_block, arg, alloca);
             cur_basic_block->add_instructions({alloca, store});
@@ -678,9 +678,9 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicB
 
         // EqExp
         auto [value, ins_list] = visit_exps<NodeType::EQ_EXP>(std::get<ASTNodePtr>(children[i]));
-        cur_basic_block->add_instructions(ins_list);
+        cur_basic_block->add_instructions(std::move(ins_list));
         auto [converted_value, convert_ins_list] = make_collect_type_conversion(value, IntegerType::get(1));
-        cur_basic_block->add_instructions(convert_ins_list);
+        cur_basic_block->add_instructions(std::move(convert_ins_list));
 
         // new Br
         cur_basic_block->add_instructions({Br::create(cur_basic_block,
@@ -1023,7 +1023,7 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(A
 
     // Block
     auto basic_block_list = visit<NodeType::BLOCK, BasicBlock, LIST>(std::get<ASTNodePtr>(children.back()));
-    cur_function->add_basic_blocks(std::vector(basic_block_list.begin(), basic_block_list.end()));
+    cur_function->add_basic_blocks(std::move(basic_block_list));
 
     // if the function has no return statement, add a return instruction
     if (cur_basic_block->get_instructions_ref().empty() ||
@@ -1394,26 +1394,40 @@ namespace frontend::visitor {
             symbol_table.insert(lib_func->get_name().substr(1), SymbolType::FUNC, lib_func);
         }
 
-        // clang-format off
+        // visit CompUnit
         comp_unit->for_each_child([this](auto &&child) {
             std::visit(overloaded{
-                               [this](ASTNodePtr &node) {
-                                   if (node->get_type() == NodeType::FUNC_DEF) {
-                                       module->add_function(visit<NodeType::FUNC_DEF, Function, SINGLE>(node));
-                                   } else if (node->get_type() == NodeType::DECL) {
-                                       module->add_global_variables(visit<NodeType::DECL, GlobalVariable, LIST>(node));
-                                   } else {
-                                       logger::ERROR("[Visitor::visit] node type", node->get_type(), " is invalid for CompUnit");
-                                       __builtin_unreachable();
-                                   }
-                               },
-                               [](TokenPtr &) {
-                                   logger::ERROR("[Visitor::visit] token is invalid for CompUnit");
-                                   __builtin_unreachable();
-                               }},
-                       child);
+                [this](ASTNodePtr &node) {
+                    if (node->get_type() == NodeType::FUNC_DEF) {
+                        module->add_function(visit<NodeType::FUNC_DEF, Function, SINGLE>(node));
+                    } else if (node->get_type() == NodeType::DECL) {
+                        module->add_global_variables(visit<NodeType::DECL, GlobalVariable, LIST>(node));
+                    } else {
+                        logger::ERROR("[Visitor::visit] node type", node->get_type(), " is invalid for CompUnit");
+                        __builtin_unreachable();
+                    }
+                },
+                [](TokenPtr &) {
+                    logger::ERROR("[Visitor::visit] token is invalid for CompUnit");
+                    __builtin_unreachable();
+                }},
+        child);
         });
-    // clang-format on
+
+        // build BasicBlock and Instruction node iterator
+        module->for_each_func([this](auto &&func) {
+            auto &basic_blocks = func->get_basic_blocks_ref();
+            for (auto bb_it = basic_blocks.begin(); bb_it != basic_blocks.end(); ++bb_it) {
+                auto &basic_block = *bb_it;
+                basic_block->node = bb_it;
+
+                auto &instructions = basic_block->get_instructions_ref();
+                for (auto inst_it = instructions.begin(); inst_it != instructions.end(); ++inst_it) {
+                    auto &instruction = *inst_it;
+                    instruction->node = inst_it;
+                }
+            }
+        });
 
 #ifdef ENABLE_LOG
     auto content = module->to_string();

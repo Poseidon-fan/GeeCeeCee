@@ -4,7 +4,6 @@
 #include <deque>
 #include <vector>
 
-#include "frontend/visitor.hpp"
 #include "ir/instruction.hpp"
 #include "log.hpp"
 #include "opt_util.hpp"
@@ -17,20 +16,22 @@ void RemoveUnreachableInstructions::run(ir::Module *module) {
     module->for_each_func([&](const auto &func) {
         func->for_each_block([&](const auto &basic_block) {
             bool reachable = true;
-            std::vector<std::shared_ptr<ir::Instruction>> new_instructions;
-            new_instructions.reserve(basic_block->get_instructions().size());
+            std::vector<std::shared_ptr<ir::Instruction>> instructions_to_remove;
+
             basic_block->for_each_instruction([&](const auto &ins) {
                 if (!reachable) {
-                    util::remove_instruction(ins);
+                    instructions_to_remove.push_back(ins);
                     return;
                 }
-                new_instructions.push_back(ins);
                 if (ins->get_ins_type() == ir::Instruction::InstructionType::BR ||
                     ins->get_ins_type() == ir::Instruction::InstructionType::RET) {
                     reachable = false;
                 }
             });
-            basic_block->get_instructions_ref() = std::move(new_instructions);
+
+            for (const auto &ins : instructions_to_remove) {
+                util::remove_instruction(ins);
+            }
         });
     });
 }
@@ -135,7 +136,7 @@ void DominanceAnalyzation::run(ir::Module *module) {
 void DominanceAnalyzation::build_dominance(std::shared_ptr<ir::Function> func) {
     func->for_each_block([&](const auto &dominator) {
         std::vector<std::shared_ptr<ir::BasicBlock>> reachable;
-        build_reachable(reachable, func->get_basic_blocks().at(0), dominator);
+        build_reachable(reachable, func->get_basic_blocks_ref().front(), dominator);
 
         // dominated = all - reachable
         std::vector<std::shared_ptr<ir::BasicBlock>> dominated;
@@ -169,7 +170,7 @@ void DominanceAnalyzation::build_immediate_dominance(std::shared_ptr<ir::Functio
         basic_block->set_immediate_dominated(to_weak_vector(immediate_dominated_map[basic_block]));
     }
 
-    build_dominance_depth(func->get_basic_blocks().at(0), 0);
+    build_dominance_depth(func->get_basic_blocks_ref().front(), 0);
 }
 
 void DominanceAnalyzation::build_dominance_frontier(std::shared_ptr<ir::Function> func) {
@@ -241,7 +242,7 @@ void Mem2Reg::run(ir::Module *module) {
         for (const auto &basic_block : func->get_basic_blocks_ref()) {
             visited[basic_block] = false;
         }
-        rename(func->get_basic_blocks().at(0), {}, visited);
+        rename(func->get_basic_blocks().front(), {}, visited);
 
         // release all shared_ptr
         cleanup();
