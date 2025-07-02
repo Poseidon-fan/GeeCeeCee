@@ -168,6 +168,13 @@ std::shared_ptr<Memset> Memset::create(const std::shared_ptr<BasicBlock> &parent
     return memset;
 }
 
+std::shared_ptr<Phi> Phi::create(const std::shared_ptr<BasicBlock> &parent_block,
+                                 const std::shared_ptr<Type> &type,
+                                 std::string name) {
+    std::shared_ptr<Phi> phi(new Phi(parent_block, type, name));
+    return phi;
+}
+
 }  // namespace ir
 
 // implementation for `to_string` method
@@ -281,6 +288,15 @@ std::string Getelementptr::to_string() const {
 std::string Memset::to_string() const {
     return "call void @llvm.memset.p0.i32(i8* " + operands[0]->get_name() + ", i8 " + std::to_string(val) + +", i32 " +
            std::to_string(size) + ", i1 false)";
+}
+
+std::string Phi::to_string() const {
+    std::string res = name + " = phi " + type->to_string() + " ";
+    for (int i = 0; i < operands.size(); i += 2) {
+        if (i != 0) res += ", ";
+        res += "[ " + operands[i]->get_name() + ", %" + operands[i + 1]->get_name() + " ]";
+    }
+    return res;
 }
 
 }  // namespace ir

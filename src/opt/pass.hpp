@@ -1,7 +1,9 @@
 #ifndef GEECEECEE_OPT_PASS_HPP
 #define GEECEECEE_OPT_PASS_HPP
 #include <memory>
+#include <unordered_set>
 
+#include "ir/instruction.hpp"
 #include "ir/module.hpp"
 
 namespace opt::pass {
@@ -49,6 +51,16 @@ private:
 class Mem2Reg : public Pass {
 public:
     void run(ir::Module *module) override;
+
+private:
+    std::vector<std::shared_ptr<ir::Alloca>> allocas;
+    std::unordered_map<std::shared_ptr<ir::Alloca>, std::vector<std::shared_ptr<ir::BasicBlock>>> def_basic_blocks;
+    void init(std::shared_ptr<ir::Alloca> alloca);
+    void insert_phi(std::shared_ptr<ir::Alloca> alloca);
+    void rename(const std::shared_ptr<ir::BasicBlock> &root,
+                std::unordered_map<std::shared_ptr<ir::Alloca>, std::shared_ptr<ir::Value>> saved_values,
+                std::unordered_map<std::shared_ptr<ir::BasicBlock>, bool> visited);
+    void cleanup();
 };
 }  // namespace opt::pass
 
