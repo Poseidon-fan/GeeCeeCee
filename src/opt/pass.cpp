@@ -129,7 +129,7 @@ void DominanceAnalyzation::run(ir::Module *module) {
     module->for_each_func([&](const auto &func) {
         build_dominance(func);
         build_immediate_dominance(func);
-        // build_dominance_frontier(func);
+        build_dominance_frontier(func);
     });
 }
 
@@ -242,7 +242,14 @@ void Mem2Reg::run(ir::Module *module) {
         for (const auto &basic_block : func->get_basic_blocks_ref()) {
             visited[basic_block] = false;
         }
-        rename(func->get_basic_blocks().front(), {}, visited);
+
+        // init for each alloca
+        std::unordered_map<std::shared_ptr<ir::Alloca>, std::shared_ptr<ir::Value>> saved_values;
+        for (const auto &alloca : allocas) {
+            saved_values[alloca] = ir::get_zero(alloca->get_content_type());
+        }
+
+        rename(func->get_basic_blocks().front(), saved_values, visited);
 
         // release all shared_ptr
         cleanup();
@@ -274,13 +281,21 @@ void Mem2Reg::insert_phi(std::shared_ptr<ir::Alloca> alloca) {
             if (auto dominance_frontier_basic_block = weak_dominance_frontier_basic_block.lock()) {
                 // if not handled yet
                 if (!contains(inserted_basic_blocks, dominance_frontier_basic_block)) {
+                    // init values
+                    const auto n = dominance_frontier_basic_block->get_predecessors_ref().size();
+                    auto init_values =
+                        std::vector<std::shared_ptr<ir::Value>>(n, ir::get_zero(alloca->get_content_type()));
+
                     // phi
                     auto phi = ir::Phi::create(
-                        dominance_frontier_basic_block, alloca->get_content_type(), alloca->get_name() + "_phi");
+                        dominance_frontier_basic_block, init_values, alloca->get_content_type(), util::gen_phi_name());
 
                     // add phi to the head of the dominance frontier basic block
                     dominance_frontier_basic_block->get_instructions_ref().insert(
                         dominance_frontier_basic_block->get_instructions_ref().begin(), phi);
+
+                    // map phi to alloca
+                    phi_to_alloca[phi] = alloca;
 
                     // finish inserting phi
                     inserted_basic_blocks.push_back(dominance_frontier_basic_block);
@@ -299,7 +314,7 @@ void Mem2Reg::rename(const std::shared_ptr<ir::BasicBlock> &root,
                      std::unordered_map<std::shared_ptr<ir::Alloca>, std::shared_ptr<ir::Value>> saved_values,
                      std::unordered_map<std::shared_ptr<ir::BasicBlock>, bool> visited) {
     visited[root] = true;
-    std::vector<std::shared_ptr<ir::Instruction>> to_remove;
+    std::vector<std::shared_ptr<ir::Instruction>> instruction_to_remove;
     for (const auto &instruction : root->get_instructions_ref()) {
         // load: update use and remove
         if (instruction->get_ins_type() == ir::Instruction::InstructionType::LOAD) {
@@ -317,8 +332,8 @@ void Mem2Reg::rename(const std::shared_ptr<ir::BasicBlock> &root,
             }
 
             // replace alloca operand with new value
-            // TODO
-            to_remove.push_back(instruction);
+            util::replace_all_uses_with(instruction, saved_values[alloca]);
+            instruction_to_remove.push_back(instruction);
         }
         // store: save and remove
         else if (instruction->get_ins_type() == ir::Instruction::InstructionType::STORE) {
@@ -339,27 +354,44 @@ void Mem2Reg::rename(const std::shared_ptr<ir::BasicBlock> &root,
             saved_values[alloca] = instruction->get_operands_ref()[0];
 
             // remove
-            to_remove.push_back(instruction);
+            instruction_to_remove.push_back(instruction);
         }
         // phi: save
         else if (instruction->get_ins_type() == ir::Instruction::InstructionType::PHI) {
-            // TODO phi-->alloca
+            auto &alloca = phi_to_alloca[std::dynamic_pointer_cast<ir::Phi>(instruction)];
+            if (alloca) {
+                saved_values[alloca] = instruction;
+            }
         }
         // alloca: remove
         else if (instruction->get_ins_type() == ir::Instruction::InstructionType::ALLOCA) {
             if (def_basic_blocks.find(std::dynamic_pointer_cast<ir::Alloca>(instruction)) != def_basic_blocks.end()) {
-                to_remove.push_back(instruction);
+                instruction_to_remove.push_back(instruction);
+            }
+        }
+    }
+
+    // update phi
+    for (const auto &successor : root->get_successors_ref()) {
+        for (const auto &instruction : successor.lock()->get_instructions_ref()) {
+            if (!(instruction->get_ins_type() == ir::Instruction::InstructionType::PHI)) {
+                continue;
+            }
+            auto phi = std::dynamic_pointer_cast<ir::Phi>(instruction);
+            auto &alloca = phi_to_alloca[std::dynamic_pointer_cast<ir::Phi>(instruction)];
+            if (alloca) {
+                util::substitute_for_phi(phi, root, saved_values[alloca]);
             }
         }
     }
 
     // remove
-    for (const auto &instruction : to_remove) {
+    for (const auto &instruction : instruction_to_remove) {
         util::remove_instruction(instruction);
     }
 
     // dfs
-    for (const auto &weak_successor : root->get_successors_ref()) {
+    for (const auto &weak_successor : root->get_immediate_dominated_ref()) {
         if (auto successor = weak_successor.lock()) {
             if (!visited[successor]) {
                 rename(successor, saved_values, visited);
@@ -371,5 +403,6 @@ void Mem2Reg::rename(const std::shared_ptr<ir::BasicBlock> &root,
 void Mem2Reg::cleanup() {
     allocas.clear();
     def_basic_blocks.clear();
+    phi_to_alloca.clear();
 }
 }  // namespace opt::pass

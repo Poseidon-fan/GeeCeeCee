@@ -55,6 +55,7 @@ public:
 private:
     std::vector<std::shared_ptr<ir::Alloca>> allocas;
     std::unordered_map<std::shared_ptr<ir::Alloca>, std::vector<std::shared_ptr<ir::BasicBlock>>> def_basic_blocks;
+    std::unordered_map<std::shared_ptr<ir::Phi>, std::shared_ptr<ir::Alloca>> phi_to_alloca;
     void init(std::shared_ptr<ir::Alloca> alloca);
     void insert_phi(std::shared_ptr<ir::Alloca> alloca);
     void rename(const std::shared_ptr<ir::BasicBlock> &root,

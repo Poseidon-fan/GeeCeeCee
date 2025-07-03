@@ -297,8 +297,10 @@ private:
 class Phi : public Instruction {
 public:
     [[nodiscard]] static std::shared_ptr<Phi> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                     const std::vector<std::shared_ptr<Value>> &values,
                                                      const std::shared_ptr<Type> &type,
                                                      std::string name = "");
+    void update_operand(const std::shared_ptr<BasicBlock> &basic_block, const std::shared_ptr<Value> &value);
     std::string to_string() const override;
 
 private:

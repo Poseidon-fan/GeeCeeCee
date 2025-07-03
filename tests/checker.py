@@ -76,7 +76,7 @@ def link_lib(lib_path: Path, ir_path: Path, output_path: Path) -> bool:
     return True
 
 
-def run_lli(llvm_path: Path, stdin_path: Path) -> (bool, str, str):
+def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 2) -> (bool, str, str):
     """Run lli command, return whether execution was successful, return code and stdout content"""
     cmd = ["bash", "-c", "ulimit -s unlimited && lli " + str(llvm_path)]
     try:
@@ -89,10 +89,14 @@ def run_lli(llvm_path: Path, stdin_path: Path) -> (bool, str, str):
                     capture_output=True,
                     check=False,
                     encoding="utf-8",
+                    timeout=timeout,
                 )
         else:
-            result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
+            result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=timeout)
         return True, str(result.returncode), result.stdout
+    except subprocess.TimeoutExpired:
+        logger.error(f"Case {cur_case_name} lli timeout! (>{timeout}s)")
+        return False, "timeout", ""
     except Exception as e:
         logger.error(f"Case {cur_case_name} lli failed! err: {e}")
         return False, "", ""
