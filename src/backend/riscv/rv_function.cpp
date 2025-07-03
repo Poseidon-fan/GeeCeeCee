@@ -3,6 +3,8 @@
 #include "rv_operand.hpp"
 #include "rv_reg_info.hpp"
 #include <utility>
+#include <unordered_set>
+#include <unordered_map>
 
 namespace backend::riscv {
 
@@ -50,6 +52,58 @@ int RVFunction::alloc_stack(int size) {
 
 void RVFunction::add_virtual_register(std::shared_ptr<RVVirtualRegister> vir_reg) {
     virtual_registers.push_back(std::move(vir_reg));
+}
+
+void RVFunction::liveness_analysis() {
+    // 1. 初始化 live_use/live_def
+    for (const auto& block : blocks) {
+        auto& info = block->get_live_info();
+        info.live_use.clear();
+        info.live_def.clear();
+        info.live_in.clear();
+        info.live_out.clear();
+        for (const auto& inst : block->get_insts()) {
+            for (const auto& reg : inst->get_uses()) {
+                if (info.live_def.find(reg) == info.live_def.end()) {
+                    info.live_use.insert(reg);
+                }
+            }
+            if (auto def = inst->get_def()) {
+                info.live_def.insert(def);
+            }
+        }
+        info.live_in = info.live_use;
+    }
+    // 2. 迭代计算 live_in/live_out
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (auto it = blocks.rbegin(); it != blocks.rend(); ++it) {
+            auto& block = *it;
+            auto& info = block->get_live_info();
+            std::unordered_set<std::shared_ptr<RVRegister>> new_live_out;
+            for (const auto& succ : block->get_succs()) {
+                for (const auto& reg : succ->get_live_info().live_in) {
+                    new_live_out.insert(reg);
+                }
+            }
+            std::unordered_set<std::shared_ptr<RVRegister>> new_live_in = new_live_out;
+            for (const auto& reg : info.live_def) {
+                new_live_in.erase(reg);
+            }
+            for (const auto& reg : info.live_use) {
+                new_live_in.insert(reg);
+            }
+            if (info.live_out != new_live_out) {
+                info.live_out = new_live_out;
+                changed = true;
+            }
+            if (info.live_in != new_live_in) {
+                info.live_in = new_live_in;
+                changed = true;
+            }
+        }
+    }
 }
 
 } // namespace backend::riscv 

@@ -7,8 +7,17 @@
 #include <vector>
 #include "rv_instruction.hpp"
 #include "rv_operand.hpp"
+#include <unordered_set>
 
 namespace backend::riscv {
+
+// 活跃信息结构体
+struct LiveInfo {
+    std::unordered_set<std::shared_ptr<RVRegister>> live_use;
+    std::unordered_set<std::shared_ptr<RVRegister>> live_def;
+    std::unordered_set<std::shared_ptr<RVRegister>> live_in;
+    std::unordered_set<std::shared_ptr<RVRegister>> live_out;
+};
 
 class RVBasicBlock : public std::enable_shared_from_this<RVBasicBlock> {
 public:
@@ -36,6 +45,11 @@ public:
     std::string to_string() const; // label:\n  inst\n  inst\n
     std::string dump() const;      // 与Java版本匹配的dump方法
 
+    // 活跃信息相关接口
+    LiveInfo& get_live_info() { return live_info; }
+    const LiveInfo& get_live_info() const { return live_info; }
+    void set_live_info(const LiveInfo& info) { live_info = info; }
+
 private:
     explicit RVBasicBlock(std::string l) : name(std::move(l)) {}
     
@@ -43,6 +57,7 @@ private:
     std::vector<RVInstPtr>     instructions;
     std::vector<Ptr>          preds;    // 前驱块列表
     std::vector<Ptr>          succs;    // 后继块列表
+    LiveInfo live_info;
 };
 
 } // namespace backend::riscv

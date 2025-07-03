@@ -246,4 +246,12 @@ void RVInstruction::replace_use(std::shared_ptr<RVRegister> old_use, std::shared
     new_use->add_use(shared_from_this());
 }
 
+void RVInstruction::replace_operand(const std::shared_ptr<RVOperand>& old_op, const std::shared_ptr<RVOperand>& new_op) {
+    for (auto& op : operands) {
+        if (op == old_op) {
+            op = new_op;
+        }
+    }
+}
+
 } // namespace backend::riscv

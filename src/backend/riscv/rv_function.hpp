@@ -30,6 +30,9 @@ public:
     void add_virtual_register(std::shared_ptr<RVVirtualRegister> vir_reg);
     const std::vector<std::shared_ptr<RVVirtualRegister>>& get_virtual_registers() const { return virtual_registers; }
 
+    // 活跃信息分析
+    void liveness_analysis();
+
 private:
     explicit RVFunction(std::string name);
 
