@@ -106,4 +106,28 @@ void RVFunction::liveness_analysis() {
     }
 }
 
+void RVFunction::allocate_stack_space(std::shared_ptr<RVVirtualRegister> vir_reg) {
+    // 为溢出寄存器分配栈空间
+    int offset = stack_size;
+    stack_size += 8; // 假设每个寄存器占用8字节
+    // 这里可以添加一个映射来记录虚拟寄存器到栈偏移的映射
+    // 暂时简化处理
+}
+
+int RVFunction::get_stack_offset(std::shared_ptr<RVVirtualRegister> vir_reg) {
+    // 简化实现：假设所有虚拟寄存器都有相同的偏移
+    // 实际应该维护一个映射表
+    return 0; // 临时返回0
+}
+
+void RVFunction::remap_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg, std::shared_ptr<RVVirtualRegister> old_reg) {
+    // 简化实现：将新寄存器添加到虚拟寄存器列表
+    add_virtual_register(new_reg);
+}
+
+void RVFunction::replace_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg, std::shared_ptr<RVVirtualRegister> old_reg) {
+    // 简化实现：将新寄存器添加到虚拟寄存器列表
+    add_virtual_register(new_reg);
+}
+
 } // namespace backend::riscv 

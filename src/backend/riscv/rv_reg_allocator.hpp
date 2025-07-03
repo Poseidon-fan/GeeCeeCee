@@ -31,6 +31,15 @@ private:
     // 单个函数的分配主流程
     void allocate_function(const std::shared_ptr<RVFunction>& func);
     
+    // 初始化函数
+    void initialize(const std::shared_ptr<RVFunction>& func);
+    
+    // 生成保护移动指令
+    void gen_protection_move(const std::shared_ptr<RVFunction>& func);
+    
+    // 替换虚拟寄存器为物理寄存器
+    void replace_virtual_registers(const std::shared_ptr<RVFunction>& func);
+    
     // 图构建和工作表初始化
     void add_edge(const std::shared_ptr<RVRegister>& u, const std::shared_ptr<RVRegister>& v);
     void build_graph(const std::shared_ptr<RVFunction>& func);
@@ -67,6 +76,13 @@ private:
     double get_prio_for_spill(const std::shared_ptr<RVRegister>& r);
     std::unordered_set<int> init_ok_colors();
     void enable_moves(const OperandSet& nodes);
+    std::vector<std::shared_ptr<RVRegister>> get_call_defs();
+    
+    // 指令插入辅助函数
+    void insert_instruction_before(const std::shared_ptr<RVInstruction>& target, 
+                                  const std::shared_ptr<RVInstruction>& new_inst);
+    void insert_instruction_after(const std::shared_ptr<RVInstruction>& target, 
+                                 const std::shared_ptr<RVInstruction>& new_inst);
 
     OperandSet simplify_worklist, freeze_worklist, spill_worklist;
     OperandSet spilled_nodes, coalesced_nodes, colored_nodes;

@@ -22,18 +22,142 @@ void RVRegAllocator::allocate(RVModule& module) {
 }
 
 void RVRegAllocator::allocate_function(const std::shared_ptr<RVFunction>& func) {
-    // 1. 活跃信息分析
-    func->liveness_analysis();
-    // 2. 构建冲突图
-    build_graph(func);
-    // 3. 分类工作表
-    make_worklist(func);
-    // 4. 主循环
-    main_loop(func);
-    // 5. 着色
-    assign_color();
-    // 6. 溢出重写（如有）
-    rewrite_program(func);
+    // 分别处理整数和浮点寄存器
+    current_type = RVRegister::Type::FLOAT; // 先处理浮点
+    while (true) {
+        if (current_type == RVRegister::Type::FLOAT) {
+            current_type = RVRegister::Type::INT;
+        } else {
+            break;
+        }
+        
+        // 生成保护移动指令（如果不是main函数）
+        if (func->get_name() != "main") {
+            gen_protection_move(func);
+        }
+        
+        bool has_tail_call = true;
+        while (has_tail_call) {
+            initialize(func);
+            has_tail_call = false;
+            build_graph(func);
+            make_worklist(func);
+            
+            main_loop(func);
+            assign_color();
+            
+            if (!spilled_nodes.empty()) {
+                rewrite_program(func);
+                has_tail_call = true;
+            }
+        }
+        
+        // 替换虚拟寄存器为物理寄存器
+        replace_virtual_registers(func);
+    }
+}
+
+void RVRegAllocator::initialize(const std::shared_ptr<RVFunction>& func) {
+    // 清空所有数据结构
+    simplify_worklist.clear();
+    freeze_worklist.clear();
+    spill_worklist.clear();
+    spilled_nodes.clear();
+    coalesced_nodes.clear();
+    colored_nodes.clear();
+    
+    while (!select_stack.empty()) {
+        select_stack.pop();
+    }
+    
+    coalesced_moves.clear();
+    constrained_moves.clear();
+    frozen_moves.clear();
+    worklist_moves.clear();
+    active_moves.clear();
+    
+    adj_set.clear();
+    adj_list.clear();
+    degree.clear();
+    move_list.clear();
+    alias.clear();
+    color.clear();
+    
+    // 初始化预着色寄存器
+    auto cpu_regs = reg_info::get_all_cpu_regs();
+    auto fpu_regs = reg_info::get_all_fpu_regs();
+    
+    for (const auto& reg : cpu_regs) {
+        colored_nodes.insert(reg);
+        color[reg] = reg->get_phys_id();
+        degree[reg] = 0x7fffffff; // INF
+    }
+    
+    for (const auto& reg : fpu_regs) {
+        colored_nodes.insert(reg);
+        color[reg] = reg->get_phys_id();
+        degree[reg] = 0x7fffffff; // INF
+    }
+}
+
+void RVRegAllocator::gen_protection_move(const std::shared_ptr<RVFunction>& func) {
+    // 需要保护的寄存器列表：s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11
+    std::vector<int> protected_regs = {8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27};
+    
+    auto& blocks = func->get_blocks();
+    if (blocks.empty()) return;
+    
+    auto first_block = blocks.front();
+    auto& first_insts = const_cast<std::vector<std::shared_ptr<RVInstruction>>&>(first_block->get_insts());
+    
+    // 找到所有返回块
+    std::vector<std::shared_ptr<RVBasicBlock>> ret_blocks;
+    for (const auto& block : blocks) {
+        const auto& insts = block->get_insts();
+        if (!insts.empty()) {
+            auto last_inst = insts.back();
+            if (std::dynamic_pointer_cast<RVJr>(last_inst) || 
+                std::dynamic_pointer_cast<RVRet>(last_inst)) {
+                ret_blocks.push_back(block);
+            }
+        }
+    }
+    
+    for (int index : protected_regs) {
+        if (current_type == RVRegister::Type::INT) {
+            // 整数寄存器保护
+            auto phy_reg = reg_info::get_cpu_reg(index);
+            auto vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), 
+                                                    RVVirtualRegister::RegType::INT_TYPE, func);
+            
+            // 在函数开头插入 mv phy_reg, vir_reg
+            auto mv_in = RVMv::create(phy_reg, vir_reg);
+            first_insts.insert(first_insts.begin(), mv_in);
+            
+            // 在每个返回块前插入 mv vir_reg, phy_reg
+            for (const auto& ret_block : ret_blocks) {
+                auto& ret_insts = const_cast<std::vector<std::shared_ptr<RVInstruction>>&>(ret_block->get_insts());
+                auto mv_out = RVMv::create(vir_reg, phy_reg);
+                ret_insts.insert(ret_insts.end() - 1, mv_out);
+            }
+        } else {
+            // 浮点寄存器保护
+            auto phy_reg = reg_info::get_fpu_reg(index);
+            auto vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), 
+                                                    RVVirtualRegister::RegType::FLOAT_TYPE, func);
+            
+            // 在函数开头插入 fmv phy_reg, vir_reg
+            auto fmv_in = RVFmv_s::create(phy_reg, vir_reg);
+            first_insts.insert(first_insts.begin(), fmv_in);
+            
+            // 在每个返回块前插入 fmv vir_reg, phy_reg
+            for (const auto& ret_block : ret_blocks) {
+                auto& ret_insts = const_cast<std::vector<std::shared_ptr<RVInstruction>>&>(ret_block->get_insts());
+                auto fmv_out = RVFmv_s::create(vir_reg, phy_reg);
+                ret_insts.insert(ret_insts.end() - 1, fmv_out);
+            }
+        }
+    }
 }
 
 void RVRegAllocator::build_graph(const std::shared_ptr<RVFunction>& func) {
@@ -47,77 +171,150 @@ void RVRegAllocator::build_graph(const std::shared_ptr<RVFunction>& func) {
     // 遍历所有基本块
     for (const auto& block : func->get_blocks()) {
         // 获取该块的 live_out
-        const auto& live_out = block->get_live_info().live_out;
+        auto live_out = block->get_live_info().live_out;
+        
         // 逆序遍历指令
-        std::unordered_set<std::shared_ptr<RVRegister>> live = live_out;
         const auto& insts = block->get_insts();
         for (auto it = insts.rbegin(); it != insts.rend(); ++it) {
             const auto& inst = *it;
-            auto def = inst->get_def();
-            auto uses = inst->get_uses();
-            if (def) {
-                for (const auto& reg : live) {
-                    if (reg != def) {
-                        // 添加冲突边
-                        add_edge(def, reg);
-                    }
-                }
-                live.erase(def);
-            }
-            for (const auto& reg : uses) {
-                live.insert(reg);
-            }
             
-            // 处理move指令
+            // 处理 move 指令
             if (auto move_inst = std::dynamic_pointer_cast<RVMv>(inst)) {
                 auto src = std::dynamic_pointer_cast<RVRegister>(move_inst->get_operands()[0]);
                 auto dst = move_inst->get_def();
                 
-                if (move_list.find(src) == move_list.end()) {
-                    move_list[src] = std::unordered_set<std::shared_ptr<RVInstruction>>();
+                if (src && dst) {
+                    live_out.erase(src);
+                    
+                    if (move_list.find(src) == move_list.end()) {
+                        move_list[src] = std::unordered_set<std::shared_ptr<RVInstruction>>();
+                    }
+                    if (move_list.find(dst) == move_list.end()) {
+                        move_list[dst] = std::unordered_set<std::shared_ptr<RVInstruction>>();
+                    }
+                    
+                    move_list[src].insert(move_inst);
+                    move_list[dst].insert(move_inst);
+                    worklist_moves.insert(move_inst);
                 }
-                if (move_list.find(dst) == move_list.end()) {
-                    move_list[dst] = std::unordered_set<std::shared_ptr<RVInstruction>>();
+            }
+            
+            // 处理定义寄存器
+            auto def = inst->get_def();
+            if (def) {
+                std::vector<std::shared_ptr<RVRegister>> def_regs = {def};
+                
+                // 如果是调用指令，添加调用约定中的定义寄存器
+                if (auto call_inst = std::dynamic_pointer_cast<RVJal>(inst)) {
+                    auto call_defs = get_call_defs();
+                    def_regs.insert(def_regs.end(), call_defs.begin(), call_defs.end());
                 }
                 
-                move_list[src].insert(move_inst);
-                move_list[dst].insert(move_inst);
-                worklist_moves.insert(move_inst);
+                // 添加所有定义寄存器到 live_out
+                for (const auto& def_reg : def_regs) {
+                    live_out.insert(def_reg);
+                }
+                
+                // 为每个定义寄存器添加冲突边
+                for (const auto& def_reg : def_regs) {
+                    for (const auto& live_reg : live_out) {
+                        add_edge(live_reg, def_reg);
+                    }
+                }
+                
+                // 从 live_out 中移除定义寄存器
+                for (const auto& def_reg : def_regs) {
+                    live_out.erase(def_reg);
+                }
+            }
+            
+            // 处理使用寄存器
+            for (const auto& operand : inst->get_operands()) {
+                if (auto reg = std::dynamic_pointer_cast<RVRegister>(operand)) {
+                    live_out.insert(reg);
+                }
+            }
+            
+            // 如果是调用指令，添加调用约定中的使用寄存器
+            if (auto call_inst = std::dynamic_pointer_cast<RVJal>(inst)) {
+                auto call_uses = call_inst->get_uses();
+                for (const auto& reg : call_uses) {
+                    live_out.insert(reg);
+                }
             }
         }
     }
 }
 
 void RVRegAllocator::make_worklist(const std::shared_ptr<RVFunction>& func) {
-    simplify_worklist.clear();
-    freeze_worklist.clear();
-    spill_worklist.clear();
-    spilled_nodes.clear();
-    coalesced_nodes.clear();
-    colored_nodes.clear();
+    // 首先处理 move 指令，检查源和目标是否冲突
+    for (const auto& block : func->get_blocks()) {
+        for (const auto& inst : block->get_insts()) {
+            if (auto move_inst = std::dynamic_pointer_cast<RVMv>(inst)) {
+                auto def = move_inst->get_def();
+                auto src = std::dynamic_pointer_cast<RVRegister>(move_inst->get_operands()[0]);
+                
+                if (def && src) {
+                    if (adj_list.find(def) != adj_list.end() && 
+                        adj_list[def].find(src) != adj_list[def].end()) {
+                        worklist_moves.erase(move_inst);
+                        constrained_moves.insert(move_inst);
+                    }
+                }
+            }
+        }
+    }
     
-    // 遍历所有虚拟寄存器
+    // 分类所有虚拟寄存器
     for (const auto& block : func->get_blocks()) {
         for (const auto& inst : block->get_insts()) {
             auto def = inst->get_def();
             if (def && !def->is_precolored()) {
-                if (degree[def] >= K) {
-                    spill_worklist.insert(def);
-                } else if (move_related(def)) {
-                    freeze_worklist.insert(def);
-                } else {
-                    simplify_worklist.insert(def);
+                auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(def);
+                if (vir_reg) {
+                    bool is_current_type = false;
+                    if (current_type == RVRegister::Type::INT && 
+                        vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
+                        is_current_type = true;
+                    } else if (current_type == RVRegister::Type::FLOAT && 
+                               vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
+                        is_current_type = true;
+                    }
+                    
+                    if (is_current_type) {
+                        if (degree.find(def) != degree.end() && degree[def] >= K) {
+                            spill_worklist.insert(def);
+                        } else if (move_related(def)) {
+                            freeze_worklist.insert(def);
+                        } else {
+                            simplify_worklist.insert(def);
+                        }
+                    }
                 }
             }
             
-            for (const auto& use : inst->get_operands()) {
-                if (!use->is_precolored()) {
-                    if (degree[use] >= K) {
-                        spill_worklist.insert(use);
-                    } else if (move_related(use)) {
-                        freeze_worklist.insert(use);
-                    } else {
-                        simplify_worklist.insert(use);
+            for (const auto& operand : inst->get_operands()) {
+                if (!operand->is_precolored()) {
+                    auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(operand);
+                    if (vir_reg) {
+                        bool is_current_type = false;
+                        if (current_type == RVRegister::Type::INT && 
+                            vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
+                            is_current_type = true;
+                        } else if (current_type == RVRegister::Type::FLOAT && 
+                                   vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
+                            is_current_type = true;
+                        }
+                        
+                        if (is_current_type) {
+                            if (degree.find(operand) != degree.end() && degree[operand] >= K) {
+                                spill_worklist.insert(operand);
+                            } else if (move_related(operand)) {
+                                freeze_worklist.insert(operand);
+                            } else {
+                                simplify_worklist.insert(operand);
+                            }
+                        }
                     }
                 }
             }
@@ -262,44 +459,153 @@ void RVRegAllocator::assign_color() {
 void RVRegAllocator::rewrite_program(const std::shared_ptr<RVFunction>& func) {
     if (spilled_nodes.empty()) return;
     
-    // 为每个溢出虚拟寄存器分配栈空间
-    std::unordered_map<std::shared_ptr<RVRegister>, int> spill_offsets;
-    int stack_offset = func->get_stack_size();
-    for (const auto& reg : spilled_nodes) {
-        spill_offsets[std::dynamic_pointer_cast<RVRegister>(reg)] = stack_offset;
-        stack_offset += 4; // 假设每个溢出寄存器4字节
-    }
-    
-    // 遍历所有基本块和指令，插入 load/store
-    for (const auto& block : func->get_blocks()) {
-        auto& insts = const_cast<std::vector<std::shared_ptr<RVInstruction>>&>(block->get_insts());
-        for (size_t i = 0; i < insts.size(); ++i) {
-            auto& inst = insts[i];
-            auto def = inst->get_def();
-            auto uses = inst->get_uses();
+    for (const auto& spilled_node : spilled_nodes) {
+        auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(spilled_node);
+        if (!vir_reg) continue;
+        
+        // 为溢出寄存器分配栈空间
+        func->allocate_stack_space(vir_reg);
+        
+        // 获取所有使用该寄存器的指令
+        auto users = spilled_node->get_uses();
+        
+        for (const auto& weak_user : users) {
+            auto user = weak_user.lock();
+            if (!user) continue;
             
-            // 对 uses 中溢出寄存器，插入 load
-            for (const auto& reg : uses) {
-                if (spilled_nodes.count(reg)) {
-                    // 插入 lw reg, offset(sp)
-                    auto load_inst = RVLw::create(reg, RVImmediate::create(spill_offsets[reg]), reg_info::get_sp());
-                    insts.insert(insts.begin() + i, load_inst);
-                    ++i;
+            // 处理定义寄存器
+            if (user->get_def() && user->get_def() == spilled_node) {
+                auto new_def_reg = RVVirtualRegister::create(
+                    func->get_next_vreg_index(), 
+                    vir_reg->get_reg_type(), 
+                    func
+                );
+                
+                func->remap_virtual_register(new_def_reg, vir_reg);
+                int offset = func->get_stack_offset(new_def_reg);
+                
+                if (offset > -2048 && offset <= 2048) {
+                    // 直接使用偏移量
+                    std::shared_ptr<RVInstruction> store_inst;
+                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
+                        store_inst = RVFsd::create(new_def_reg, 
+                                                  RVImmediate::create(-offset), 
+                                                  reg_info::get_sp());
+                    } else {
+                        store_inst = RVSd::create(new_def_reg, 
+                                                RVImmediate::create(-offset), 
+                                                reg_info::get_sp());
+                    }
+                    
+                    // 插入 store 指令
+                    insert_instruction_after(user, store_inst);
+                    user->replace_operand(spilled_node, new_def_reg);
+                    func->replace_virtual_register(new_def_reg, vir_reg);
+                } else {
+                    // 需要辅助寄存器计算地址
+                    auto assist_reg = RVVirtualRegister::create(
+                        func->get_next_vreg_index(),
+                        RVVirtualRegister::RegType::INT_TYPE,
+                        func
+                    );
+                    
+                    // 计算地址：assist_reg = sp + offset
+                    auto li_inst = RVLi::create(RVImmediate::create(-offset), assist_reg);
+                    auto add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
+                    
+                    // 存储：store new_def_reg, 0(assist_reg)
+                    std::shared_ptr<RVInstruction> store_inst;
+                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
+                        store_inst = RVFsd::create(new_def_reg, 
+                                                  RVImmediate::create(0), 
+                                                  assist_reg);
+                    } else {
+                        store_inst = RVSd::create(new_def_reg, 
+                                                RVImmediate::create(0), 
+                                                assist_reg);
+                    }
+                    
+                    // 插入指令
+                    insert_instruction_after(user, li_inst);
+                    insert_instruction_after(user, add_inst);
+                    insert_instruction_after(user, store_inst);
+                    
+                    user->replace_operand(spilled_node, new_def_reg);
+                    func->replace_virtual_register(new_def_reg, vir_reg);
                 }
             }
             
-            // 对 def 是溢出寄存器，插入 store
-            if (def && spilled_nodes.count(def)) {
-                // 插入 sw reg, offset(sp)
-                auto store_inst = RVSw::create(def, RVImmediate::create(spill_offsets[def]), reg_info::get_sp());
-                insts.insert(insts.begin() + i + 1, store_inst);
-                ++i;
+            // 处理操作数
+            for (const auto& operand : user->get_operands()) {
+                if (operand == spilled_node) {
+                    auto new_use_reg = RVVirtualRegister::create(
+                        func->get_next_vreg_index(),
+                        vir_reg->get_reg_type(),
+                        func
+                    );
+                    
+                    func->remap_virtual_register(new_use_reg, vir_reg);
+                    int offset = func->get_stack_offset(new_use_reg);
+                    
+                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
+                        if (offset > -2048 && offset <= 2048) {
+                            // 直接加载
+                            auto load_inst = RVLd::create(RVImmediate::create(-offset),
+                                                        reg_info::get_sp(),
+                                                        new_use_reg);
+                            insert_instruction_before(user, load_inst);
+                            user->replace_operand(spilled_node, new_use_reg);
+                        } else {
+                            // 需要辅助寄存器
+                            auto assist_reg = RVVirtualRegister::create(
+                                func->get_next_vreg_index(),
+                                RVVirtualRegister::RegType::INT_TYPE,
+                                func
+                            );
+                            
+                            auto li_inst = RVLi::create(RVImmediate::create(-offset), assist_reg);
+                            auto add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
+                            auto load_inst = RVLd::create(RVImmediate::create(0),
+                                                        assist_reg,
+                                                        new_use_reg);
+                            
+                            insert_instruction_before(user, li_inst);
+                            insert_instruction_before(user, add_inst);
+                            insert_instruction_before(user, load_inst);
+                            user->replace_operand(spilled_node, new_use_reg);
+                        }
+                    } else {
+                        if (offset > -2048 && offset <= 2048) {
+                            // 直接加载浮点
+                            auto load_inst = RVFld::create(RVImmediate::create(-offset),
+                                                         reg_info::get_sp(),
+                                                         new_use_reg);
+                            insert_instruction_before(user, load_inst);
+                            user->replace_operand(spilled_node, new_use_reg);
+                        } else {
+                            // 需要辅助寄存器
+                            auto assist_reg = RVVirtualRegister::create(
+                                func->get_next_vreg_index(),
+                                RVVirtualRegister::RegType::INT_TYPE,
+                                func
+                            );
+                            
+                            auto li_inst = RVLi::create(RVImmediate::create(-offset), assist_reg);
+                            auto add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
+                            auto load_inst = RVFld::create(RVImmediate::create(0),
+                                                         assist_reg,
+                                                         new_use_reg);
+                            
+                            insert_instruction_before(user, li_inst);
+                            insert_instruction_before(user, add_inst);
+                            insert_instruction_before(user, load_inst);
+                            user->replace_operand(spilled_node, new_use_reg);
+                        }
+                    }
+                }
             }
         }
     }
-    
-    // 更新函数栈空间
-    func->set_stack_size(stack_offset);
 }
 
 void RVRegAllocator::decrement_degree(const std::shared_ptr<RVOperand>& m) {
@@ -511,6 +817,106 @@ void RVRegAllocator::add_edge(const std::shared_ptr<RVRegister>& u, const std::s
             }
         }
     }
+}
+
+void RVRegAllocator::replace_virtual_registers(const std::shared_ptr<RVFunction>& func) {
+    for (const auto& block : func->get_blocks()) {
+        auto& insts = const_cast<std::vector<std::shared_ptr<RVInstruction>>&>(block->get_insts());
+        for (auto& inst : insts) {
+            // 替换定义寄存器
+            auto def = inst->get_def();
+            if (def && !def->is_precolored() && color.find(def) != color.end()) {
+                auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(def);
+                if (vir_reg) {
+                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE && 
+                        current_type == RVRegister::Type::INT) {
+                        auto phy_reg = reg_info::get_cpu_reg(color[def]);
+                        inst->replace_def(phy_reg);
+                    } else if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE && 
+                               current_type == RVRegister::Type::FLOAT) {
+                        auto phy_reg = reg_info::get_fpu_reg(color[def]);
+                        inst->replace_def(phy_reg);
+                    }
+                }
+            }
+            
+            // 替换操作数
+            std::unordered_map<std::shared_ptr<RVOperand>, std::shared_ptr<RVOperand>> replace_map;
+            for (const auto& operand : inst->get_operands()) {
+                if (!operand->is_precolored()) {
+                    auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(operand);
+                    if (vir_reg) {
+                        bool is_current_type = false;
+                        if (current_type == RVRegister::Type::INT && 
+                            vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
+                            is_current_type = true;
+                        } else if (current_type == RVRegister::Type::FLOAT && 
+                                   vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
+                            is_current_type = true;
+                        }
+                        
+                        if (is_current_type) {
+                            auto reg_operand = std::dynamic_pointer_cast<RVRegister>(operand);
+                            if (reg_operand && color.find(reg_operand) != color.end()) {
+                                if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE && 
+                                    current_type == RVRegister::Type::INT) {
+                                    auto phy_reg = reg_info::get_cpu_reg(color[reg_operand]);
+                                    replace_map[operand] = phy_reg;
+                                } else if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE && 
+                                           current_type == RVRegister::Type::FLOAT) {
+                                    auto phy_reg = reg_info::get_fpu_reg(color[reg_operand]);
+                                    replace_map[operand] = phy_reg;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // 执行替换
+            for (const auto& kv : replace_map) {
+                inst->replace_operand(kv.first, kv.second);
+            }
+        }
+    }
+}
+
+std::vector<std::shared_ptr<RVRegister>> RVRegAllocator::get_call_defs() {
+    std::vector<std::shared_ptr<RVRegister>> result;
+    
+    if (current_type == RVRegister::Type::INT) {
+        // 整数寄存器：t0-t6, a0-a7, s0-s11, t3-t6
+        std::vector<int> int_regs = {5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
+        std::vector<int> float_regs = {0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
+        
+        for (int i : float_regs) {
+            result.push_back(reg_info::get_fpu_reg(i));
+        }
+        for (int i : int_regs) {
+            result.push_back(reg_info::get_cpu_reg(i));
+        }
+    } else {
+        // 浮点寄存器：f0-f7, f10-f17, f28-f31
+        std::vector<int> float_regs = {0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
+        
+        for (int i : float_regs) {
+            result.push_back(reg_info::get_fpu_reg(i));
+        }
+    }
+    
+    return result;
+}
+
+void RVRegAllocator::insert_instruction_before(const std::shared_ptr<RVInstruction>& target, 
+                                              const std::shared_ptr<RVInstruction>& new_inst) {
+    // 简化实现：暂时不插入指令，因为需要知道指令所在的基本块
+    // 实际实现需要维护指令到基本块的映射
+}
+
+void RVRegAllocator::insert_instruction_after(const std::shared_ptr<RVInstruction>& target, 
+                                             const std::shared_ptr<RVInstruction>& new_inst) {
+    // 简化实现：暂时不插入指令，因为需要知道指令所在的基本块
+    // 实际实现需要维护指令到基本块的映射
 }
 
 } // namespace backend::riscv

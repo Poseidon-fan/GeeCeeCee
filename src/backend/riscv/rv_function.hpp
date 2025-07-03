@@ -30,6 +30,17 @@ public:
     // Virtual register management
     void add_virtual_register(std::shared_ptr<RVVirtualRegister> vir_reg);
     const std::vector<std::shared_ptr<RVVirtualRegister>>& get_virtual_registers() const { return virtual_registers; }
+    
+    // Virtual register index management
+    int get_next_vreg_index() { return next_vreg_index++; }
+    
+    // Stack space management for spilled registers
+    void allocate_stack_space(std::shared_ptr<RVVirtualRegister> vir_reg);
+    int get_stack_offset(std::shared_ptr<RVVirtualRegister> vir_reg);
+    
+    // Virtual register remapping
+    void remap_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg, std::shared_ptr<RVVirtualRegister> old_reg);
+    void replace_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg, std::shared_ptr<RVVirtualRegister> old_reg);
 
     // 活跃信息分析
     void liveness_analysis();
@@ -41,6 +52,7 @@ private:
     std::list<RVBasicBlock::Ptr> blocks;
     int stack_size = 0;
     std::vector<std::shared_ptr<RVVirtualRegister>> virtual_registers;
+    int next_vreg_index = 0;
 };
 
 } // namespace backend::riscv
