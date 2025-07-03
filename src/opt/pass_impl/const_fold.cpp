@@ -22,7 +22,7 @@ void fold_cal_inst(ir::Module *module) {
                 auto inst = *it;
                 auto new_val = simplify_inst(inst);
                 if (new_val != inst) {
-                    it = util::substitude(inst, new_val);
+                    it = util::substitute(inst, new_val);
                 } else {
                     ++it;
                 }

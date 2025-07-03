@@ -54,7 +54,7 @@ void remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
     basic_block->get_parent_func().lock()->get_basic_blocks_ref().erase(basic_block->node);
 }
 
-void substitude_operand(std::shared_ptr<ir::User> user, size_t pos, std::shared_ptr<ir::Value> new_operand) {
+void substitute_operand(std::shared_ptr<ir::User> user, size_t pos, std::shared_ptr<ir::Value> new_operand) {
     auto &old_operand = user->get_operands_ref()[pos];
 
     // remove user from old operand's users using the remove_user method
@@ -66,12 +66,12 @@ void substitude_operand(std::shared_ptr<ir::User> user, size_t pos, std::shared_
     new_operand->add_user(user);
 }
 
-void substitude_operand(std::shared_ptr<ir::User> user,
+void substitute_operand(std::shared_ptr<ir::User> user,
                         std::shared_ptr<ir::Value> old_operand,
                         std::shared_ptr<ir::Value> new_operand) {
     for (size_t i = 0; i < user->get_operands_ref().size(); i++) {
         if (user->get_operands_ref()[i] == old_operand) {
-            substitude_operand(user, i, new_operand);
+            substitute_operand(user, i, new_operand);
         }
     }
 }
@@ -81,12 +81,12 @@ void replace_all_uses_with(std::shared_ptr<ir::Value> ori, std::shared_ptr<ir::V
     auto users_copy = ori->get_users_ref();
     for (const auto &weak_user : users_copy) {
         if (auto user = weak_user.lock()) {
-            substitude_operand(user, ori, replacement);
+            substitute_operand(user, ori, replacement);
         }
     }
 }
 
-ir::InstructionNode substitude(const std::shared_ptr<ir::Instruction> &cur, const std::shared_ptr<ir::Value> &target) {
+ir::InstructionNode substitute(const std::shared_ptr<ir::Instruction> &cur, const std::shared_ptr<ir::Value> &target) {
     if (cur == target) {
         logger::ERROR("[opt::util::substitude] cur == target");
         __builtin_unreachable();
