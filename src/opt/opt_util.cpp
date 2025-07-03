@@ -66,20 +66,6 @@ void substitute_operand(std::shared_ptr<ir::User> user, size_t pos, std::shared_
     new_operand->add_user(user);
 }
 
-void substitute_for_phi(std::shared_ptr<ir::Phi> phi,
-                        std::shared_ptr<ir::BasicBlock> basic_block,
-                        std::shared_ptr<ir::Value> new_value) {
-    auto &operands = phi->get_operands_ref();
-    auto it = std::find(operands.begin(), operands.end(), basic_block);
-    if (it != operands.end()) {
-        // [value, basic_block] pair is found
-        auto index = std::distance(operands.begin(), it);
-        substitute_operand(phi, index - 1, new_value);
-    } else {
-        __builtin_unreachable();
-    }
-}
-
 void substitute_operand(std::shared_ptr<ir::User> user,
                         std::shared_ptr<ir::Value> old_operand,
                         std::shared_ptr<ir::Value> new_operand) {
@@ -117,9 +103,5 @@ ir::InstructionNode substitute(const std::shared_ptr<ir::Instruction> &cur, cons
     // remove from parent block
     return cur->get_parent_block().lock()->get_instructions_ref().erase(cur->node);
 }
-
-static int phi_cnt = 0;
-
-std::string gen_phi_name() { return "%phi_" + std::to_string(phi_cnt++); }
 
 }  // namespace opt::util
