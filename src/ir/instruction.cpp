@@ -169,9 +169,16 @@ std::shared_ptr<Memset> Memset::create(const std::shared_ptr<BasicBlock> &parent
 }
 
 std::shared_ptr<Phi> Phi::create(const std::shared_ptr<BasicBlock> &parent_block,
+                                 const std::vector<std::shared_ptr<Value>> &values,
                                  const std::shared_ptr<Type> &type,
                                  std::string name) {
     std::shared_ptr<Phi> phi(new Phi(parent_block, type, name));
+    for (int i = 0; i < values.size(); i++) {
+        phi->add_operand(values[i]);
+        values[i]->add_user(phi);
+        phi->add_operand(parent_block->get_predecessors()[i].lock());
+        parent_block->get_predecessors()[i].lock()->add_user(phi);
+    }
     return phi;
 }
 

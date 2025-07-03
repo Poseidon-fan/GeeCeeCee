@@ -87,9 +87,7 @@ private:
 using Add = BinaryInstructionImpl<Instruction::InstructionType::ADD>;
 using Sub = BinaryInstructionImpl<Instruction::InstructionType::SUB>;
 using Mul = BinaryInstructionImpl<Instruction::InstructionType::MUL>;
-using UDiv = BinaryInstructionImpl<Instruction::InstructionType::UDIV>;
 using SDiv = BinaryInstructionImpl<Instruction::InstructionType::SDIV>;
-using URem = BinaryInstructionImpl<Instruction::InstructionType::UREM>;
 using SRem = BinaryInstructionImpl<Instruction::InstructionType::SREM>;
 using FAdd = BinaryInstructionImpl<Instruction::InstructionType::FADD>;
 using FSub = BinaryInstructionImpl<Instruction::InstructionType::FSUB>;
@@ -134,11 +132,8 @@ private:
 
 using Trunc = ConversionInstructionImpl<Instruction::InstructionType::TRUNC>;
 using ZExt = ConversionInstructionImpl<Instruction::InstructionType::ZEXT>;
-using SExt = ConversionInstructionImpl<Instruction::InstructionType::SEXT>;
 using Bitcast = ConversionInstructionImpl<Instruction::InstructionType::BITCAST>;
-using FPToUI = ConversionInstructionImpl<Instruction::InstructionType::FPTOUI>;
 using FPToSI = ConversionInstructionImpl<Instruction::InstructionType::FPTOSI>;
-using UIToFP = ConversionInstructionImpl<Instruction::InstructionType::UITOFP>;
 using SIToFP = ConversionInstructionImpl<Instruction::InstructionType::SITOFP>;
 
 class FNeg : public Instruction {
@@ -213,6 +208,7 @@ public:
                                                       std::string name = "");
 
     std::string to_string() const override;
+    ICmpType get_cmp_type() const { return cmp_type; }
 
 private:
     explicit ICmp(const std::shared_ptr<BasicBlock> &parent_block, ICmpType cmp_type, std::string name)
@@ -240,6 +236,7 @@ public:
                                                       std::string name = "");
 
     std::string to_string() const override;
+    FCmpType get_cmp_type() const { return cmp_type; }
 
 private:
     explicit FCmp(const std::shared_ptr<BasicBlock> &parent_block, FCmpType cmp_type, std::string name)
@@ -300,8 +297,10 @@ private:
 class Phi : public Instruction {
 public:
     [[nodiscard]] static std::shared_ptr<Phi> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                     const std::vector<std::shared_ptr<Value>> &values,
                                                      const std::shared_ptr<Type> &type,
                                                      std::string name = "");
+    void update_operand(const std::shared_ptr<BasicBlock> &basic_block, const std::shared_ptr<Value> &value);
     std::string to_string() const override;
 
 private:

@@ -1,84 +1,249 @@
 #include "rv_instruction.hpp"
+#include "rv_operand.hpp"
+#include <sstream>
 
 namespace backend::riscv {
 
-// 指令类型到字符串的映射
 const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
-    // R-type
-    {RVInstType::ADD, "add"}, {RVInstType::SUB, "sub"}, {RVInstType::SLL, "sll"},
-    {RVInstType::SLT, "slt"}, {RVInstType::SLTU, "sltu"}, {RVInstType::XOR, "xor"},
-    {RVInstType::SRL, "srl"}, {RVInstType::SRA, "sra"}, {RVInstType::OR, "or"},
-    {RVInstType::AND, "and"}, {RVInstType::ADDW, "addw"}, {RVInstType::SUBW, "subw"},
-    {RVInstType::SLLW, "sllw"}, {RVInstType::SRLW, "srlw"}, {RVInstType::SRAW, "sraw"},
-    {RVInstType::MUL, "mul"}, {RVInstType::MULH, "mulh"}, {RVInstType::MULW, "mulw"},
-    {RVInstType::DIV, "div"}, {RVInstType::DIVW, "divw"}, {RVInstType::REM, "rem"},
-    {RVInstType::REMW, "remw"},
-    
-    // I-type
-    {RVInstType::ADDI, "addi"}, {RVInstType::SLTI, "slti"}, {RVInstType::SLTIU, "sltiu"},
-    {RVInstType::XORI, "xori"}, {RVInstType::ORI, "ori"}, {RVInstType::ANDI, "andi"},
-    {RVInstType::SLLI, "slli"}, {RVInstType::SRLI, "srli"}, {RVInstType::SRAI, "srai"},
-    {RVInstType::ADDIW, "addiw"}, {RVInstType::SLLIW, "slliw"}, {RVInstType::SRAIW, "sraiw"},
-    {RVInstType::SRLIW, "srliw"}, {RVInstType::LW, "lw"}, {RVInstType::LH, "lh"},
-    {RVInstType::LB, "lb"}, {RVInstType::LHU, "lhu"}, {RVInstType::LBU, "lbu"},
-    {RVInstType::LD, "ld"}, {RVInstType::JALR, "jalr"}, {RVInstType::LI, "li"},
-    {RVInstType::MV, "mv"}, {RVInstType::SEXT_W, "sext.w"},
-    
-    // S-type
-    {RVInstType::SW, "sw"}, {RVInstType::SH, "sh"}, {RVInstType::SB, "sb"},
-    {RVInstType::SD, "sd"}, {RVInstType::FSW, "fsw"}, {RVInstType::FSD, "fsd"},
-    
-    // B-type
-    {RVInstType::BEQ, "beq"}, {RVInstType::BNE, "bne"}, {RVInstType::BLT, "blt"},
-    {RVInstType::BGE, "bge"}, {RVInstType::BLTU, "bltu"}, {RVInstType::BGEU, "bgeu"},
-    
-    // U-type
-    {RVInstType::LUI, "lui"}, {RVInstType::AUIPC, "auipc"},
-    
-    // J-type
-    {RVInstType::JAL, "jal"}, {RVInstType::J, "j"}, {RVInstType::JR, "jr"},
-    
-    // Floating-point
-    {RVInstType::FADD, "fadd.s"}, {RVInstType::FSUB, "fsub.s"}, {RVInstType::FMUL, "fmul.s"},
-    {RVInstType::FDIV, "fdiv.s"}, {RVInstType::FEQ, "feq.s"}, {RVInstType::FLT, "flt.s"},
-    {RVInstType::FLE, "fle.s"}, {RVInstType::FMV_S, "fmv.s"}, {RVInstType::FCVT_S_W, "fcvt.s.w"},
-    {RVInstType::FLW, "flw"}, {RVInstType::FLD, "fld"}
+    {RVInstType::ADD, "add"},     {RVInstType::SUB, "sub"},
+    {RVInstType::SLL, "sll"},     {RVInstType::SLT, "slt"},
+    {RVInstType::SLTU, "sltu"},   {RVInstType::XOR, "xor"},
+    {RVInstType::SRL, "srl"},     {RVInstType::SRA, "sra"},
+    {RVInstType::OR, "or"},       {RVInstType::AND, "and"},
+    {RVInstType::ADDW, "addw"},   {RVInstType::SUBW, "subw"},
+    {RVInstType::SLLW, "sllw"},   {RVInstType::SRLW, "srlw"},
+    {RVInstType::SRAW, "sraw"},   {RVInstType::MUL, "mul"},
+    {RVInstType::MULH, "mulh"},   {RVInstType::MULW, "mulw"},
+    {RVInstType::DIV, "div"},     {RVInstType::DIVW, "divw"},
+    {RVInstType::REM, "rem"},     {RVInstType::REMW, "remw"},
+    {RVInstType::ADDI, "addi"},   {RVInstType::SLTI, "slti"},
+    {RVInstType::SLTIU, "sltiu"}, {RVInstType::XORI, "xori"},
+    {RVInstType::ORI, "ori"},     {RVInstType::ANDI, "andi"},
+    {RVInstType::SLLI, "slli"},   {RVInstType::SRLI, "srli"},
+    {RVInstType::SRAI, "srai"},   {RVInstType::ADDIW, "addiw"},
+    {RVInstType::SLLIW, "slliw"}, {RVInstType::SRAIW, "sraiw"},
+    {RVInstType::SRLIW, "srliw"}, {RVInstType::LW, "lw"},
+    {RVInstType::LH, "lh"},       {RVInstType::LB, "lb"},
+    {RVInstType::LHU, "lhu"},     {RVInstType::LBU, "lbu"},
+    {RVInstType::LD, "ld"},       {RVInstType::JALR, "jalr"},
+    {RVInstType::LI, "li"},       {RVInstType::MV, "mv"},
+    {RVInstType::SEXT_W, "sext.w"},{RVInstType::SW, "sw"},
+    {RVInstType::SH, "sh"},       {RVInstType::SB, "sb"},
+    {RVInstType::SD, "sd"},       {RVInstType::FSW, "fsw"},
+    {RVInstType::FSD, "fsd"},     {RVInstType::BEQ, "beq"},
+    {RVInstType::BNE, "bne"},     {RVInstType::BLT, "blt"},
+    {RVInstType::BGE, "bge"},     {RVInstType::BLTU, "bltu"},
+    {RVInstType::BGEU, "bgeu"},   {RVInstType::LUI, "lui"},
+    {RVInstType::AUIPC, "auipc"}, {RVInstType::JAL, "jal"},
+    {RVInstType::J, "j"},         {RVInstType::JR, "jr"},
+    {RVInstType::FADD, "fadd.s"}, {RVInstType::FSUB, "fsub.s"},
+    {RVInstType::FMUL, "fmul.s"}, {RVInstType::FDIV, "fdiv.s"},
+    {RVInstType::FEQ, "feq.s"},   {RVInstType::FLT, "flt.s"},
+    {RVInstType::FLE, "fle.s"},   {RVInstType::FMV_S, "fmv.s"},
+    {RVInstType::FCVT_S_W, "fcvt.s.w"},
+    {RVInstType::FLW, "flw"},     {RVInstType::FLD, "fld"},
 };
 
 std::string RVInstruction::to_string() const {
-    auto it = RV_INST_TO_STR.find(type);
-    if (it == RV_INST_TO_STR.end()) {
-        return "unknown";
+    std::stringstream ss;
+    ss << "    " << RV_INST_TO_STR.at(type);
+    if(operands.empty()){
+        return ss.str();
     }
-    
-    std::string result = it->second;
-    
-    // 添加操作数
-    for (size_t i = 0; i < operands.size(); ++i) {
-        if (i == 0) {
-            result += " ";
-        } else {
-            result += ", ";
-        }
-        
-        // 特殊处理load/store指令的格式：offset(base)
-        if ((type == RVInstType::LW || type == RVInstType::LH || type == RVInstType::LB ||
-             type == RVInstType::LHU || type == RVInstType::LBU || type == RVInstType::LD ||
-             type == RVInstType::FLW || type == RVInstType::FLD) && i == 1) {
-            // load指令：rd, offset(rs1)
-            result += operands[1]->to_string() + "(" + operands[2]->to_string() + ")";
-            break;
-        } else if ((type == RVInstType::SW || type == RVInstType::SH || type == RVInstType::SB ||
-                    type == RVInstType::SD || type == RVInstType::FSW || type == RVInstType::FSD) && i == 1) {
-            // store指令：rs2, offset(rs1)
-            result += operands[1]->to_string() + "(" + operands[2]->to_string() + ")";
-            break;
-        } else {
-            result += operands[i]->to_string();
-        }
+    ss << " ";
+
+    auto op_str = [this](int i) { return operands[i]->to_string(); };
+
+    switch (type) {
+    // R-type: op rd, rs1, rs2
+    case RVInstType::ADD: case RVInstType::SUB: case RVInstType::SLL: case RVInstType::SLT:
+    case RVInstType::SLTU: case RVInstType::XOR: case RVInstType::SRL: case RVInstType::SRA:
+    case RVInstType::OR: case RVInstType::AND: case RVInstType::ADDW: case RVInstType::SUBW:
+    case RVInstType::SLLW: case RVInstType::SRLW: case RVInstType::SRAW: case RVInstType::MUL:
+    case RVInstType::MULH: case RVInstType::MULW: case RVInstType::DIV: case RVInstType::DIVW:
+    case RVInstType::REM: case RVInstType::REMW:
+    // I-type (ALU): op rd, rs1, imm
+    case RVInstType::ADDI: case RVInstType::SLTI: case RVInstType::SLTIU: case RVInstType::XORI:
+    case RVInstType::ORI: case RVInstType::ANDI: case RVInstType::SLLI: case RVInstType::SRLI:
+    case RVInstType::SRAI: case RVInstType::ADDIW: case RVInstType::SLLIW: case RVInstType::SRAIW:
+    case RVInstType::SRLIW:
+    // JALR: jalr rd, rs1, imm
+    case RVInstType::JALR:
+        ss << op_str(0) << ", " << op_str(1) << ", " << op_str(2);
+        break;
+
+    // Load: lw rd, offset(rs1) -> create(rd, rs1, offset)
+    case RVInstType::LW: case RVInstType::LH: case RVInstType::LB: case RVInstType::LHU:
+    case RVInstType::LBU: case RVInstType::LD: case RVInstType::FLW: case RVInstType::FLD:
+        ss << op_str(0) << ", " << op_str(2) << "(" << op_str(1) << ")";
+        break;
+
+    // Store: sw rs2, offset(rs1) -> create(rs1, rs2, offset)
+    case RVInstType::SW: case RVInstType::SH: case RVInstType::SB: case RVInstType::SD:
+    case RVInstType::FSW: case RVInstType::FSD:
+        ss << op_str(1) << ", " << op_str(2) << "(" << op_str(0) << ")";
+        break;
+
+    // B-type: beq rs1, rs2, offset
+    case RVInstType::BEQ: case RVInstType::BNE: case RVInstType::BLT: case RVInstType::BGE:
+    case RVInstType::BLTU: case RVInstType::BGEU:
+        ss << op_str(0) << ", " << op_str(1) << ", " << op_str(2);
+        break;
+
+    // U-type: lui rd, imm
+    case RVInstType::LUI: case RVInstType::AUIPC:
+    // JAL: jal rd, offset
+    case RVInstType::JAL:
+    // LI, MV, SEXT.W
+    case RVInstType::LI: case RVInstType::MV: case RVInstType::SEXT_W:
+        ss << op_str(0) << ", " << op_str(1);
+        break;
+
+    // J, JR
+    case RVInstType::J: case RVInstType::JR:
+        ss << op_str(0);
+        break;
+
+    // FP
+    case RVInstType::FADD: case RVInstType::FSUB: case RVInstType::FMUL: case RVInstType::FDIV:
+    case RVInstType::FEQ: case RVInstType::FLT: case RVInstType::FLE:
+        ss << op_str(0) << ", " << op_str(1) << ", " << op_str(2);
+        break;
+    case RVInstType::FMV_S: case RVInstType::FCVT_S_W:
+        ss << op_str(0) << ", " << op_str(1);
+        break;
     }
-    
-    return result;
+    return ss.str();
 }
 
-} // namespace backend::riscv 
+std::shared_ptr<RVRegister> RVInstruction::get_def() const {
+    switch (type) {
+    case RVInstType::ADD: case RVInstType::SUB: case RVInstType::SLL: case RVInstType::SLT:
+    case RVInstType::SLTU: case RVInstType::XOR: case RVInstType::SRL: case RVInstType::SRA:
+    case RVInstType::OR: case RVInstType::AND: case RVInstType::ADDW: case RVInstType::SUBW:
+    case RVInstType::SLLW: case RVInstType::SRLW: case RVInstType::SRAW: case RVInstType::MUL:
+    case RVInstType::MULH: case RVInstType::MULW: case RVInstType::DIV: case RVInstType::DIVW:
+    case RVInstType::REM: case RVInstType::REMW:
+    case RVInstType::ADDI: case RVInstType::SLTI: case RVInstType::SLTIU: case RVInstType::XORI:
+    case RVInstType::ORI: case RVInstType::ANDI: case RVInstType::SLLI: case RVInstType::SRLI:
+    case RVInstType::SRAI: case RVInstType::ADDIW: case RVInstType::SLLIW: case RVInstType::SRAIW:
+    case RVInstType::SRLIW:
+    case RVInstType::LW: case RVInstType::LH: case RVInstType::LB: case RVInstType::LHU:
+    case RVInstType::LBU: case RVInstType::LD: case RVInstType::FLW: case RVInstType::FLD:
+    case RVInstType::JALR:
+    case RVInstType::LUI: case RVInstType::AUIPC:
+    case RVInstType::JAL:
+    case RVInstType::LI: case RVInstType::MV: case RVInstType::SEXT_W:
+    case RVInstType::FADD: case RVInstType::FSUB: case RVInstType::FMUL: case RVInstType::FDIV:
+    case RVInstType::FEQ: case RVInstType::FLT: case RVInstType::FLE:
+    case RVInstType::FMV_S: case RVInstType::FCVT_S_W:
+        if (!operands.empty() && operands[0]->get_kind() == RVOperand::Kind::REG) {
+            return std::static_pointer_cast<RVRegister>(operands[0]);
+        }
+        return nullptr;
+    default:
+        return nullptr;
+    }
+}
+
+std::vector<std::shared_ptr<RVRegister>> RVInstruction::get_uses() const {
+    std::vector<std::shared_ptr<RVRegister>> uses;
+    auto add_if_reg = [&](int idx) {
+        if (operands.size() > idx && operands[idx] &&
+            operands[idx]->get_kind() == RVOperand::Kind::REG) {
+            uses.push_back(std::static_pointer_cast<RVRegister>(operands[idx]));
+        }
+    };
+
+    switch (type) {
+    // R-type: rs1, rs2
+    case RVInstType::ADD: case RVInstType::SUB: case RVInstType::SLL: case RVInstType::SLT:
+    case RVInstType::SLTU: case RVInstType::XOR: case RVInstType::SRL: case RVInstType::SRA:
+    case RVInstType::OR: case RVInstType::AND: case RVInstType::ADDW: case RVInstType::SUBW:
+    case RVInstType::SLLW: case RVInstType::SRLW: case RVInstType::SRAW: case RVInstType::MUL:
+    case RVInstType::MULH: case RVInstType::MULW: case RVInstType::DIV: case RVInstType::DIVW:
+    case RVInstType::REM: case RVInstType::REMW:
+        add_if_reg(1);
+        add_if_reg(2);
+        break;
+
+    // I-type (ALU): rs1
+    case RVInstType::ADDI: case RVInstType::SLTI: case RVInstType::SLTIU: case RVInstType::XORI:
+    case RVInstType::ORI: case RVInstType::ANDI: case RVInstType::SLLI: case RVInstType::SRLI:
+    case RVInstType::SRAI: case RVInstType::ADDIW: case RVInstType::SLLIW: case RVInstType::SRAIW:
+    case RVInstType::SRLIW:
+    // I-type (Load): rs1 -> create(rd, rs1, imm)
+    case RVInstType::LW: case RVInstType::LH: case RVInstType::LB: case RVInstType::LHU:
+    case RVInstType::LBU: case RVInstType::LD: case RVInstType::FLW: case RVInstType::FLD:
+    // JALR: rs1
+    case RVInstType::JALR:
+    // MV, SEXT.W: rs1
+    case RVInstType::MV: case RVInstType::SEXT_W: case RVInstType::FMV_S: case RVInstType::FCVT_S_W:
+        add_if_reg(1);
+        break;
+
+    // S-type: rs1, rs2 -> create(rs1, rs2, imm)
+    case RVInstType::SW: case RVInstType::SH: case RVInstType::SB: case RVInstType::SD:
+    case RVInstType::FSW: case RVInstType::FSD:
+    // B-type: rs1, rs2
+    case RVInstType::BEQ: case RVInstType::BNE: case RVInstType::BLT: case RVInstType::BGE:
+    case RVInstType::BLTU: case RVInstType::BGEU:
+        add_if_reg(0);
+        add_if_reg(1);
+        break;
+    
+    // JR: rs1
+    case RVInstType::JR:
+        add_if_reg(0);
+        break;
+
+    // FP R-type like
+    case RVInstType::FADD: case RVInstType::FSUB: case RVInstType::FMUL: case RVInstType::FDIV:
+    case RVInstType::FEQ: case RVInstType::FLT: case RVInstType::FLE:
+        add_if_reg(1);
+        add_if_reg(2);
+        break;
+
+    default:
+        // No register uses
+        break;
+    }
+    return uses;
+}
+
+void RVInstruction::replace_def(std::shared_ptr<RVRegister> new_def) {
+    auto old_def = get_def();
+    if (!old_def) return;
+
+    for (auto& op : operands) {
+        if (op == old_def) {
+            op = new_def;
+            break; 
+        }
+    }
+    // A register is "used" by the instruction that defines it.
+    old_def->remove_use(shared_from_this());
+    new_def->add_use(shared_from_this());
+}
+
+void RVInstruction::replace_use(std::shared_ptr<RVRegister> old_use, std::shared_ptr<RVRegister> new_use) {
+    auto current_uses = get_uses();
+    bool found = false;
+    for (const auto& use : current_uses) {
+        if (use == old_use) {
+            found = true;
+            break;
+        }
+    }
+    if (!found) return;
+
+    for (auto& op : operands) {
+        if (op == old_use) {
+            op = new_use;
+        }
+    }
+    old_use->remove_use(shared_from_this());
+    new_use->add_use(shared_from_this());
+}
+
+} // namespace backend::riscv
