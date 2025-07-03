@@ -8,7 +8,7 @@ namespace opt::util {
 
 extern void remove_basic_block(const std::shared_ptr<ir::BasicBlock> &);
 extern void remove_instruction(const std::shared_ptr<ir::Instruction> &);
-extern void substitute(const std::shared_ptr<ir::Instruction> &, const std::shared_ptr<ir::Value> &);
+extern ir::InstructionNode substitute(const std::shared_ptr<ir::Instruction> &, const std::shared_ptr<ir::Value> &);
 void replace_all_uses_with(std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>);
 }  // namespace opt::util
 
