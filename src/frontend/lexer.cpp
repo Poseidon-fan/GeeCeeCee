@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <cctype>
 #include <optional>
+#include <string>
 #include <utility>
+
+#include "util.hpp"
 
 namespace frontend::token_matcher {
 MatchResult Matcher::try_match_reserved(std::string_view text) {
@@ -68,7 +71,7 @@ MatchResult Matcher::try_match_int_const(std::string_view text) {
 }
 
 MatchResult Matcher::try_match_float_const(std::string_view text) {
-    if (text.empty() || !std::isdigit(text[0])) {
+    if (text.empty() || (!std::isdigit(text[0]) && text[0] != '.')) {
         return std::nullopt;
     }
     auto cur_loc = text;
@@ -80,12 +83,19 @@ MatchResult Matcher::try_match_float_const(std::string_view text) {
     cur_loc = std::find_if(cur_loc.cbegin(), cur_loc.cend(), [has_hex](char ch) {
         return !::isdigit(ch) && ch != '.' && (!has_hex || ::tolower(ch) < 'a' || ::tolower(ch) > 'f');
     });
-    if (std::tolower(cur_loc[0]) == 'e' || std::tolower(cur_loc[0]) == 'p') {
+    if (!cur_loc.empty() && (std::tolower(cur_loc[0]) == 'e' || std::tolower(cur_loc[0]) == 'p')) {
         cur_loc.remove_prefix(1);
         if (cur_loc[0] == '+' || cur_loc[0] == '-') {
             cur_loc.remove_prefix(1);
         }
         cur_loc = std::find_if_not(cur_loc.cbegin(), cur_loc.cend(), ::isdigit);
+    }
+
+    // determine if it can downgrade to a pure int like `1`
+    auto content = text.substr(0, cur_loc.cbegin() - text.cbegin());
+    if (can_parse_to_int(content)) {
+        // TODO return INTCON here, and rm `try_match_int_const`
+        return std::nullopt;
     }
 
     return std::make_pair(cur_loc.cbegin() - text.cbegin(), TokenType::FLOATCON);
@@ -139,18 +149,22 @@ bool Lexer::skip_comment() {
         return false;
     }
     if (cur_loc.substr(0, 2) == "//") {
-        cur_loc = cur_loc.substr(cur_loc.find('\n'));
-        cur_loc.remove_prefix(1);
-        cur_line++;
+        if (const auto end_of_line = cur_loc.find('\n'); end_of_line == std::string_view::npos) {
+            // no end of line, means the comment is the last line
+            cur_loc.remove_prefix(cur_loc.size());
+        } else {
+            cur_loc.remove_prefix(end_of_line + 1);
+            cur_line++;
+        }
         return true;
     }
     if (cur_loc.substr(0, 2) == "/*") {
-        auto end_index = cur_loc.find("*/");
+        const auto end_index = cur_loc.find("*/", 2);
         if (end_index == std::string_view::npos) {
-            logger::ERROR("[Lexer::skip_comment] error: missing '*/' in comment block");
+            logger::ERROR("[Lexer::skip_comment] error: missing '*/' in comment block at line ", cur_line);
             return false;
         }
-        auto comment = cur_loc.substr(0, end_index);
+        const auto comment = cur_loc.substr(0, end_index);
         cur_line += std::count(comment.cbegin(), comment.cend(), '\n');
         cur_loc.remove_prefix(end_index + 2);
         return true;
@@ -158,15 +172,21 @@ bool Lexer::skip_comment() {
     return false;
 }
 
-void Lexer::branch() { branches.push(cur_loc); }
+void Lexer::branch() {
+    branches.push({cur_loc, cur_line});
+    // logger::DEBUG("[Lexer::branch] branch at line ", cur_line, ", cur stack size: ", branches.size());
+}
 
 void Lexer::rollback() {
     if (branches.empty()) {
         logger::ERROR("[Lexer::rollback] error: no branch to rollback");
         return;
     }
-    cur_loc = branches.top();
+    auto &[saved_loc, saved_line] = branches.top();
+    cur_loc = saved_loc;
+    cur_line = saved_line;
     branches.pop();
+    // logger::DEBUG("[Lexer::rollback] rollback to line ", cur_line, ", cur stack size: ", branches.size());
 }
 
 void Lexer::commit() {
@@ -175,6 +195,14 @@ void Lexer::commit() {
         return;
     }
     branches.pop();
+    logger::DEBUG("[Lexer::commit] commit, cur stack size: ", branches.size());
+}
+
+bool Lexer::is_end() {
+    while (skip_comment() || skip_whitespace()) {
+    }
+    return branches.empty() &&
+           std::all_of(cur_loc.begin(), cur_loc.end(), [](unsigned char c) { return std::isspace(c); });
 }
 
 }  // namespace frontend::lexer

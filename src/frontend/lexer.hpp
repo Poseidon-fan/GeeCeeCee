@@ -51,7 +51,20 @@ class Lexer {
     class Iterator;
 
 public:
-    explicit Lexer(std::string_view text) : text(text), cur_loc(text), cur_line(1) {}
+    explicit Lexer(std::string_view text) : text(text), cur_loc(text), cur_line(1) {
+#ifdef ENABLE_LOG
+        // output token list
+        std::ostringstream oss;
+        for (const auto &token : *this) {
+            oss << token << std::endl;
+        }
+        auto path = logger::log_to_file("token_list.txt", oss.str());
+        // reset cur loc and line
+        cur_loc = text;
+        cur_line = 1;
+        logger::INFO("token list is saved to ", path);
+#endif
+    }
 
     // Iterator interface
     [[nodiscard]] inline Iterator begin() { return Iterator(this, next_token()); }
@@ -59,11 +72,14 @@ public:
 
     inline std::optional<Token> next() { return next_token(); }
     inline std::optional<Token> next_assert(TokenType type) {
+        branch();
         auto token = next();
         if (!token.has_value() || !token.value().is_type(type)) {
-            logger::WARN("Expected token type: ", type, " , but failed");
+            logger::DEBUG("Expected token type: ", type, " , but failed");
+            rollback();
             return std::nullopt;
         }
+        commit();
         return token;
     }
 
@@ -73,6 +89,9 @@ public:
     void rollback();
     // commit the current branch, if any, and remove it from the stack
     void commit();
+
+    // call when parse finished, check if lexer reach the end
+    [[nodiscard]] bool is_end();
 
 private:
     [[nodiscard]] std::optional<Token> next_token();
@@ -100,7 +119,7 @@ private:
     std::string_view text;
     std::string_view cur_loc;
     size_t cur_line;
-    std::stack<std::string_view> branches;  // for backtracking
+    std::stack<std::pair<std::string_view, size_t>> branches;  // <loc, line>, for backtracking
 };
 }  // namespace frontend::lexer
 

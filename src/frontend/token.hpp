@@ -1,16 +1,17 @@
 #ifndef GEECEECEE_FRONTEND_TOKEN_HPP
 #define GEECEECEE_FRONTEND_TOKEN_HPP
 
+#include <algorithm>
 #include <ostream>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
-#include "../log.hpp"
+#include "log.hpp"
 
 namespace frontend::token_type {
 // clang-format off
-enum class TokenType { 
+enum class TokenType {
     // identifier
     IDENFR,
 
@@ -18,7 +19,7 @@ enum class TokenType {
     INTCON, FLOATCON, STRCON,
 
     // reserved
-    MAINTK, CONSTTK, INTTK, FLOATTK, BREAKTK, CONTINUETK, IFTK,
+    CONSTTK, INTTK, FLOATTK, BREAKTK, CONTINUETK, IFTK,
     ELSETK, WHILETK, RETURNTK, VOIDTK,
 
     // delimiter
@@ -32,25 +33,19 @@ enum class TokenType {
 // overload << operator
 inline std::ostream &operator<<(std::ostream &os, const TokenType &type) {
     const static std::unordered_map<TokenType, std::string> token_type_to_string_map{
-        {TokenType::IDENFR, "IDENFR"},     {TokenType::INTCON, "INTCON"},
-        {TokenType::FLOATCON, "FLOATCON"}, {TokenType::STRCON, "STRCON"},
-        {TokenType::MAINTK, "MAINTK"},     {TokenType::CONSTTK, "CONSTTK"},
-        {TokenType::INTTK, "INTTK"},       {TokenType::FLOATTK, "FLOATTK"},
-        {TokenType::BREAKTK, "BREAKTK"},   {TokenType::CONTINUETK, "CONTINUETK"},
-        {TokenType::IFTK, "IFTK"},         {TokenType::ELSETK, "ELSETK"},
-        {TokenType::WHILETK, "WHILETK"},   {TokenType::RETURNTK, "RETURNTK"},
-        {TokenType::VOIDTK, "VOIDTK"},     {TokenType::NOT, "NOT"},
-        {TokenType::AND, "AND"},           {TokenType::OR, "OR"},
-        {TokenType::PLUS, "PLUS"},         {TokenType::MINU, "MINU"},
-        {TokenType::MULT, "MULT"},         {TokenType::DIV, "DIV"},
-        {TokenType::MOD, "MOD"},           {TokenType::LSS, "LSS"},
-        {TokenType::LEQ, "LEQ"},           {TokenType::GRE, "GRE"},
-        {TokenType::GEQ, "GEQ"},           {TokenType::EQL, "EQL"},
-        {TokenType::NEQ, "NEQ"},           {TokenType::ASSIGN, "ASSIGN"},
-        {TokenType::SEMICN, "SEMICN"},     {TokenType::COMMA, "COMMA"},
-        {TokenType::LPARENT, "LPARENT"},   {TokenType::RPARENT, "RPARENT"},
-        {TokenType::LBRACK, "LBRACK"},     {TokenType::RBRACK, "RBRACK"},
-        {TokenType::LBRACE, "LBRACE"},     {TokenType::RBRACE, "RBRACE"},
+        {TokenType::IDENFR, "IDENFR"},     {TokenType::INTCON, "INTCON"},   {TokenType::FLOATCON, "FLOATCON"},
+        {TokenType::STRCON, "STRCON"},     {TokenType::CONSTTK, "CONSTTK"}, {TokenType::INTTK, "INTTK"},
+        {TokenType::FLOATTK, "FLOATTK"},   {TokenType::BREAKTK, "BREAKTK"}, {TokenType::CONTINUETK, "CONTINUETK"},
+        {TokenType::IFTK, "IFTK"},         {TokenType::ELSETK, "ELSETK"},   {TokenType::WHILETK, "WHILETK"},
+        {TokenType::RETURNTK, "RETURNTK"}, {TokenType::VOIDTK, "VOIDTK"},   {TokenType::NOT, "NOT"},
+        {TokenType::AND, "AND"},           {TokenType::OR, "OR"},           {TokenType::PLUS, "PLUS"},
+        {TokenType::MINU, "MINU"},         {TokenType::MULT, "MULT"},       {TokenType::DIV, "DIV"},
+        {TokenType::MOD, "MOD"},           {TokenType::LSS, "LSS"},         {TokenType::LEQ, "LEQ"},
+        {TokenType::GRE, "GRE"},           {TokenType::GEQ, "GEQ"},         {TokenType::EQL, "EQL"},
+        {TokenType::NEQ, "NEQ"},           {TokenType::ASSIGN, "ASSIGN"},   {TokenType::SEMICN, "SEMICN"},
+        {TokenType::COMMA, "COMMA"},       {TokenType::LPARENT, "LPARENT"}, {TokenType::RPARENT, "RPARENT"},
+        {TokenType::LBRACK, "LBRACK"},     {TokenType::RBRACK, "RBRACK"},   {TokenType::LBRACE, "LBRACE"},
+        {TokenType::RBRACE, "RBRACE"},
     };
     if (const auto it = token_type_to_string_map.find(type); it != token_type_to_string_map.end()) {
         os << it->second;
@@ -62,7 +57,6 @@ inline std::ostream &operator<<(std::ostream &os, const TokenType &type) {
 
 constexpr const static auto RESERVED_KEYWORDS = []() {
     auto keywords = std::vector<std::pair<std::string, TokenType>>{
-        {"main", TokenType::MAINTK},
         {"const", TokenType::CONSTTK},
         {"int", TokenType::INTTK},
         {"float", TokenType::FLOATTK},
@@ -88,8 +82,8 @@ constexpr const static auto DELIMITER_KEYWORDS = []() {
     };
     // clang-format off
     // sort to match long word whith priority
-    std::sort(keywords.begin(), keywords.end(), [](const auto &a, const auto &b) { 
-        return a.first.size() > b.first.size(); 
+    std::sort(keywords.begin(), keywords.end(), [](const auto &a, const auto &b) {
+        return a.first.size() > b.first.size();
     });
     // clang-format on
     return keywords;
@@ -105,6 +99,7 @@ public:
     explicit Token(TokenType type, std::string content, size_t line)
         : type(type), content(std::move(content)), line(line) {}
     [[nodiscard]] inline bool is_type(const TokenType &t) const { return type == t; }
+    [[nodiscard]] inline TokenType get_type() const { return type; }
     [[nodiscard]] inline const std::string &get_content() const { return content; }
     [[nodiscard]] inline size_t get_line() const { return line; }
 
