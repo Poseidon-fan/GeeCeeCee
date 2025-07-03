@@ -85,7 +85,7 @@ protected:
 class Function : public Value {
 public:
     Function(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
-    void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block) { basic_blocks.push_back(basic_block); }
+    void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block);
     void set_arguments(std::vector<std::shared_ptr<Argument>> &&arguments) { this->arguments = arguments; }
     std::list<std::shared_ptr<BasicBlock>> &get_basic_blocks_ref() { return basic_blocks; }
     std::list<std::shared_ptr<BasicBlock>> get_basic_blocks() { return basic_blocks; }
@@ -96,9 +96,7 @@ public:
         return std::dynamic_pointer_cast<FunctionType>(type)->get_param_types();
     }
     [[nodiscard]] std::vector<std::shared_ptr<Argument>> &get_arguments_ref() { return arguments; }
-    void add_basic_blocks(std::list<std::shared_ptr<BasicBlock>> &&basic_blocks) {
-        this->basic_blocks.splice(this->basic_blocks.end(), std::move(basic_blocks));
-    }
+    void add_basic_blocks(std::list<std::shared_ptr<BasicBlock>> &&basic_blocks);
     template <typename Func>
     void for_each_block(Func &&f) {
         for (auto block : basic_blocks) {
@@ -173,9 +171,7 @@ class BasicBlock : public Value {
 public:
     explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
         : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
-    void add_instructions(std::list<std::shared_ptr<Instruction>> &&instructions) {
-        this->instructions.splice(this->instructions.end(), std::move(instructions));
-    }
+    void add_instructions(std::list<std::shared_ptr<Instruction>> &&instructions);
     std::list<std::shared_ptr<Instruction>> &get_instructions_ref() { return instructions; }
     std::list<std::shared_ptr<Instruction>> get_instructions() { return instructions; }
     std::weak_ptr<Function> get_parent_func() const { return parent_func; }
@@ -255,7 +251,7 @@ public:
         // Terminator instructions
         RET, BR,
         // Binary instructions
-        ADD, SUB, MUL, UDIV, SDIV, UREM, SREM,
+        ADD, SUB, MUL, SDIV, SREM,
         FADD, FSUB, FMUL, FDIV, FREM,
         SHL, LSHR, ASHR, AND, OR, XOR,
         // Unary instructions
@@ -263,7 +259,7 @@ public:
         // Memory instructions
         ALLOCA, LOAD, STORE, GETELEMENTPTR,
         // Conversion instructions
-        TRUNC, ZEXT, SEXT, BITCAST, FPTOUI, FPTOSI, UITOFP, SITOFP,
+        TRUNC, ZEXT, BITCAST, FPTOSI, SITOFP,
         // Functional instructions
         ICMP, FCMP, PHI, SELECT, CALL, MEMSET,
     };
@@ -322,6 +318,13 @@ public:
     std::shared_ptr<Constant> operator%(const Constant &) const override;
     std::shared_ptr<Constant> operator-() const override;
 
+    bool operator==(const ConstantInt &other) const { return val == other.val; }
+    bool operator!=(const ConstantInt &other) const { return val != other.val; }
+    bool operator<(const ConstantInt &other) const { return val < other.val; }
+    bool operator<=(const ConstantInt &other) const { return val <= other.val; }
+    bool operator>(const ConstantInt &other) const { return val > other.val; }
+    bool operator>=(const ConstantInt &other) const { return val >= other.val; }
+
     std::shared_ptr<ConstantInt> cast_to_int() const override { return std::make_shared<ConstantInt>(type, val); }
     std::shared_ptr<ConstantFloat> cast_to_float() const override {
         return std::make_shared<ConstantFloat>(FloatType::get(), static_cast<float>(val));
@@ -342,6 +345,13 @@ public:
     std::shared_ptr<Constant> operator*(const Constant &) const override;
     std::shared_ptr<Constant> operator/(const Constant &) const override;
     std::shared_ptr<Constant> operator-() const override;
+
+    bool operator==(const ConstantFloat &other) const { return val == other.val; }
+    bool operator!=(const ConstantFloat &other) const { return val != other.val; }
+    bool operator<(const ConstantFloat &other) const { return val < other.val; }
+    bool operator<=(const ConstantFloat &other) const { return val <= other.val; }
+    bool operator>(const ConstantFloat &other) const { return val > other.val; }
+    bool operator>=(const ConstantFloat &other) const { return val >= other.val; }
 
     std::shared_ptr<ConstantInt> cast_to_int() const override {
         return std::make_shared<ConstantInt>(IntegerType::get(32), static_cast<int>(val));
