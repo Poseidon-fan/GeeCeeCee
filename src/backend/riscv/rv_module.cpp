@@ -90,4 +90,8 @@ RVConstFloat::Ptr RVModule::get_or_create_float_const(float val) {
     return float_constants[val];
 }
 
+void RVModule::add_bss_variable(const RVGlobalVar::Ptr& var) {
+    bss_variables.push_back(var);
+}
+
 } // namespace backend::riscv 

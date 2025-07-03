@@ -20,6 +20,7 @@ public:
     std::string     emit() const;   // 生成完整 .S 文本
 
     void add_global_variable(const RVGlobalVar::Ptr& var);
+    void add_bss_variable(const RVGlobalVar::Ptr& var);
     RVConstFloat::Ptr get_or_create_float_const(float val);
 
     RVFunction::Ptr get_function(const std::string& name) const;
