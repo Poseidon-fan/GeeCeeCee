@@ -1415,19 +1415,19 @@ namespace frontend::visitor {
         });
 
         // build BasicBlock and Instruction node iterator
-        module->for_each_func([this](auto &&func) {
-            auto &basic_blocks = func->get_basic_blocks_ref();
-            for (auto bb_it = basic_blocks.begin(); bb_it != basic_blocks.end(); ++bb_it) {
-                auto &basic_block = *bb_it;
-                basic_block->node = bb_it;
+        // module->for_each_func([this](auto &&func) {
+        //     auto &basic_blocks = func->get_basic_blocks_ref();
+        //     for (auto bb_it = basic_blocks.begin(); bb_it != basic_blocks.end(); ++bb_it) {
+        //         auto &basic_block = *bb_it;
+        //         basic_block->node = bb_it;
 
-                auto &instructions = basic_block->get_instructions_ref();
-                for (auto inst_it = instructions.begin(); inst_it != instructions.end(); ++inst_it) {
-                    auto &instruction = *inst_it;
-                    instruction->node = inst_it;
-                }
-            }
-        });
+        //         auto &instructions = basic_block->get_instructions_ref();
+        //         for (auto inst_it = instructions.begin(); inst_it != instructions.end(); ++inst_it) {
+        //             auto &instruction = *inst_it;
+        //             instruction->node = inst_it;
+        //         }
+        //     }
+        // });
 
 #ifdef ENABLE_LOG
     auto content = module->to_string();

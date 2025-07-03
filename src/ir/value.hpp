@@ -85,7 +85,7 @@ protected:
 class Function : public Value {
 public:
     Function(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
-    void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block) { basic_blocks.push_back(basic_block); }
+    void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block);
     void set_arguments(std::vector<std::shared_ptr<Argument>> &&arguments) { this->arguments = arguments; }
     std::list<std::shared_ptr<BasicBlock>> &get_basic_blocks_ref() { return basic_blocks; }
     std::list<std::shared_ptr<BasicBlock>> get_basic_blocks() { return basic_blocks; }
@@ -96,9 +96,7 @@ public:
         return std::dynamic_pointer_cast<FunctionType>(type)->get_param_types();
     }
     [[nodiscard]] std::vector<std::shared_ptr<Argument>> &get_arguments_ref() { return arguments; }
-    void add_basic_blocks(std::list<std::shared_ptr<BasicBlock>> &&basic_blocks) {
-        this->basic_blocks.splice(this->basic_blocks.end(), std::move(basic_blocks));
-    }
+    void add_basic_blocks(std::list<std::shared_ptr<BasicBlock>> &&basic_blocks);
     template <typename Func>
     void for_each_block(Func &&f) {
         for (auto block : basic_blocks) {
@@ -173,9 +171,7 @@ class BasicBlock : public Value {
 public:
     explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
         : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
-    void add_instructions(std::list<std::shared_ptr<Instruction>> &&instructions) {
-        this->instructions.splice(this->instructions.end(), std::move(instructions));
-    }
+    void add_instructions(std::list<std::shared_ptr<Instruction>> &&instructions);
     std::list<std::shared_ptr<Instruction>> &get_instructions_ref() { return instructions; }
     std::list<std::shared_ptr<Instruction>> get_instructions() { return instructions; }
     std::weak_ptr<Function> get_parent_func() const { return parent_func; }

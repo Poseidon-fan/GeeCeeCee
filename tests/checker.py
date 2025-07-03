@@ -98,11 +98,84 @@ def run_lli(llvm_path: Path, stdin_path: Path) -> (bool, str, str):
         return False, "", ""
 
 
+def run_one_function_case(
+    compiler_path: Path,
+    lib_path: Path,
+    case_dir_path: Path,
+) -> bool:
+    """Run a single test case and return whether it passed"""
+    global cur_case_name
+    cur_case_name = case_dir_path.name
+    compile_llvm_res_path = Path.cwd() / "compile_res.ll"
+    link_res_path = Path.cwd() / "link_res.ll"
+
+    logger.info(f"  -> case {cur_case_name} check start")
+
+    try:
+        if not case_dir_path.is_dir():
+            logger.warning(f"⚠️ case path {cur_case_name} is not a directory")
+            return True  # Skip this case, don't count as failure
+
+        # 1. Compile
+        if not compile_source_code(
+            compiler_path,
+            case_dir_path / "input.txt",
+            Path.cwd() / "compile_res",
+            True,
+            True,
+            0,
+        ):
+            logger.error(f"❌ Case {cur_case_name} Failed")
+            return False
+
+        # 2. Link libraries
+        if not link_lib(lib_path, compile_llvm_res_path, link_res_path):
+            logger.error(f"❌ Case {cur_case_name} Failed")
+            return False
+
+        # 3. Run lli
+        ok, ret_code, stdout = run_lli(link_res_path, case_dir_path / "in")
+        if not ok:
+            logger.error(f"❌ Case {cur_case_name} Failed")
+            return False
+
+        # 4. Get expected results
+        with open(case_dir_path / "result.json", encoding="utf-8") as f:
+            expected_data = json.load(f)
+        expected_return_code, expected_stdout = (
+            str(expected_data["return"]),
+            expected_data["out"],
+        )
+
+        # 5. Compare lli execution results
+        stdout = stdout.strip().replace("\r\n", "\n")
+        expected_stdout = expected_stdout.strip().replace("\r\n", "\n")
+        if ret_code != expected_return_code or stdout != expected_stdout:
+            logger.error(f"Case {cur_case_name} lli res not match.")
+            if ret_code != expected_return_code:
+                logger.error(f"Expected return code: {expected_return_code}, but got {ret_code}")
+            if stdout != expected_stdout:
+                logger.error(f"Expected stdout: {expected_stdout}, but got {stdout}")
+            logger.error(f"❌ Case {cur_case_name} Failed")
+            return False
+
+        logger.info(f"✅ Case {cur_case_name} passed")
+        return True
+
+    finally:
+        # Clean up temporary files
+        if compile_llvm_res_path.exists():
+            compile_llvm_res_path.unlink()
+        if link_res_path.exists():
+            link_res_path.unlink()
+
+
 def check_function(args: argparse.Namespace):
     global cur_case_name
     compiler_path: Path = args.compiler.absolute()
     lib_path: Path = args.lib.absolute()
     test_dir_path: Path = args.testdir.absolute()
+    case_names: list[str] = args.case
     logger.info("------- Start Function Test -------")
     if not test_dir_path.exists() or not test_dir_path.is_dir():
         logger.error("❌ test dir invalid")
@@ -114,70 +187,32 @@ def check_function(args: argparse.Namespace):
         logger.error("❌ compiler path invalid")
         sys.exit(1)
 
+    if len(case_names) > 0:
+        for case_name in case_names:
+            case_dir = test_dir_path / case_name
+            if not case_dir.exists() or not case_dir.is_dir():
+                logger.error(f"❌ case {case_name} not found")
+                sys.exit(1)
+
     case_num = 0
     bad_cases = []
-    for case_dir_path in test_dir_path.iterdir():
-        case_num += 1
-        cur_case_name = case_dir_path.name
-        compile_llvm_res_path = Path.cwd() / "compile_res.ll"
-        link_res_path = Path.cwd() / "link_res.ll"
-        logger.info(f"  -> case {cur_case_name} check start")
-        try:
-            if not case_dir_path.is_dir():
-                logger.warning(f"⚠️ case path {cur_case_name} is not a directory")
-                continue
-            # 1. Compile
-            if not compile_source_code(
-                compiler_path,
-                case_dir_path / "input.txt",
-                Path.cwd() / "compile_res",
-                True,
-                True,
-                0,
-            ):
-                bad_cases.append(cur_case_name)
-                logger.error(f"❌ Case {cur_case_name} Failed")
-                continue
 
-            # 2. Link libraries
-            if not link_lib(lib_path, compile_llvm_res_path, link_res_path):
-                bad_cases.append(cur_case_name)
-                logger.error(f"❌ Case {cur_case_name} Failed")
-                continue
+    # Determine which cases to run
+    if len(case_names) > 0:
+        # Run only the specified cases
+        case_num = len(case_names)
+        for case_name in case_names:
+            case_dir_path = test_dir_path / case_name
+            if not run_one_function_case(compiler_path, lib_path, case_dir_path):
+                bad_cases.append(case_dir_path.name)
+    else:
+        # Run all cases
+        for case_dir_path in test_dir_path.iterdir():
+            case_num += 1
 
-            # 3. Run lli
-            ok, ret_code, stdout = run_lli(link_res_path, case_dir_path / "in")
-            if not ok:
-                bad_cases.append(cur_case_name)
-                logger.error(f"❌ Case {cur_case_name} Failed")
-                continue
-
-            # 4. Get expected results
-            with open(case_dir_path / "result.json", encoding="utf-8") as f:
-                expected_data = json.load(f)
-            expected_return_code, expected_stdout = (
-                str(expected_data["return"]),
-                expected_data["out"],
-            )
-
-            # 5. Compare lli execution results
-            stdout = stdout.strip().replace("\r\n", "\n")
-            expected_stdout = expected_stdout.strip().replace("\r\n", "\n")
-            if ret_code != expected_return_code or stdout != expected_stdout:
-                bad_cases.append(cur_case_name)
-                logger.error(f"Case {cur_case_name} lli res not match.")
-                if ret_code != expected_return_code:
-                    logger.error(f"Expected return code: {expected_return_code}, but got {ret_code}")
-                if stdout != expected_stdout:
-                    logger.error(f"Expected stdout: {expected_stdout}, but got {stdout}")
-                logger.error(f"❌ Case {cur_case_name} Failed")
-                continue
-            logger.info(f"✅ Case {cur_case_name} passed")
-        finally:
-            if compile_llvm_res_path.exists():
-                compile_llvm_res_path.unlink()
-            if link_res_path.exists():
-                link_res_path.unlink()
+            # Run single test case
+            if not run_one_function_case(compiler_path, lib_path, case_dir_path):
+                bad_cases.append(case_dir_path.name)
 
     if len(bad_cases) > 0:
         logger.critical(f"Passed {case_num - len(bad_cases)} / {case_num} cases. Bad cases: {bad_cases}")
@@ -203,11 +238,18 @@ def main() -> None:
         help="LLVM library file path",
     )
     function_parser.add_argument(
-        "-testdir",
+        "--testdir",
         "-t",
         type=Path,
         default=Path.cwd() / "cases",
         help="Function test case directory",
+    )
+    function_parser.add_argument(
+        "--case",
+        type=str,
+        nargs="*",
+        default=[],
+        help="specific cases to check (can specify multiple)",
     )
     function_parser.set_defaults(func=check_function)
     args = parser.parse_args()
