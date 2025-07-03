@@ -70,9 +70,7 @@ const std::unordered_map<InstructionType, std::string> BINARY_INS_TYPE_TO_STRING
     {InstructionType::ADD, "add"},
     {InstructionType::SUB, "sub"},
     {InstructionType::MUL, "mul"},
-    {InstructionType::UDIV, "udiv"},
     {InstructionType::SDIV, "sdiv"},
-    {InstructionType::UREM, "urem"},
     {InstructionType::SREM, "srem"},
     {InstructionType::FADD, "fadd"},
     {InstructionType::FSUB, "fsub"},
@@ -92,10 +90,7 @@ const std::unordered_map<InstructionType, std::string> BINARY_INS_TYPE_TO_STRING
     {InstructionType::GETELEMENTPTR, "getelementptr"},
     {InstructionType::TRUNC, "trunc"},
     {InstructionType::ZEXT, "zext"},
-    {InstructionType::SEXT, "sext"},
-    {InstructionType::FPTOUI, "fptoui"},
     {InstructionType::FPTOSI, "fptosi"},
-    {InstructionType::UITOFP, "uitofp"},
     {InstructionType::SITOFP, "sitofp"},
     {InstructionType::ICMP, "icmp"},
     {InstructionType::FCMP, "fcmp"},
@@ -112,11 +107,8 @@ std::ostream &operator<<(std::ostream &os, const InstructionType &type) {
 const std::unordered_map<InstructionType, std::string> CONVERSION_INS_TYPE_TO_STRING_MAP = {
     {InstructionType::TRUNC, "trunc"},
     {InstructionType::ZEXT, "zext"},
-    {InstructionType::SEXT, "sext"},
     {InstructionType::BITCAST, "bitcast"},
-    {InstructionType::FPTOUI, "fptoui"},
     {InstructionType::FPTOSI, "fptosi"},
-    {InstructionType::UITOFP, "uitofp"},
     {InstructionType::SITOFP, "sitofp"}};
 }  // namespace ir
 

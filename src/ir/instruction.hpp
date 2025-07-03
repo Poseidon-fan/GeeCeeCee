@@ -87,9 +87,7 @@ private:
 using Add = BinaryInstructionImpl<Instruction::InstructionType::ADD>;
 using Sub = BinaryInstructionImpl<Instruction::InstructionType::SUB>;
 using Mul = BinaryInstructionImpl<Instruction::InstructionType::MUL>;
-using UDiv = BinaryInstructionImpl<Instruction::InstructionType::UDIV>;
 using SDiv = BinaryInstructionImpl<Instruction::InstructionType::SDIV>;
-using URem = BinaryInstructionImpl<Instruction::InstructionType::UREM>;
 using SRem = BinaryInstructionImpl<Instruction::InstructionType::SREM>;
 using FAdd = BinaryInstructionImpl<Instruction::InstructionType::FADD>;
 using FSub = BinaryInstructionImpl<Instruction::InstructionType::FSUB>;
@@ -134,11 +132,8 @@ private:
 
 using Trunc = ConversionInstructionImpl<Instruction::InstructionType::TRUNC>;
 using ZExt = ConversionInstructionImpl<Instruction::InstructionType::ZEXT>;
-using SExt = ConversionInstructionImpl<Instruction::InstructionType::SEXT>;
 using Bitcast = ConversionInstructionImpl<Instruction::InstructionType::BITCAST>;
-using FPToUI = ConversionInstructionImpl<Instruction::InstructionType::FPTOUI>;
 using FPToSI = ConversionInstructionImpl<Instruction::InstructionType::FPTOSI>;
-using UIToFP = ConversionInstructionImpl<Instruction::InstructionType::UITOFP>;
 using SIToFP = ConversionInstructionImpl<Instruction::InstructionType::SITOFP>;
 
 class FNeg : public Instruction {

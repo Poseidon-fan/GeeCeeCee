@@ -251,7 +251,7 @@ public:
         // Terminator instructions
         RET, BR,
         // Binary instructions
-        ADD, SUB, MUL, UDIV, SDIV, UREM, SREM,
+        ADD, SUB, MUL, SDIV, SREM,
         FADD, FSUB, FMUL, FDIV, FREM,
         SHL, LSHR, ASHR, AND, OR, XOR,
         // Unary instructions
@@ -259,7 +259,7 @@ public:
         // Memory instructions
         ALLOCA, LOAD, STORE, GETELEMENTPTR,
         // Conversion instructions
-        TRUNC, ZEXT, SEXT, BITCAST, FPTOUI, FPTOSI, UITOFP, SITOFP,
+        TRUNC, ZEXT, BITCAST, FPTOSI, SITOFP,
         // Functional instructions
         ICMP, FCMP, PHI, SELECT, CALL, MEMSET,
     };
