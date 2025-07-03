@@ -63,6 +63,10 @@ RVRegister::Ptr RVRegister::create(int phys_id, const std::string& name) {
     return std::shared_ptr<RVRegister>(new RVRegister(phys_id, name));
 }
 
+RVRegister::Ptr RVRegister::create(int phys_id, const std::string& name, RVRegister::Type type) {
+    return std::shared_ptr<RVRegister>(new RVRegister(phys_id, name, type));
+}
+
 std::string RVRegister::to_string() const {
     if (!_name.empty()) {
         return _name; // Use alias like "fa0" if it exists

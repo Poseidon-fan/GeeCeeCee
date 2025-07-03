@@ -25,6 +25,7 @@ public:
     
     int alloc_stack(int size);
     int get_stack_size() const { return stack_size; }
+    void set_stack_size(int size) { stack_size = size; }
 
     // Virtual register management
     void add_virtual_register(std::shared_ptr<RVVirtualRegister> vir_reg);

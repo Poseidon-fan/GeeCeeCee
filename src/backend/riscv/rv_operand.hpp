@@ -19,6 +19,9 @@ public:
     virtual Kind get_kind() const = 0;
     virtual std::string to_string() const = 0;
     virtual ~RVOperand() = default;
+    
+    // 判断是否为预着色寄存器（默认非寄存器返回false）
+    virtual bool is_precolored() const { return false; }
 
     // Def-Use chain management
     virtual void add_use(const std::shared_ptr<RVInstruction>& inst);
@@ -35,21 +38,34 @@ using RVOperandPtr = std::shared_ptr<RVOperand>;
 /* -------- Register -------- */
 class RVRegister : public RVOperand {
 public:
+    enum class Type {
+        INT,
+        FLOAT
+    };
+    
     using Ptr = std::shared_ptr<RVRegister>;
     static Ptr create(int phys_id, const std::string& name = "");
+    static Ptr create(int phys_id, const std::string& name, Type type);
     Kind get_kind() const override { return Kind::REG; }
     int get_phys_id() const { return _phys_id; }
     std::string to_string() const override;
+    
+    // 判断是否为预着色寄存器（物理寄存器）
+    virtual bool is_precolored() const { return true; }
+    
+    // 获取寄存器类型（整数或浮点）
+    virtual Type get_type() const { return _type; }
 
     // Enhanced Def-Use chain management for registers
     void add_use(const std::shared_ptr<RVInstruction>& inst) override;
     void remove_use(const std::shared_ptr<RVInstruction>& inst) override;
 
 private:
-    RVRegister(int phys_id, std::string name)
-        : _phys_id(phys_id), _name(std::move(name)) {}
+    RVRegister(int phys_id, std::string name, Type type = Type::INT)
+        : _phys_id(phys_id), _name(std::move(name)), _type(type) {}
     int _phys_id;
     std::string _name; // e.g. fa0, ra
+    Type _type; // 寄存器类型
 };
 
 /* -------- Virtual Register -------- */
@@ -68,6 +84,14 @@ public:
     int get_index() const { return _index; }
     RegType get_reg_type() const { return _reg_type; }
     std::shared_ptr<RVFunction> get_function() const { return _function.lock(); }
+    
+    // 虚拟寄存器不是预着色的
+    bool is_precolored() const override { return false; }
+    
+    // 获取寄存器类型（整数或浮点）
+    RVRegister::Type get_type() const { 
+        return (_reg_type == RegType::INT_TYPE) ? RVRegister::Type::INT : RVRegister::Type::FLOAT; 
+    }
 
 private:
     RVVirtualRegister(int index, RegType reg_type, std::shared_ptr<RVFunction> function);
