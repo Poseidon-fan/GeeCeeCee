@@ -39,7 +39,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     auto entry_bb = current_function->new_block(get_label_name(ir_func->get_basic_blocks().front()));
     int int_arg_idx = 0;
     int float_arg_idx = 0;
-    for (auto& arg : ir_func->get_arguments()) {
+    for (auto& arg : ir_func->get_arguments_ref()) {
         if (arg->get_type()->is_float_ty()) {
             if (float_arg_idx < 8) {
                 auto freg = allocate_fregister();
