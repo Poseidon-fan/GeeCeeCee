@@ -213,6 +213,7 @@ public:
                                                       std::string name = "");
 
     std::string to_string() const override;
+    ICmpType get_cmp_type() const { return cmp_type; }
 
 private:
     explicit ICmp(const std::shared_ptr<BasicBlock> &parent_block, ICmpType cmp_type, std::string name)
@@ -240,6 +241,7 @@ public:
                                                       std::string name = "");
 
     std::string to_string() const override;
+    FCmpType get_cmp_type() const { return cmp_type; }
 
 private:
     explicit FCmp(const std::shared_ptr<BasicBlock> &parent_block, FCmpType cmp_type, std::string name)
