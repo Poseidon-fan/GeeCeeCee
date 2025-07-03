@@ -3,6 +3,7 @@
 
 #include "ir/mod.hpp"
 #include "ir/value.hpp"
+#include "log.hpp"
 
 namespace opt::util {
 void remove_value(const std::shared_ptr<ir::Value> &value) {
@@ -75,17 +76,23 @@ void substitude_operand(std::shared_ptr<ir::User> user,
     }
 }
 
-inline void substitude(const std::shared_ptr<ir::Instruction> &cur, const std::shared_ptr<ir::Instruction> &target) {
-    if (cur == target) return;
-
-    // substitude from user - make a copy to avoid iterator invalidation
-    auto users_copy = cur->get_users_ref();
+void replace_all_uses_with(std::shared_ptr<ir::Value> ori, std::shared_ptr<ir::Value> replacement) {
+    // make a copy to avoid iterator invalidation
+    auto users_copy = ori->get_users_ref();
     for (const auto &weak_user : users_copy) {
         if (auto user = weak_user.lock()) {
-            substitude_operand(user, cur, target);
+            substitude_operand(user, ori, replacement);
         }
     }
+}
 
+ir::InstructionNode substitude(const std::shared_ptr<ir::Instruction> &cur, const std::shared_ptr<ir::Value> &target) {
+    if (cur == target) {
+        logger::ERROR("[opt::util::substitude] cur == target");
+        __builtin_unreachable();
+    }
+
+    replace_all_uses_with(cur, target);
     assert(cur->get_users_ref().empty());
 
     // remove from operand
@@ -94,7 +101,7 @@ inline void substitude(const std::shared_ptr<ir::Instruction> &cur, const std::s
     }
 
     // remove from parent block
-    cur->get_parent_block().lock()->get_instructions_ref().erase(cur->node);
+    return cur->get_parent_block().lock()->get_instructions_ref().erase(cur->node);
 }
 
 }  // namespace opt::util
