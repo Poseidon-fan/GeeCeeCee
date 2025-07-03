@@ -165,11 +165,8 @@ void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_ins
             break;
         case InstrType::TRUNC:
         case InstrType::ZEXT:
-        case InstrType::SEXT:
         case InstrType::BITCAST:
-        case InstrType::FPTOUI:
         case InstrType::FPTOSI:
-        case InstrType::UITOFP:
         case InstrType::SITOFP:
             translate_conversion(ir_inst, bb);
             break;
@@ -631,17 +628,14 @@ void RVTranslator::translate_conversion(std::shared_ptr<ir::Instruction> inst, R
     switch (inst->get_ins_type()) {
         case InstrType::TRUNC:
         case InstrType::ZEXT:
-        case InstrType::SEXT:
         case InstrType::BITCAST:
             // 整型间转换直接赋值
             bb->add_inst(RVMv::create(result, src));
             break;
-        case InstrType::FPTOUI:
         case InstrType::FPTOSI:
             // 浮点转整型，使用fcvt.s.w等指令，简化处理
             bb->add_inst(RVFcvt_s_w::create(result, src));
             break;
-        case InstrType::UITOFP:
         case InstrType::SITOFP:
             // 整型转浮点
             bb->add_inst(RVFcvt_s_w::create(result, src));
