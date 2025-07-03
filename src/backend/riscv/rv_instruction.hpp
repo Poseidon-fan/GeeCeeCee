@@ -30,7 +30,7 @@ enum class RVInstType {
     // U-type
     LUI, AUIPC,
     // J-type
-    JAL, J, JR,
+    JAL, J, JR, RET,
     // Floating-point
     FADD, FSUB, FMUL, FDIV,
     FEQ, FLT, FLE,
@@ -48,6 +48,12 @@ public:
     RVInstType              get_type()  const { return type; }
     const auto&             get_operands() const { return operands; }
     virtual std::string     to_string() const;   // 形如：add x3, x1, x2
+
+    std::shared_ptr<RVRegister> get_def() const;
+    std::vector<std::shared_ptr<RVRegister>> get_uses() const;
+
+    void replace_def(std::shared_ptr<RVRegister> new_def);
+    void replace_use(std::shared_ptr<RVRegister> old_use, std::shared_ptr<RVRegister> new_use);
 
 protected:
     RVInstruction(RVInstType t, std::vector<std::shared_ptr<RVOperand>> ops)
@@ -148,6 +154,7 @@ using RVAuipc = RVInstImpl<RVInstType::AUIPC, 2>; // auipc rd, imm
 using RVJal   = RVInstImpl<RVInstType::JAL, 2>;   // jal rd, offset
 using RVJ     = RVInstImpl<RVInstType::J, 1>;     // j offset (伪指令: jal x0, offset)
 using RVJr    = RVInstImpl<RVInstType::JR, 1>;    // jr rs1 (伪指令: jalr x0, rs1, 0)
+using RVRet   = RVInstImpl<RVInstType::RET, 0>;   // ret (伪指令: jalr x0, ra, 0)
 
 // Floating-point instructions
 using RVFadd  = RVInstImpl<RVInstType::FADD, 3>;  // fadd.s fd, fs1, fs2

@@ -23,8 +23,10 @@ private:
     void translate_instruction(std::shared_ptr<ir::Instruction> ir_inst, RVBasicBlock::Ptr rv_bb);
     
     // 辅助方法
-    std::shared_ptr<RVOperand> get_operand(std::shared_ptr<ir::Value> ir_value);
+    std::shared_ptr<RVOperand> get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
     std::shared_ptr<RVOperand> allocate_register();
+    std::shared_ptr<RVRegister> allocate_fregister();
+    std::shared_ptr<RVVirtualRegister> allocate_virtual_register(RVVirtualRegister::RegType reg_type);
     std::string get_label_name(std::shared_ptr<ir::BasicBlock> bb);
     
     // 指令翻译方法
@@ -49,6 +51,9 @@ private:
     
     // 寄存器分配
     int next_temp_reg = 5;  // 从 t0(x5) 开始分配临时寄存器
+    int next_temp_freg = 10; // 从 fa0(f10) 开始分配临时浮点寄存器
+    int next_virtual_int_reg = 0;   // 虚拟整数寄存器计数器
+    int next_virtual_float_reg = 0; // 虚拟浮点寄存器计数器
     int stack_offset = 0;   // 栈偏移
 };
 
