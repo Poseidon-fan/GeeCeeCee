@@ -43,20 +43,12 @@ std::string RVModule::emit() const {
 
     // 生成.text段
     output += ".text\n";
-    output += "\t.align 2\n";
+    output += ".global _start\n\n";
     
-    // 优先生成main函数
-    if (functions.count("main")) {
-        output += functions.at("main")->to_string();
-        output += "\n";
-    }
-
-    // 生成其他函数
+    // 生成所有函数
     for (const auto& [name, func] : functions) {
-        if (name != "main") {
-            output += func->to_string();
-            output += "\n";
-        }
+        output += func->to_string();
+        output += "\n";
     }
     
     return output;
@@ -94,4 +86,4 @@ void RVModule::add_bss_variable(const RVGlobalVar::Ptr& var) {
     bss_variables.push_back(var);
 }
 
-} // namespace backend::riscv 
+} // namespace backend::riscv

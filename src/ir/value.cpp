@@ -34,6 +34,35 @@ void Value::remove_user(const std::shared_ptr<User> &user) {
                 users.end());
 }
 
+void Function::add_basic_block(const std::shared_ptr<BasicBlock> &basic_block) {
+    basic_blocks.push_back(basic_block);
+    basic_block->node = std::prev(basic_blocks.end());
+}
+
+void Function::add_basic_blocks(std::list<std::shared_ptr<BasicBlock>> &&basic_blocks_to_add) {
+    auto old_size = basic_blocks.size();
+    this->basic_blocks.splice(this->basic_blocks.end(), std::move(basic_blocks_to_add));
+
+    // Set node iterators for newly added basic blocks
+    auto it = basic_blocks.begin();
+    std::advance(it, old_size);
+    for (; it != basic_blocks.end(); ++it) {
+        (*it)->node = it;
+    }
+}
+
+void BasicBlock::add_instructions(std::list<std::shared_ptr<Instruction>> &&instructions_to_add) {
+    auto old_size = instructions.size();
+    this->instructions.splice(this->instructions.end(), std::move(instructions_to_add));
+
+    // Set node iterators for newly added instructions
+    auto it = instructions.begin();
+    std::advance(it, old_size);
+    for (; it != instructions.end(); ++it) {
+        (*it)->node = it;
+    }
+}
+
 using InstructionType = Instruction::InstructionType;
 const std::unordered_map<InstructionType, std::string> BINARY_INS_TYPE_TO_STRING_MAP = {
     {InstructionType::RET, "ret"},
@@ -41,9 +70,7 @@ const std::unordered_map<InstructionType, std::string> BINARY_INS_TYPE_TO_STRING
     {InstructionType::ADD, "add"},
     {InstructionType::SUB, "sub"},
     {InstructionType::MUL, "mul"},
-    {InstructionType::UDIV, "udiv"},
     {InstructionType::SDIV, "sdiv"},
-    {InstructionType::UREM, "urem"},
     {InstructionType::SREM, "srem"},
     {InstructionType::FADD, "fadd"},
     {InstructionType::FSUB, "fsub"},
@@ -63,10 +90,7 @@ const std::unordered_map<InstructionType, std::string> BINARY_INS_TYPE_TO_STRING
     {InstructionType::GETELEMENTPTR, "getelementptr"},
     {InstructionType::TRUNC, "trunc"},
     {InstructionType::ZEXT, "zext"},
-    {InstructionType::SEXT, "sext"},
-    {InstructionType::FPTOUI, "fptoui"},
     {InstructionType::FPTOSI, "fptosi"},
-    {InstructionType::UITOFP, "uitofp"},
     {InstructionType::SITOFP, "sitofp"},
     {InstructionType::ICMP, "icmp"},
     {InstructionType::FCMP, "fcmp"},
@@ -83,11 +107,8 @@ std::ostream &operator<<(std::ostream &os, const InstructionType &type) {
 const std::unordered_map<InstructionType, std::string> CONVERSION_INS_TYPE_TO_STRING_MAP = {
     {InstructionType::TRUNC, "trunc"},
     {InstructionType::ZEXT, "zext"},
-    {InstructionType::SEXT, "sext"},
     {InstructionType::BITCAST, "bitcast"},
-    {InstructionType::FPTOUI, "fptoui"},
     {InstructionType::FPTOSI, "fptosi"},
-    {InstructionType::UITOFP, "uitofp"},
     {InstructionType::SITOFP, "sitofp"}};
 }  // namespace ir
 

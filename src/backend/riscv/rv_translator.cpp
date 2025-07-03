@@ -12,7 +12,7 @@ RVModule::Ptr RVTranslator::translate(ir::Module* ir_module) {
 
 RVModule::Ptr RVTranslator::run() {
     rv_module = std::make_shared<RVModule>();
-    
+
     // 翻译所有全局变量
     for (const auto& ir_gv : ir_module->get_global_variables()) {
         // 判断是否为零初始化
@@ -80,7 +80,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
             }
         }
     }
-    
+
     // 翻译所有基本块
     for (auto& ir_bb : ir_func->get_basic_blocks()) {
         // Entry block already created, instructions will be added to it.
@@ -113,9 +113,7 @@ void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_ins
         case InstrType::SUB:
         case InstrType::MUL:
         case InstrType::SDIV:
-        case InstrType::UDIV:
         case InstrType::SREM:
-        case InstrType::UREM:
         case InstrType::AND:
         case InstrType::OR:
         case InstrType::XOR:
@@ -192,53 +190,52 @@ void RVTranslator::translate_binary_op(std::shared_ptr<ir::Instruction> inst, RV
     
     using InstrType = ir::Instruction::InstructionType;
     switch (inst->get_ins_type()) {
-                 case InstrType::ADD:
-             if (inst->get_type()->is_integer_ty()) {
-                 bb->add_inst(RVAdd::create(result, operand1, operand2));
-             } else {
-                 bb->add_inst(RVFadd::create(result, operand1, operand2));
-             }
-             break;
-         case InstrType::SUB:
-             if (inst->get_type()->is_integer_ty()) {
-                 bb->add_inst(RVSub::create(result, operand1, operand2));
-             } else {
-                 bb->add_inst(RVFsub::create(result, operand1, operand2));
-             }
-             break;
-         case InstrType::MUL:
-             if (inst->get_type()->is_integer_ty()) {
-                 bb->add_inst(RVMul::create(result, operand1, operand2));
-             } else {
-                 bb->add_inst(RVFmul::create(result, operand1, operand2));
-             }
-             break;
-         case InstrType::SDIV:
-         case InstrType::UDIV:
-             if (inst->get_type()->is_integer_ty()) {
-                 bb->add_inst(RVDiv::create(result, operand1, operand2));
-             } else {
-                 bb->add_inst(RVFdiv::create(result, operand1, operand2));
-             }
-             break;
-         case InstrType::AND:
-             bb->add_inst(RVAnd::create(result, operand1, operand2));
-             break;
-         case InstrType::OR:
-             bb->add_inst(RVOr::create(result, operand1, operand2));
-             break;
-         case InstrType::XOR:
-             bb->add_inst(RVXor::create(result, operand1, operand2));
-             break;
-         case InstrType::SHL:
-             bb->add_inst(RVSll::create(result, operand1, operand2));
-             break;
-         case InstrType::LSHR:
-             bb->add_inst(RVSrl::create(result, operand1, operand2));
-             break;
-         case InstrType::ASHR:
-             bb->add_inst(RVSra::create(result, operand1, operand2));
-             break;
+        case InstrType::ADD:
+            if (inst->get_type()->is_integer_ty()) {
+                bb->add_inst(RVAdd::create(result, operand1, operand2));
+            } else {
+                bb->add_inst(RVFadd::create(result, operand1, operand2));
+            }
+            break;
+        case InstrType::SUB:
+            if (inst->get_type()->is_integer_ty()) {
+                bb->add_inst(RVSub::create(result, operand1, operand2));
+            } else {
+                bb->add_inst(RVFsub::create(result, operand1, operand2));
+            }
+            break;
+        case InstrType::MUL:
+            if (inst->get_type()->is_integer_ty()) {
+                bb->add_inst(RVMul::create(result, operand1, operand2));
+            } else {
+                bb->add_inst(RVFmul::create(result, operand1, operand2));
+            }
+            break;
+        case InstrType::SDIV:
+            if (inst->get_type()->is_integer_ty()) {
+                bb->add_inst(RVDiv::create(result, operand1, operand2));
+            } else {
+                bb->add_inst(RVFdiv::create(result, operand1, operand2));
+            }
+            break;
+        case InstrType::AND:
+            bb->add_inst(RVAnd::create(result, operand1, operand2));
+            break;
+        case InstrType::OR:
+            bb->add_inst(RVOr::create(result, operand1, operand2));
+            break;
+        case InstrType::XOR:
+            bb->add_inst(RVXor::create(result, operand1, operand2));
+            break;
+        case InstrType::SHL:
+            bb->add_inst(RVSll::create(result, operand1, operand2));
+            break;
+        case InstrType::LSHR:
+            bb->add_inst(RVSrl::create(result, operand1, operand2));
+            break;
+        case InstrType::ASHR:
+            bb->add_inst(RVSra::create(result, operand1, operand2));
+            break;
         default:
             break;
     }
@@ -323,7 +320,7 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
             fprintf(stderr, "[RVTranslator] ret类型暂不支持\n");
         }
     }
-     
+
     // Epilogue
     int real_stack_size = (current_function->get_stack_size() + 15) / 16 * 16;
     if (real_stack_size > 0) {
@@ -345,7 +342,7 @@ void RVTranslator::translate_br(const std::shared_ptr<ir::Br> &br, const RVBasic
             std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref().at(1))));
         auto false_label = RVLabel::create(get_label_name(
             std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref().at(2))));
-        
+
         auto zero = reg_info::get_zero();
         bb->add_inst(RVBne::create(cond, zero, true_label));
         bb->add_inst(RVJ::create(false_label));
@@ -368,7 +365,6 @@ std::shared_ptr<RVOperand> RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::
         auto imm = RVImmediate::create(constant->get_val());
         // li 伪指令需要一个临时寄存器
         auto reg = allocate_register();
-        bb->add_inst(RVLi::create(reg, imm));
         value_to_operand[ir_value.get()] = reg;
         return reg;
     }
@@ -379,7 +375,7 @@ std::shared_ptr<RVOperand> RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::
 
         auto addr_reg = std::dynamic_pointer_cast<RVRegister>(allocate_register());
         auto f_dest_reg = allocate_fregister();
-        
+
         auto label = RVLabel::create(label_name);
         bb->add_inst(RVLui::create(addr_reg, RVHi::create(label)));
         bb->add_inst(RVFlw::create(f_dest_reg, RVLo::create(label), addr_reg));
@@ -387,7 +383,7 @@ std::shared_ptr<RVOperand> RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::
         value_to_operand[ir_value.get()] = f_dest_reg;
         return f_dest_reg;
     }
-    
+
     // 如果是全局变量
     if (auto gv = std::dynamic_pointer_cast<ir::GlobalVariable>(ir_value)) {
         auto addr_reg = allocate_register();
@@ -396,7 +392,7 @@ std::shared_ptr<RVOperand> RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::
         auto label = RVLabel::create(label_name);
         bb->add_inst(RVLui::create(addr_reg, RVHi::create(label)));
         bb->add_inst(RVAddi::create(addr_reg, addr_reg, RVLo::create(label)));
-        
+
         value_to_operand[ir_value.get()] = addr_reg;
         return addr_reg;
     }
@@ -428,7 +424,7 @@ std::shared_ptr<RVVirtualRegister> RVTranslator::allocate_virtual_register(RVVir
     } else {
         index = next_virtual_float_reg++;
     }
-    
+
     return RVVirtualRegister::create(index, reg_type, current_function);
 }
 
@@ -443,7 +439,7 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
     auto rhs = get_operand(bb, icmp->get_operands_ref().at(1));
     auto result = allocate_register();
     value_to_operand[icmp.get()] = result;
-    auto cmp_type = icmp->get_icmp_type();
+    auto cmp_type = icmp->get_cmp_type();
     using CmpType = ir::ICmp::ICmpType;
     switch (cmp_type) {
         case CmpType::EQ: {
@@ -490,7 +486,7 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
     auto rhs = get_operand(bb, fcmp->get_operands_ref().at(1));
     auto result = allocate_register();
     value_to_operand[fcmp.get()] = result;
-    auto cmp_type = fcmp->get_fcmp_type();
+    auto cmp_type = fcmp->get_cmp_type();
     using FCmpType = ir::FCmp::FCmpType;
     switch (cmp_type) {
         case FCmpType::OEQ:
