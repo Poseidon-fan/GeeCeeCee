@@ -1,3 +1,5 @@
+#include <cstddef>
+#include <list>
 #include <memory>
 #include <queue>
 #include <unordered_map>
@@ -20,10 +22,15 @@ static void build_call_graph(ir::Module *module);
 static void collect_worklist(ir::Module *module);
 static void inline_one_function(std::shared_ptr<ir::Function> callee);
 static void substitute_call(std::shared_ptr<ir::Call> call);
+std::shared_ptr<ir::Function> clone_func(const std::shared_ptr<ir::Function> &function);
 
 void FunctionInlining::run(ir::Module *module) {
     build_call_graph(module);
     collect_worklist(module);
+    while (!inline_worklist.empty()) {
+        inline_one_function(inline_worklist.front());
+        inline_worklist.pop();
+    }
 }
 
 static void build_call_graph(ir::Module *module) {
@@ -93,10 +100,10 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
     auto callee = call->get_function();
     auto ret_type = callee->get_return_type();
 
-    auto next_block = std::make_shared<ir::BasicBlock>(cur_function, gen_block_name());
+    auto next_block = std::make_shared<ir::BasicBlock>(cur_function, "block_next");
     cur_function->add_basic_block(std::next(cur_block->node), next_block);
 
-    // spilte block
+    // split block
     auto &instructions = cur_block->get_instructions_ref();
     bool split_point = false;
     for (auto it = instructions.begin(); it != instructions.end();) {
@@ -106,9 +113,12 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
             continue;
         }
         if (split_point) {
-            it = util::remove_instruction(*it);
-            next_block->add_instruction(next_block->get_instructions_ref().end(), *it);
-            (*it)->set_parent_block(next_block);
+            auto instruction = *it;
+            it = util::remove_instruction(instruction);
+            next_block->add_instruction(next_block->get_instructions_ref().end(), instruction);
+            instruction->set_parent_block(next_block);
+        } else {
+            ++it;
         }
     }
 
@@ -123,19 +133,146 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
             }
         }
     }
-
     next_block->add_successors(cur_block->get_successors_ref());
+
     for (auto &weak_successor : cur_block->get_successors_ref()) {
         auto successor = weak_successor.lock();
-        auto pre_blocks = successor->get_predecessors();
-        for (auto it = pre_blocks.begin(); it != pre_blocks.end();) {
-            if ((*it).lock() == cur_block) {
-                it = successor->get_predecessors_ref().erase(it);
+        auto pre_blocks = successor->get_predecessors_ref();
+        for (auto &pre_block : pre_blocks) {
+            if (pre_block.lock() == cur_block) {
+                successor->remove_predecessor(cur_block);
                 successor->add_predecessors({next_block});
             }
         }
     }
+
+    // Create a copy of successors to avoid iterator invalidation
+    auto successors_copy = cur_block->get_successors_ref();
+    for (auto &weak_successor : successors_copy) {
+        auto successor = weak_successor.lock();
+        if (successor) {
+            // Remove cur_block from successor's predecessors
+            successor->remove_predecessor(cur_block);
+            // Add next_block to successor's predecessors
+            successor->add_predecessors({next_block});
+        }
+    }
     cur_block->clear_successors();
+
+    // clone a function
+    auto function_copy = clone_func(callee);
+    // replacec arguments
+    for (size_t i = 0; i < function_copy->get_arguments_ref().size(); i++) {
+        auto f_arg = function_copy->get_arguments_ref()[i];
+        auto r_arg = call->get_operands_ref()[i + 1];
+        if (r_arg->get_type()->is_integer_ty() || r_arg->get_type()->is_float_ty()) {
+            util::replace_all_uses_with(f_arg, r_arg);
+            continue;
+        }
+        auto users = f_arg->get_users_ref();
+        for (auto &user : users) {
+            if (auto store = std::dynamic_pointer_cast<ir::Store>(user.lock())) {
+                if (auto alloca = std::dynamic_pointer_cast<ir::Alloca>(store->get_operands_ref()[1])) {
+                    alloca->get_parent_block().lock()->erase_instruction(alloca->node);
+                    for (auto &usr : alloca->get_users_ref()) {
+                        if (std::dynamic_pointer_cast<ir::Load>(usr.lock())) {
+                            util::replace_all_uses_with(usr.lock(), r_arg);
+                        }
+                        auto inst = std::dynamic_pointer_cast<ir::Instruction>(usr.lock());
+                        inst->get_parent_block().lock()->erase_instruction(inst->node);
+                    }
+                    util::remove_instruction(alloca);
+                }
+            } else {
+                util::replace_all_uses_with(f_arg, r_arg);
+            }
+        }
+    }
+
+    // replace Ret with Br and Phi
+    std::vector<std::shared_ptr<ir::Ret>> ret_list;
+    for (auto &block : function_copy->get_basic_blocks_ref()) {
+        for (auto &inst : block->get_instructions_ref()) {
+            if (inst->is_type(ir::Instruction::InstructionType::RET))
+                ret_list.push_back(std::dynamic_pointer_cast<ir::Ret>(inst));
+        }
+    }
+
+    // Fix: Collect return values and their corresponding blocks for Phi creation
+    std::vector<std::shared_ptr<ir::Value>> ret_values;
+    std::vector<std::shared_ptr<ir::BasicBlock>> ret_blocks;
+
+    for (auto &ret : ret_list) {
+        if (ret_type->is_float_ty() || ret_type->is_integer_ty()) {
+            ret_values.push_back(ret->get_operands_ref()[0]);
+            ret_blocks.push_back(ret->get_parent_block().lock());
+        }
+        auto parent_block = ret->get_parent_block().lock();
+        parent_block->remove_successor(next_block);
+        next_block->remove_predecessor(parent_block);
+        auto br = ir::Br::create(parent_block, next_block, gen_block_name());
+        parent_block->add_instruction(ret->node, br);
+        util::substitute(ret, br);
+    }
+
+    // Fix: Create Phi instruction with proper predecessor mapping
+    if (ret_type->is_float_ty() || ret_type->is_integer_ty()) {
+        // Create Phi with values and their corresponding blocks using the overloaded create method
+        auto phi = ir::Phi::create(next_block, ret_values, ret_blocks, ret_type, gen_local_var_name());
+        // Add the phi instruction to next_block
+        next_block->add_instruction(next_block->get_instructions_ref().begin(), phi);
+        util::replace_all_uses_with(call, phi);
+    }
+
+    auto copy_function_blocks = function_copy->get_basic_blocks_ref();
+    // Fix: Use a copy to avoid iterator invalidation
+    auto blocks_copy = copy_function_blocks;
+    for (auto &block : blocks_copy) {
+        util::remove_basic_block(block);
+        cur_function->add_basic_block(next_block->node, block);
+        block->set_parent_func(cur_function);
+    }
+
+    util::remove_instruction(call);
+}
+
+std::shared_ptr<ir::Function> clone_func(const std::shared_ptr<ir::Function> &function) {
+    std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> value_clone_map;
+    auto new_function = std::make_shared<ir::Function>(function->get_type(), function->get_name());
+
+    // Clone arguments
+    std::vector<std::shared_ptr<ir::Argument>> new_args;
+    for (auto &&arg : function->get_arguments_ref()) {
+        auto new_arg = std::make_shared<ir::Argument>(arg->get_type(), new_function, gen_local_var_name());
+        value_clone_map[arg] = new_arg;
+        new_args.push_back(new_arg);
+    }
+    new_function->set_arguments(std::move(new_args));
+
+    // Clone basic blocks
+    std::list<std::shared_ptr<ir::BasicBlock>> new_blocks;
+    for (auto &block : function->get_basic_blocks_ref()) {
+        auto new_block = std::make_shared<ir::BasicBlock>(new_function, gen_block_name());
+        value_clone_map[block] = new_block;
+
+        // Clone instructions
+        for (auto &inst : block->get_instructions_ref()) {
+            auto new_inst = inst->clone();
+            new_block->add_instruction(new_block->get_instructions_ref().end(), new_inst);
+            new_inst->set_parent_block(new_block);
+            value_clone_map[inst] = new_inst;
+        }
+
+        new_blocks.push_back(new_block);
+    }
+    for (auto &block : new_blocks) {
+        for (auto &inst : block->get_instructions_ref()) {
+            util::substitute_operand(inst, value_clone_map);
+        }
+    }
+    new_function->add_basic_blocks(std::move(new_blocks));
+
+    return new_function;
 }
 
 }  // namespace opt::pass

@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <cstddef>
 #include <memory>
+#include <unordered_map>
 
 #include "ir/mod.hpp"
 #include "ir/module.hpp"
@@ -35,7 +37,7 @@ ir::InstructionNode remove_instruction(const std::shared_ptr<ir::Instruction> &i
     return instruction->get_parent_block().lock()->get_instructions_ref().erase(instruction->node);
 }
 
-void remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
+ir::BasicBlockNode remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
     // make a copy to avoid potential iterator invalidation
     auto instructions_copy = basic_block->get_instructions_ref();
     for (const auto &instruction : instructions_copy) {
@@ -52,8 +54,9 @@ void remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
             predecessor->remove_successor(basic_block);
         }
     }
-    basic_block->get_parent_func().lock()->get_basic_blocks_ref().erase(basic_block->node);
+    auto res = basic_block->get_parent_func().lock()->get_basic_blocks_ref().erase(basic_block->node);
     remove_value(basic_block);
+    return res;
 }
 
 void remove_function(ir::Module *module, const std::shared_ptr<ir::Function> &function) {
@@ -91,6 +94,15 @@ void substitute_operand(std::shared_ptr<ir::User> user,
     for (size_t i = 0; i < user->get_operands_ref().size(); i++) {
         if (user->get_operands_ref()[i] == old_operand) {
             substitute_operand(user, i, new_operand);
+        }
+    }
+}
+
+void substitute_operand(std::shared_ptr<ir::User> user,
+                        std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> &value_clone_map) {
+    for (size_t i = 0; i < user->get_operands_ref().size(); i++) {
+        if (value_clone_map.count(user->get_operands_ref()[i])) {
+            substitute_operand(user, i, value_clone_map[user->get_operands_ref()[i]]);
         }
     }
 }

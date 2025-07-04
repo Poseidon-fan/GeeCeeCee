@@ -185,7 +185,9 @@ public:
     InstructionNode add_instruction(InstructionNode pos, const std::shared_ptr<Instruction> &ins);
     std::list<std::shared_ptr<Instruction>> &get_instructions_ref() { return instructions; }
     std::list<std::shared_ptr<Instruction>> get_instructions() { return instructions; }
+    InstructionNode erase_instruction(InstructionNode pos) { return instructions.erase(pos); }
     std::weak_ptr<Function> get_parent_func() const { return parent_func; }
+    void set_parent_func(const std::shared_ptr<Function> &parent_func) { this->parent_func = parent_func; }
 
     // control flow graph
     void set_successors(std::vector<std::weak_ptr<BasicBlock>> &&successors) {
@@ -287,6 +289,9 @@ public:
     std::weak_ptr<BasicBlock> get_parent_block() const { return parent_block; }
     bool is_type(InstructionType type) const { return ins_type == type; }
     void set_parent_block(const std::shared_ptr<BasicBlock> &block) { parent_block = block; }
+
+    // Clone the instruction (without setting parent block)
+    virtual std::shared_ptr<Instruction> clone() const = 0;
 
 public:
     InstructionNode node{};

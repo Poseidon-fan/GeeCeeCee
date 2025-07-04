@@ -173,11 +173,26 @@ std::shared_ptr<Phi> Phi::create(const std::shared_ptr<BasicBlock> &parent_block
                                  const std::shared_ptr<Type> &type,
                                  std::string name) {
     std::shared_ptr<Phi> phi(new Phi(parent_block, type, name));
-    for (int i = 0; i < values.size(); i++) {
+    for (size_t i = 0; i < values.size(); i++) {
         phi->add_operand(values[i]);
         values[i]->add_user(phi);
         phi->add_operand(parent_block->get_predecessors()[i].lock());
         parent_block->get_predecessors()[i].lock()->add_user(phi);
+    }
+    return phi;
+}
+
+std::shared_ptr<Phi> Phi::create(const std::shared_ptr<BasicBlock> &parent_block,
+                                 const std::vector<std::shared_ptr<Value>> &values,
+                                 const std::vector<std::shared_ptr<BasicBlock>> &blocks,
+                                 const std::shared_ptr<Type> &type,
+                                 std::string name) {
+    std::shared_ptr<Phi> phi(new Phi(parent_block, type, name));
+    for (size_t i = 0; i < values.size(); i++) {
+        phi->add_operand(values[i]);
+        values[i]->add_user(phi);
+        phi->add_operand(blocks[i]);
+        blocks[i]->add_user(phi);
     }
     return phi;
 }
@@ -375,5 +390,75 @@ FCmp::FCmpType operator~(FCmp::FCmpType cmp_type) {
             __builtin_unreachable();
     }
 }
+
+}  // namespace ir
+
+// implementation for clone methods
+namespace ir {
+std::shared_ptr<Instruction> Ret::clone() const {
+    if (is_void) {
+        return Ret::create(nullptr, gen_local_var_name());
+    } else {
+        auto cloned = Ret::create(nullptr, operands[0], gen_local_var_name());
+        return cloned;
+    }
+}
+
+std::shared_ptr<Instruction> Br::clone() const {
+    // For Br, we need to handle both conditional and unconditional branches
+    if (operands.size() == 1) {
+        // Unconditional branch
+        return Br::create(nullptr, std::dynamic_pointer_cast<BasicBlock>(operands[0]), gen_local_var_name());
+    } else {
+        // Conditional branch
+        return Br::create(nullptr,
+                          operands[0],
+                          std::dynamic_pointer_cast<BasicBlock>(operands[1]),
+                          std::dynamic_pointer_cast<BasicBlock>(operands[2]),
+                          gen_local_var_name());
+    }
+}
+
+std::shared_ptr<Instruction> FNeg::clone() const { return FNeg::create(nullptr, operands[0], gen_local_var_name()); }
+
+std::shared_ptr<Instruction> Alloca::clone() const {
+    return Alloca::create(nullptr, get_content_type(), gen_local_var_name());
+}
+
+std::shared_ptr<Instruction> Load::clone() const { return Load::create(nullptr, operands[0], gen_local_var_name()); }
+
+std::shared_ptr<Instruction> Store::clone() const {
+    return Store::create(nullptr, operands[0], operands[1], gen_local_var_name());
+}
+
+std::shared_ptr<Instruction> ICmp::clone() const {
+    return ICmp::create(nullptr, cmp_type, operands[0], operands[1], gen_local_var_name());
+}
+
+std::shared_ptr<Instruction> FCmp::clone() const {
+    return FCmp::create(nullptr, cmp_type, operands[0], operands[1], gen_local_var_name());
+}
+
+std::shared_ptr<Instruction> Call::clone() const {
+    std::vector<std::shared_ptr<Value>> args;
+    for (size_t i = 1; i < operands.size(); i++) {
+        args.push_back(operands[i]);
+    }
+    return Call::create(nullptr, std::dynamic_pointer_cast<Function>(operands[0]), args, gen_local_var_name());
+}
+
+std::shared_ptr<Instruction> Getelementptr::clone() const {
+    std::vector<std::shared_ptr<Value>> indexes;
+    for (size_t i = 1; i < operands.size(); i++) {
+        indexes.push_back(operands[i]);
+    }
+    return Getelementptr::create(nullptr, operands[0], indexes, gen_local_var_name());
+}
+
+std::shared_ptr<Instruction> Memset::clone() const {
+    return Memset::create(nullptr, operands[0], val, size, gen_local_var_name());
+}
+
+std::shared_ptr<Instruction> Phi::clone() const { return Phi::create(nullptr, operands, type, gen_local_var_name()); }
 
 }  // namespace ir
