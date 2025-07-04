@@ -39,6 +39,8 @@ private:
     void translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlock::Ptr bb);
     void translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::Ptr bb);
     void translate_alloca(std::shared_ptr<ir::Alloca> alloca, RVBasicBlock::Ptr bb);
+    void translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasicBlock::Ptr bb);
+    void translate_conversion(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
     
 private:
     ir::Module* ir_module;

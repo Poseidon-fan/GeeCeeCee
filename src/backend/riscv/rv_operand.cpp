@@ -49,7 +49,8 @@ void RVOperand::replace_all_uses(const std::shared_ptr<RVOperand>& new_operand) 
                     inst->replace_use(old_reg, new_reg);
                 }
             }
-            // TODO: Extend instruction interface to support general operand replacement
+            // 新增：通用 operand 替换
+            inst->replace_operand(std::static_pointer_cast<RVOperand>(shared_from_this()), new_operand);
         }
     }
     
@@ -60,6 +61,10 @@ void RVOperand::replace_all_uses(const std::shared_ptr<RVOperand>& new_operand) 
 /* -------- Register -------- */
 RVRegister::Ptr RVRegister::create(int phys_id, const std::string& name) {
     return std::shared_ptr<RVRegister>(new RVRegister(phys_id, name));
+}
+
+RVRegister::Ptr RVRegister::create(int phys_id, const std::string& name, RVRegister::Type type) {
+    return std::shared_ptr<RVRegister>(new RVRegister(phys_id, name, type));
 }
 
 std::string RVRegister::to_string() const {

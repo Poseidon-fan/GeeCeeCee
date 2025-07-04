@@ -18,12 +18,20 @@ RVRegister::Ptr get_tp();   // x4, thread pointer
 RVRegister::Ptr get_arg_reg(int index);
 RVRegister::Ptr get_float_arg_reg(int index);
 
+// Accessors for general CPU and FPU registers
+RVRegister::Ptr get_cpu_reg(int index);
+RVRegister::Ptr get_fpu_reg(int index);
+
 // Property queries based on RISC-V ABI
 bool is_caller_saved(int phys_id);
 bool is_callee_saved(int phys_id);
 
 bool is_float_caller_saved(int phys_id);
 bool is_float_callee_saved(int phys_id);
+
+// Get all CPU and FPU registers
+std::vector<RVRegister::Ptr> get_all_cpu_regs();
+std::vector<RVRegister::Ptr> get_all_fpu_regs();
 
 } // namespace backend::riscv::reg_info
 

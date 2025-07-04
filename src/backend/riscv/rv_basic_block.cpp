@@ -1,5 +1,6 @@
 #include "rv_basic_block.hpp"
 #include <utility>
+#include <unordered_set>
 
 namespace backend::riscv {
 
@@ -13,7 +14,10 @@ void RVBasicBlock::add_inst(const RVInstPtr& inst) {
     for (const auto& use : inst->get_uses()) {
         use->add_use(inst);
     }
-    // TODO: 目前没有处理def
+    // 新增：处理def信息
+    if (auto def = inst->get_def()) {
+        def->add_use(inst);
+    }
 }
 
 void RVBasicBlock::add_pred(const Ptr& block) {
@@ -45,7 +49,18 @@ std::string RVBasicBlock::to_string() const {
 }
 
 std::string RVBasicBlock::dump() const {
-    return to_string();
+    std::string out = to_string();
+    // 输出活跃信息（可选，便于调试）
+    out += "# live_use: ";
+    for (const auto& reg : live_info.live_use) out += reg->to_string() + " ";
+    out += "\n# live_def: ";
+    for (const auto& reg : live_info.live_def) out += reg->to_string() + " ";
+    out += "\n# live_in: ";
+    for (const auto& reg : live_info.live_in) out += reg->to_string() + " ";
+    out += "\n# live_out: ";
+    for (const auto& reg : live_info.live_out) out += reg->to_string() + " ";
+    out += "\n";
+    return out;
 }
 
 } // namespace backend::riscv 

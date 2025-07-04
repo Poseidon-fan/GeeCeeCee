@@ -54,6 +54,7 @@ public:
 
     void replace_def(std::shared_ptr<RVRegister> new_def);
     void replace_use(std::shared_ptr<RVRegister> old_use, std::shared_ptr<RVRegister> new_use);
+    virtual void replace_operand(const std::shared_ptr<RVOperand>& old_op, const std::shared_ptr<RVOperand>& new_op);
 
 protected:
     RVInstruction(RVInstType t, std::vector<std::shared_ptr<RVOperand>> ops)
