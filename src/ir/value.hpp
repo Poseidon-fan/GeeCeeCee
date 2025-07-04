@@ -130,6 +130,11 @@ public:
         return lib_funcs;
     }
 
+    static bool is_lib(const std::shared_ptr<Function> &func) {
+        auto lib_funcs = get_lib_funcs();
+        return std::find(lib_funcs.begin(), lib_funcs.end(), func) != lib_funcs.end();
+    }
+
 private:
     std::vector<std::shared_ptr<Argument>> arguments;
     std::list<std::shared_ptr<BasicBlock>> basic_blocks;
@@ -172,6 +177,7 @@ public:
     explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
         : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
     void add_instructions(std::list<std::shared_ptr<Instruction>> &&instructions);
+    InstructionNode add_instruction(InstructionNode ins_node, const std::shared_ptr<Instruction> &ins);
     std::list<std::shared_ptr<Instruction>> &get_instructions_ref() { return instructions; }
     std::list<std::shared_ptr<Instruction>> get_instructions() { return instructions; }
     std::weak_ptr<Function> get_parent_func() const { return parent_func; }

@@ -89,7 +89,7 @@ void insert_phi(std::shared_ptr<ir::Alloca> alloca) {
                         dominance_frontier_basic_block, init_values, alloca->get_content_type(), gen_phi_name());
 
                     // add phi to the head of the dominance frontier basic block
-                    dominance_frontier_basic_block->get_instructions_ref().insert(
+                    dominance_frontier_basic_block->add_instruction(
                         dominance_frontier_basic_block->get_instructions_ref().begin(), phi);
 
                     // map phi to alloca

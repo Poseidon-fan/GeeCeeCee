@@ -63,6 +63,10 @@ void BasicBlock::add_instructions(std::list<std::shared_ptr<Instruction>> &&inst
     }
 }
 
+InstructionNode BasicBlock::add_instruction(InstructionNode ins_node, const std::shared_ptr<Instruction> &ins) {
+    return ins->node = instructions.insert(ins_node, ins);
+}
+
 using InstructionType = Instruction::InstructionType;
 const std::unordered_map<InstructionType, std::string> BINARY_INS_TYPE_TO_STRING_MAP = {
     {InstructionType::RET, "ret"},
