@@ -103,6 +103,10 @@ public:
             std::invoke(std::forward<Func>(f), block);
         }
     }
+    bool has_side_effect() {
+        // TODO: side-effect analysis
+        return true;
+    }
 
     std::string to_string() const override;
 

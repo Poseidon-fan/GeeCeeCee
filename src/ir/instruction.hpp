@@ -252,6 +252,7 @@ public:
                                                       const std::shared_ptr<Function> &function,
                                                       const std::vector<std::shared_ptr<Value>> &args,
                                                       std::string name = "");
+    std::shared_ptr<Function> get_function() const { return std::dynamic_pointer_cast<Function>(operands[0]); }
 
     std::string to_string() const override;
 

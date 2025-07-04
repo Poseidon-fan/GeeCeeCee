@@ -23,6 +23,7 @@ COMMON_PASS(ConstFold);
 COMMON_PASS(RemoveUnreachableBasicBlocks);
 COMMON_PASS(DominanceAnalyzation);
 COMMON_PASS(Mem2Reg);
+COMMON_PASS(DeadCodeElimination);
 
 }  // namespace opt::pass
 
