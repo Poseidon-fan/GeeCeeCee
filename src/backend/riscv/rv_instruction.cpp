@@ -112,6 +112,13 @@ std::string RVInstruction::to_string() const {
     case RVInstType::FMV_S: case RVInstType::FCVT_S_W:
         ss << op_str(0) << ", " << op_str(1);
         break;
+    case RVInstType::RET:
+        // ret 指令无操作数，直接输出 ret
+        // ss 已经有 "    ret"，无需再加操作数
+        break;
+    default:
+        // 处理未覆盖的指令类型，避免警告
+        break;
     }
     return ss.str();
 }

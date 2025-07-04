@@ -104,7 +104,7 @@ void RVRegAllocator::gen_protection_move(const std::shared_ptr<RVFunction>& func
     // 需要保护的寄存器列表：s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11
     std::vector<int> protected_regs = {8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27};
     
-    auto& blocks = func->get_blocks();
+    const auto& blocks = func->get_blocks();
     if (blocks.empty()) return;
     
     auto first_block = blocks.front();

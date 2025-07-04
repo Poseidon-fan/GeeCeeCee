@@ -51,7 +51,7 @@ public:
     std::string to_string() const override;
     
     // 判断是否为预着色寄存器（物理寄存器）
-    virtual bool is_precolored() const { return true; }
+    bool is_precolored() const override { return true; }
     
     // 获取寄存器类型（整数或浮点）
     virtual Type get_type() const { return _type; }
