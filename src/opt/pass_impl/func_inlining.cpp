@@ -114,7 +114,7 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
         }
         if (split_point) {
             auto instruction = *it;
-            it = util::remove_instruction(instruction);
+            it = instructions.erase(it);
             next_block->add_instruction(next_block->get_instructions_ref().end(), instruction);
             instruction->set_parent_block(next_block);
         } else {
