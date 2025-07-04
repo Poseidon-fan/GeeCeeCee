@@ -107,7 +107,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
         if (std::dynamic_pointer_cast<PointerType>(symbol->get_type())->get_reference_type()->get_type_id() ==
             Type::TypeID::POINTER_ID) {
             // if inner type is pointer, load first
-            auto load_ptr = Load::create(cur_basic_block, symbol, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            auto load_ptr = Load::create(cur_basic_block, symbol, gen_local_var_name());
             ins_list.push_back(load_ptr);
             symbol = load_ptr;
         } else {
@@ -126,13 +126,13 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
         if (in_array_arg) {
             indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), 0));
         }
-        auto gep = Getelementptr::create(cur_basic_block, symbol, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto gep = Getelementptr::create(cur_basic_block, symbol, indexes, gen_local_var_name());
         ins_list.push_back(gep);
         if ((!is_left.empty() && is_left.top()) || in_array_arg) {
             return {gep, ins_list};
         }
 
-        auto load = Load::create(cur_basic_block, gep, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto load = Load::create(cur_basic_block, gep, gen_local_var_name());
         ins_list.push_back(load);
         return {load, ins_list};
     }
@@ -143,7 +143,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::LVAL>(ASTNodePtr &lval) {
     }
     // TODO if is neccessary to judge `Argument` specifically
 
-    auto load = Load::create(cur_basic_block, symbol, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+    auto load = Load::create(cur_basic_block, symbol, gen_local_var_name());
     return {load, {load}};
 }
 
@@ -254,13 +254,12 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
 
                 // 0 - converted_val
                 auto left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
-                auto new_val =
-                    Sub::create(cur_basic_block, left_zero, converted_val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                auto new_val = Sub::create(cur_basic_block, left_zero, converted_val, gen_local_var_name());
                 ins_list.push_back(new_val);
                 return {new_val, ins_list};
             } else if (val->get_type() == FloatType::get()) {
                 auto left_zero = std::make_shared<ConstantFloat>(FloatType::get(), 0.0);
-                auto new_val = FSub::create(cur_basic_block, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                auto new_val = FSub::create(cur_basic_block, left_zero, val, gen_local_var_name());
                 ins_list.push_back(new_val);
                 return {new_val, ins_list};
             } else {
@@ -277,17 +276,13 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
 
                 // 0 == converted_val
                 auto left_zero = std::make_shared<ConstantInt>(IntegerType::get(32), 0);
-                auto new_val = ICmp::create(cur_basic_block,
-                                            ICmp::ICmpType::EQ,
-                                            left_zero,
-                                            converted_val,
-                                            LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                auto new_val =
+                    ICmp::create(cur_basic_block, ICmp::ICmpType::EQ, left_zero, converted_val, gen_local_var_name());
                 ins_list.push_back(new_val);
                 return {new_val, ins_list};
             } else if (val->get_type() == FloatType::get()) {
                 auto left_zero = std::make_shared<ConstantFloat>(FloatType::get(), 0.0);
-                auto new_val = FCmp::create(
-                    cur_basic_block, FCmp::FCmpType::OEQ, left_zero, val, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                auto new_val = FCmp::create(cur_basic_block, FCmp::FCmpType::OEQ, left_zero, val, gen_local_var_name());
                 ins_list.push_back(new_val);
                 return {new_val, ins_list};
             } else {
@@ -313,7 +308,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
         auto call = Call::create(cur_basic_block,
                                  func,
                                  {std::make_shared<ConstantInt>(IntegerType::get(32), ident->get_line())},
-                                 LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                                 gen_local_var_name());
         return {call, {}};
     }
     auto call_func = std::dynamic_pointer_cast<Function>(symbol_table.lookup(ident_name)->first);
@@ -345,7 +340,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
             });
         // clang-format on
     }
-    auto call = Call::create(cur_basic_block, call_func, args, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+    auto call = Call::create(cur_basic_block, call_func, args, gen_local_var_name());
     ins_list.push_back(call);
     return {call, ins_list};
 }
@@ -369,7 +364,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::MUL_EXP>(ASTNodePtr &mul_exp) {
                         auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
                         ret_ins_list.splice(ret_ins_list.end(), ins);
                         ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right,
-                                                                               LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                                                                               gen_local_var_name());
                         ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
                     }
             }, child);
@@ -397,7 +392,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::ADD_EXP>(ASTNodePtr &add_exp) {
                         auto [left, right, ins] = make_binary_type_conversion(ret_val, rhs_val);
                         ret_ins_list.splice(ret_ins_list.end(), ins);
                         ret_val = get_binary_create_func(op, left->get_type())(cur_basic_block, left, right,
-                                                                               LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                                                                               gen_local_var_name());
                         ret_ins_list.push_back(std::dynamic_pointer_cast<Instruction>(ret_val));
                     }
             }, child);
@@ -581,12 +576,12 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BLOCK, BasicBloc
     // alloca for function arguments
     if (!func_arg_init) {
         for (auto &arg : cur_function->get_arguments_ref()) {
-            auto alloca = Alloca::create(cur_basic_block, arg->get_type(), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            auto alloca = Alloca::create(cur_basic_block, arg->get_type(), gen_local_var_name());
             auto store = Store::create(cur_basic_block, arg, alloca);
             cur_basic_block->add_instructions({alloca, store});
             symbol_table.insert(arg->get_name(), SymbolType::VAR, alloca);
             // NOTE orginally, argument's name was set as token name, here allocating a new name for it
-            arg->set_name(LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            arg->set_name(gen_local_var_name());
         }
         func_arg_init = true;
     }
@@ -672,7 +667,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicB
             next_basic_block = true_basic_block_list.back();
         } else {
             // EqExp '&&' EqExp
-            next_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+            next_basic_block = std::make_shared<BasicBlock>(cur_function, gen_block_name());
             basic_block_list.push_back(next_basic_block);
         }
 
@@ -683,11 +678,8 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LAND_EXP, BasicB
         cur_basic_block->add_instructions(std::move(convert_ins_list));
 
         // new Br
-        cur_basic_block->add_instructions({Br::create(cur_basic_block,
-                                                      converted_value,
-                                                      next_basic_block,
-                                                      false_basic_block_list.back(),
-                                                      LOCAL_VAR_PREFIX + gen_local_var_cnt())});
+        cur_basic_block->add_instructions({Br::create(
+            cur_basic_block, converted_value, next_basic_block, false_basic_block_list.back(), gen_local_var_name())});
 
         cur_basic_block = next_basic_block;
     }
@@ -708,7 +700,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::LOR_EXP, BasicBl
             next_basic_block = false_basic_block_list.back();
         } else {
             // ... LAndExp ...
-            next_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+            next_basic_block = std::make_shared<BasicBlock>(cur_function, gen_block_name());
             basic_block_list.push_back(next_basic_block);
         }
         // LAndExp
@@ -739,21 +731,19 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
     symbol_table.enter_scope();
 
     // if basic block
-    std::shared_ptr<BasicBlock> if_basic_block =
-        std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    std::shared_ptr<BasicBlock> if_basic_block = std::make_shared<BasicBlock>(cur_function, gen_block_name());
     basic_block_list.push_back(if_basic_block);
 
     // else basic block
     bool has_else = if_stmt->get_children().size() > 5;
     std::shared_ptr<BasicBlock> else_basic_block = nullptr;
     if (has_else) {
-        else_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+        else_basic_block = std::make_shared<BasicBlock>(cur_function, gen_block_name());
         basic_block_list.push_back(else_basic_block);
     }
 
     // finish basic block
-    std::shared_ptr<BasicBlock> finish_basic_block =
-        std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    std::shared_ptr<BasicBlock> finish_basic_block = std::make_shared<BasicBlock>(cur_function, gen_block_name());
     basic_block_list.push_back(finish_basic_block);
 
     // Cond
@@ -779,8 +769,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
     }
 
     // add Br
-    cur_basic_block->add_instructions(
-        {Br::create(cur_basic_block, finish_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
+    cur_basic_block->add_instructions({Br::create(cur_basic_block, finish_basic_block, gen_local_var_name())});
 
     if (has_else) {
         // Stmt2
@@ -796,8 +785,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::IF_STMT, BasicBl
         }
 
         // add Br
-        cur_basic_block->add_instructions(
-            {Br::create(cur_basic_block, finish_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
+        cur_basic_block->add_instructions({Br::create(cur_basic_block, finish_basic_block, gen_local_var_name())});
     }
 
     // exit scope
@@ -818,20 +806,19 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::WHILE_STMT, Basi
     symbol_table.enter_scope();
 
     // conde basic block
-    auto cond_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    auto cond_basic_block = std::make_shared<BasicBlock>(cur_function, gen_block_name());
     basic_block_list.push_back(cond_basic_block);
 
     // while basic block
-    auto while_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    auto while_basic_block = std::make_shared<BasicBlock>(cur_function, gen_block_name());
     basic_block_list.push_back(while_basic_block);
 
     // finish basic block
-    auto finish_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    auto finish_basic_block = std::make_shared<BasicBlock>(cur_function, gen_block_name());
     basic_block_list.push_back(finish_basic_block);
 
     // add Br
-    cur_basic_block->add_instructions(
-        {Br::create(cur_basic_block, cond_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
+    cur_basic_block->add_instructions({Br::create(cur_basic_block, cond_basic_block, gen_local_var_name())});
 
     // add loop info
     loop_entry_blocks.push_back(cond_basic_block);
@@ -860,8 +847,7 @@ std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::WHILE_STMT, Basi
     }
 
     // add Br
-    cur_basic_block->add_instructions(
-        {Br::create(cur_basic_block, cond_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
+    cur_basic_block->add_instructions({Br::create(cur_basic_block, cond_basic_block, gen_local_var_name())});
 
     // remove loop info
     loop_entry_blocks.pop_back();
@@ -880,9 +866,8 @@ template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::BREAK_STMT, BasicBlock, LIST>(
     ASTNodePtr & /*break_stmt*/) {
     auto finish_basic_block = loop_exit_blocks.back();
-    cur_basic_block->add_instructions(
-        {Br::create(cur_basic_block, finish_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
-    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    cur_basic_block->add_instructions({Br::create(cur_basic_block, finish_basic_block, gen_local_var_name())});
+    cur_basic_block = std::make_shared<BasicBlock>(cur_function, gen_block_name());
     return {cur_basic_block};
 }
 
@@ -890,9 +875,8 @@ template <>
 std::list<std::shared_ptr<BasicBlock>> Visitor::visit<NodeType::CONTINUE_STMT, BasicBlock, LIST>(
     ASTNodePtr & /*continue_stmt*/) {
     auto while_basic_block = loop_entry_blocks.back();
-    cur_basic_block->add_instructions(
-        {Br::create(cur_basic_block, while_basic_block, LOCAL_VAR_PREFIX + gen_local_var_cnt())});
-    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
+    cur_basic_block->add_instructions({Br::create(cur_basic_block, while_basic_block, gen_local_var_name())});
+    cur_basic_block = std::make_shared<BasicBlock>(cur_function, gen_block_name());
     return {cur_basic_block};
 }
 
@@ -907,7 +891,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::ASSIGN_STMT, In
     auto [right, right_ins] = visit_exps<NodeType::EXP>(std::get<ASTNodePtr>(assign_stmt->get_children()[2]));
     auto [actual_right, new_ins] = make_collect_type_conversion(
         right, std::dynamic_pointer_cast<PointerType>(left->get_type())->get_reference_type());
-    auto store = Store::create(cur_basic_block, actual_right, left, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+    auto store = Store::create(cur_basic_block, actual_right, left, gen_local_var_name());
     ins_list.splice(ins_list.end(), left_ins);
     ins_list.splice(ins_list.end(), right_ins);
     ins_list.splice(ins_list.end(), new_ins);
@@ -993,7 +977,6 @@ template <>
 std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(ASTNodePtr &func_def) {
     // FuncDef -> FuncType Ident '(' [FuncFParams] ')' Block
     auto &children = func_def->get_children();
-    reset_cnt();
 
     // make a fake function type to initialize the function and insert to symbol table
     // fill the func type after construct the arguments
@@ -1017,8 +1000,8 @@ std::shared_ptr<Function> Visitor::visit<NodeType::FUNC_DEF, Function, SINGLE>(A
 
     // enter a new scope
     symbol_table.enter_scope();
-    cur_basic_block = std::make_shared<BasicBlock>(cur_function, BASIC_BLOCK_PRFIX + gen_label_cnt());
-    cur_function->add_basic_block(cur_basic_block);
+    cur_basic_block = std::make_shared<BasicBlock>(cur_function, gen_block_name());
+    cur_function->add_basic_block(cur_function->get_basic_blocks_ref().end(), cur_basic_block);
     func_arg_init = false;
 
     // Block
@@ -1121,7 +1104,7 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::VAR_DEF, GlobalVariable
                              : nullptr;
 
     // add to symbol table
-    auto var_value = std::make_shared<GlobalVariable>(type, init_val, false, GLOBAL_VAR_PREFIX + gen_global_var_cnt());
+    auto var_value = std::make_shared<GlobalVariable>(type, init_val, false, gen_global_var_name());
     symbol_table.insert(ident_name, SymbolType::VAR, var_value);
 
     return var_value;
@@ -1143,8 +1126,7 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::CONST_DEF, GlobalVariab
                                                  std::get<ASTNodePtr>(const_def->get_children().back()))
                                                  ->format_as(base_type),
                                              base_type);
-    auto global_variable =
-        std::make_shared<GlobalVariable>(type, const_init_val, true, GLOBAL_VAR_PREFIX + gen_global_var_cnt());
+    auto global_variable = std::make_shared<GlobalVariable>(type, const_init_val, true, gen_global_var_name());
 
     if (base_type->get_type_id() != Type::TypeID::ARRAY_ID) {
         // if it's not array, only insert init val to symbol tabel
@@ -1173,7 +1155,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::CONST_DEF, Inst
     // Because when retrieving values from an array, index may not be constant.
     if (type->get_type_id() == Type::TypeID::ARRAY_ID) {
         // alloca memory
-        auto alloca = Alloca::create(cur_basic_block, type, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto alloca = Alloca::create(cur_basic_block, type, gen_local_var_name());
         ins_list.push_back(alloca);
         // insert to symbol table
         // TODO(Xingkun): whether to insert as var or con
@@ -1211,7 +1193,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::VAR_DEF, Instru
     auto type = get_var_type(var_def->get_children().begin() + 1, var_def->get_children().end() + offset);
 
     // alloca for var
-    auto alloca = Alloca::create(cur_basic_block, type, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+    auto alloca = Alloca::create(cur_basic_block, type, gen_local_var_name());
     ins_list.push_back(alloca);
     // insert to symbol table
     symbol_table.insert(ident_name, SymbolType::VAR, alloca);
@@ -1246,7 +1228,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::visit<NodeType::VAR_DEF, Instru
         auto [actual_val, conv_ins] = make_collect_type_conversion(
             init_val, std::dynamic_pointer_cast<PointerType>(alloca->get_type())->get_reference_type());
         ins_list.splice(ins_list.end(), conv_ins);
-        auto store = Store::create(cur_basic_block, actual_val, alloca, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto store = Store::create(cur_basic_block, actual_val, alloca, gen_local_var_name());
         ins_list.push_back(store);
     }
 
@@ -1461,21 +1443,21 @@ Visitor::make_binary_type_conversion(const std::shared_ptr<Value> &left, const s
     }
     if (left->get_type()->get_type_id() == Type::TypeID::INTEGER_ID &&
         right->get_type()->get_type_id() == Type::TypeID::FLOAT_ID) {
-        auto sitofp = SIToFP::create(cur_basic_block, left, FloatType::get(), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto sitofp = SIToFP::create(cur_basic_block, left, FloatType::get(), gen_local_var_name());
         return {sitofp, right, {sitofp}};
     }
     if (left->get_type()->get_type_id() == Type::TypeID::FLOAT_ID &&
         right->get_type()->get_type_id() == Type::TypeID::INTEGER_ID) {
-        auto sitofp = SIToFP::create(cur_basic_block, right, FloatType::get(), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto sitofp = SIToFP::create(cur_basic_block, right, FloatType::get(), gen_local_var_name());
         return {left, sitofp, {sitofp}};
     }
     if (left->get_type() == IntegerType::get(32) && right->get_type() == IntegerType::get(1)) {
-        auto zext = ZExt::create(cur_basic_block, right, IntegerType::get(32), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto zext = ZExt::create(cur_basic_block, right, IntegerType::get(32), gen_local_var_name());
         return {left, zext, {zext}};
     }
 
     if (left->get_type() == IntegerType::get(1) && right->get_type() == IntegerType::get(32)) {
-        auto zext = ZExt::create(cur_basic_block, left, IntegerType::get(32), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto zext = ZExt::create(cur_basic_block, left, IntegerType::get(32), gen_local_var_name());
         return {zext, right, {zext}};
     }
     logger::ERROR("[Visitor::make_binary_type_conversion] Invalid type input. left: ",
@@ -1498,13 +1480,13 @@ std::pair<std::shared_ptr<Value>, std::list<std::shared_ptr<Instruction>>> Visit
                                  ICmp::ICmpType::NE,
                                  val,
                                  std::make_shared<ConstantInt>(IntegerType::get(32), 0),
-                                 LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                                 gen_local_var_name());
         } else {
             value = FCmp::create(cur_basic_block,
                                  FCmp::FCmpType::ONE,
                                  val,
                                  std::make_shared<ConstantFloat>(FloatType::get(), 0.0F),
-                                 LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                                 gen_local_var_name());
         }
         instructions.push_back(value);
         return {value, instructions};
@@ -1520,20 +1502,20 @@ std::pair<std::shared_ptr<Value>, std::list<std::shared_ptr<Instruction>>> Visit
     }
     if (val->get_type()->get_type_id() == Type::TypeID::INTEGER_ID &&
         target_type->get_type_id() == Type::TypeID::FLOAT_ID) {
-        auto sitofp = SIToFP::create(cur_basic_block, val, FloatType::get(), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto sitofp = SIToFP::create(cur_basic_block, val, FloatType::get(), gen_local_var_name());
         instructions.push_back(sitofp);
         return {sitofp, instructions};
     }
     if (val->get_type()->get_type_id() == Type::TypeID::FLOAT_ID &&
         target_type->get_type_id() == Type::TypeID::INTEGER_ID) {
         auto fptosi =
-            FPToSI::create(cur_basic_block, val, IntegerType::get(32), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            FPToSI::create(cur_basic_block, val, IntegerType::get(32), gen_local_var_name());
         instructions.push_back(fptosi);
         return {fptosi, instructions};
     }
     if (val->get_type()->get_type_id() == Type::TypeID::INTEGER_ID &&
         target_type->get_type_id() == Type::TypeID::INTEGER_ID) {
-        auto zext = ZExt::create(cur_basic_block, val, IntegerType::get(32), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto zext = ZExt::create(cur_basic_block, val, IntegerType::get(32), gen_local_var_name());
         instructions.push_back(zext);
         return {zext, instructions};
     }
@@ -1547,22 +1529,22 @@ std::shared_ptr<Instruction> Visitor::get_icmp_create_func(token_type::TokenType
         switch (op) {
             case token_type::TokenType::LSS:
                 return ICmp::create(
-                    cur_basic_block, ICmp::ICmpType::SLT, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                    cur_basic_block, ICmp::ICmpType::SLT, left, right, gen_local_var_name());
             case token_type::TokenType::LEQ:
                 return ICmp::create(
-                    cur_basic_block, ICmp::ICmpType::SLE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                    cur_basic_block, ICmp::ICmpType::SLE, left, right, gen_local_var_name());
             case token_type::TokenType::GRE:
                 return ICmp::create(
-                    cur_basic_block, ICmp::ICmpType::SGT, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                    cur_basic_block, ICmp::ICmpType::SGT, left, right, gen_local_var_name());
             case token_type::TokenType::GEQ:
                 return ICmp::create(
-                    cur_basic_block, ICmp::ICmpType::SGE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                    cur_basic_block, ICmp::ICmpType::SGE, left, right, gen_local_var_name());
             case token_type::TokenType::EQL:
                 return ICmp::create(
-                    cur_basic_block, ICmp::ICmpType::EQ, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                    cur_basic_block, ICmp::ICmpType::EQ, left, right, gen_local_var_name());
             case token_type::TokenType::NEQ:
                 return ICmp::create(
-                    cur_basic_block, ICmp::ICmpType::NE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                    cur_basic_block, ICmp::ICmpType::NE, left, right, gen_local_var_name());
             default:
                 __builtin_unreachable();
         }
@@ -1570,22 +1552,22 @@ std::shared_ptr<Instruction> Visitor::get_icmp_create_func(token_type::TokenType
     switch (op) {
         case token_type::TokenType::LSS:
             return FCmp::create(
-                cur_basic_block, FCmp::FCmpType::OLT, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                cur_basic_block, FCmp::FCmpType::OLT, left, right, gen_local_var_name());
         case token_type::TokenType::LEQ:
             return FCmp::create(
-                cur_basic_block, FCmp::FCmpType::OLE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                cur_basic_block, FCmp::FCmpType::OLE, left, right, gen_local_var_name());
         case token_type::TokenType::GRE:
             return FCmp::create(
-                cur_basic_block, FCmp::FCmpType::OGT, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                cur_basic_block, FCmp::FCmpType::OGT, left, right, gen_local_var_name());
         case token_type::TokenType::GEQ:
             return FCmp::create(
-                cur_basic_block, FCmp::FCmpType::OGE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                cur_basic_block, FCmp::FCmpType::OGE, left, right, gen_local_var_name());
         case token_type::TokenType::EQL:
             return FCmp::create(
-                cur_basic_block, FCmp::FCmpType::OEQ, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                cur_basic_block, FCmp::FCmpType::OEQ, left, right, gen_local_var_name());
         case token_type::TokenType::NEQ:
             return FCmp::create(
-                cur_basic_block, FCmp::FCmpType::ONE, left, right, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                cur_basic_block, FCmp::FCmpType::ONE, left, right, gen_local_var_name());
         default:
             __builtin_unreachable();
     }
@@ -1650,17 +1632,17 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(
         auto value = std::get<ArrayValueWrapper<Value>::WrapperScalar>(wrapper->val);
         if (std::dynamic_pointer_cast<ZeroInitializer>(value)) {
             // zero initializer, make all elements zero
-            auto gep = Getelementptr::create(cur_basic_block, arr_ptr, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+            auto gep = Getelementptr::create(cur_basic_block, arr_ptr, indexes, gen_local_var_name());
             auto bitcast = Bitcast::create(
-                cur_basic_block, gep, PointerType::get(IntegerType::get(8)), LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                cur_basic_block, gep, PointerType::get(IntegerType::get(8)), gen_local_var_name());
             auto memset = Memset::create(
-                cur_basic_block, bitcast, 0, value->get_type()->bits_num() / 8, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+                cur_basic_block, bitcast, 0, value->get_type()->bits_num() / 8, gen_local_var_name());
             ins_list.splice(ins_list.end(), {gep, bitcast, memset});
             return ins_list;
         }
 
         // generate gep to get addr
-        auto gep = Getelementptr::create(cur_basic_block, arr_ptr, indexes, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto gep = Getelementptr::create(cur_basic_block, arr_ptr, indexes, gen_local_var_name());
         ins_list.push_back(gep);
 
         // type conversion
@@ -1669,7 +1651,7 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(
         ins_list.splice(ins_list.end(), new_ins);
 
         // generate store instruction
-        auto store = Store::create(cur_basic_block, collected_val, gep, LOCAL_VAR_PREFIX + gen_local_var_cnt());
+        auto store = Store::create(cur_basic_block, collected_val, gep, gen_local_var_name());
         ins_list.push_back(store);
         return ins_list;
     }
@@ -1699,21 +1681,6 @@ std::shared_ptr<Type> Visitor::get_var_type(GrammarNodeIterator begin, GrammarNo
         }
     }
     return res;
-}
-
-static int local_var_cnt = 0;
-static int label_cnt = 0;
-static int global_var_cnt = 0;
-
-std::string Visitor::gen_local_var_cnt() { return std::to_string(local_var_cnt++); }
-
-std::string Visitor::gen_label_cnt() { return std::to_string(label_cnt++); }
-
-std::string Visitor::gen_global_var_cnt() { return std::to_string(global_var_cnt++); }
-
-void Visitor::reset_cnt() {
-    local_var_cnt = 0;
-    label_cnt = 0;
 }
 
 }  // namespace frontend::visitor

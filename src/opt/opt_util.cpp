@@ -2,6 +2,7 @@
 #include <memory>
 
 #include "ir/mod.hpp"
+#include "ir/module.hpp"
 #include "ir/value.hpp"
 #include "log.hpp"
 
@@ -29,9 +30,9 @@ void remove_value(const std::shared_ptr<ir::Value> &value) {
     }
 }
 
-void remove_instruction(const std::shared_ptr<ir::Instruction> &instruction) {
+ir::InstructionNode remove_instruction(const std::shared_ptr<ir::Instruction> &instruction) {
     remove_value(instruction);
-    instruction->get_parent_block().lock()->get_instructions_ref().erase(instruction->node);
+    return instruction->get_parent_block().lock()->get_instructions_ref().erase(instruction->node);
 }
 
 void remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
@@ -52,6 +53,24 @@ void remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
         }
     }
     basic_block->get_parent_func().lock()->get_basic_blocks_ref().erase(basic_block->node);
+    remove_value(basic_block);
+}
+
+void remove_function(ir::Module *module, const std::shared_ptr<ir::Function> &function) {
+    auto blocks_copy = function->get_basic_blocks_ref();
+    for (const auto &block : blocks_copy) {
+        remove_basic_block(block);
+    }
+    auto arguments_copy = function->get_arguments_ref();
+    for (const auto &argument : arguments_copy) {
+        remove_value(argument);
+    }
+
+    // remove function from module
+    auto &functions = module->get_functions_ref();
+    functions.erase(std::remove(functions.begin(), functions.end(), function), functions.end());
+
+    remove_value(function);
 }
 
 void substitute_operand(std::shared_ptr<ir::User> user, size_t pos, std::shared_ptr<ir::Value> new_operand) {
