@@ -103,11 +103,6 @@ private:
     inline static std::shared_ptr<Constant> wrap_cast_to_const(const std::shared_ptr<ArrayValueWrapper<Constant>> &wrap,
                                                                const std::shared_ptr<Type> &arr_type);
 
-    std::string gen_local_var_cnt();
-    std::string gen_label_cnt();
-    std::string gen_global_var_cnt();
-    void reset_cnt();
-
 private:
     Module *module;
     SymbolTable symbol_table;

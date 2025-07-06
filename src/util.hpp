@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <charconv>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 template <typename... Args>
@@ -18,7 +19,6 @@ inline bool can_parse_to_int(std::string_view str) {
     int value;
     auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), value);
 
-    // 检查是否成功解析并且解析到字符串末尾（确保整个字符串都有效）
     return ec == std::errc() && ptr == str.data() + str.size();
 }
 
@@ -50,6 +50,22 @@ std::vector<std::shared_ptr<T>> to_shared_vector(const std::vector<std::weak_ptr
 template <typename Container, typename T>
 bool contains(const Container &container, const T &value) {
     return std::find(container.begin(), container.end(), value) != container.end();
+}
+
+// generate ir name
+inline std::string gen_local_var_name() {
+    static int local_var_cnt = 0;
+    return "%var_" + std::to_string(local_var_cnt++);
+}
+
+inline std::string gen_block_name() {
+    static int label_cnt = 0;
+    return "block_" + std::to_string(label_cnt++);
+}
+
+inline std::string gen_global_var_name() {
+    static int global_var_cnt = 0;
+    return "@global_var_" + std::to_string(global_var_cnt++);
 }
 
 #endif

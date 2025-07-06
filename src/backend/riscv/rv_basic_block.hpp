@@ -4,10 +4,11 @@
 #pragma once
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include <vector>
+
 #include "rv_instruction.hpp"
 #include "rv_operand.hpp"
-#include <unordered_set>
 
 namespace backend::riscv {
 
@@ -25,41 +26,41 @@ public:
     static Ptr create(std::string label = "");
 
     // 指令相关方法
-    void add_inst(const RVInstPtr& inst);
-    const auto& get_insts() const { return instructions; }
+    void add_inst(const RVInstPtr &inst);
+    const auto &get_insts() const { return instructions; }
 
     // 前驱和后继块相关方法
-    void add_pred(const Ptr& block);
-    void add_succ(const Ptr& block);
-    const auto& get_preds() const { return preds; }
-    const auto& get_succs() const { return succs; }
+    void add_pred(const Ptr &block);
+    void add_succ(const Ptr &block);
+    const auto &get_preds() const { return preds; }
+    const auto &get_succs() const { return succs; }
 
     // 获取基本块名称/标签
-    const std::string& get_name() const { return name; }
-    void set_name(const std::string& label) { name = label; }
+    const std::string &get_name() const { return name; }
+    void set_name(const std::string &label) { name = label; }
 
     // 创建标签操作数
     std::shared_ptr<RVLabel> get_label() const;
 
     // 输出方法
-    std::string to_string() const; // label:\n  inst\n  inst\n
-    std::string dump() const;      // 与Java版本匹配的dump方法
+    std::string to_string() const;  // label:\n  inst\n  inst\n
+    std::string dump() const;       // 与Java版本匹配的dump方法
 
     // 活跃信息相关接口
-    BlockLiveInfo& get_live_info() { return live_info; }
-    const BlockLiveInfo& get_live_info() const { return live_info; }
-    void set_live_info(const BlockLiveInfo& info) { live_info = info; }
+    BlockLiveInfo &get_live_info() { return live_info; }
+    const BlockLiveInfo &get_live_info() const { return live_info; }
+    void set_live_info(const BlockLiveInfo &info) { live_info = info; }
 
 private:
     explicit RVBasicBlock(std::string l) : name(std::move(l)) {}
-    
-    std::string                name;
-    std::vector<RVInstPtr>     instructions;
-    std::vector<Ptr>          preds;    // 前驱块列表
-    std::vector<Ptr>          succs;    // 后继块列表
+
+    std::string name;
+    std::vector<RVInstPtr> instructions;
+    std::vector<Ptr> preds;  // 前驱块列表
+    std::vector<Ptr> succs;  // 后继块列表
     BlockLiveInfo live_info;
 };
 
-} // namespace backend::riscv
+}  // namespace backend::riscv
 
 #endif

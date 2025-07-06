@@ -24,6 +24,7 @@ COMMON_PASS(RemoveUnreachableBasicBlocks);
 COMMON_PASS(DominanceAnalyzation);
 COMMON_PASS(Mem2Reg);
 COMMON_PASS(DeadCodeElimination);
+COMMON_PASS(FunctionInlining);
 
 }  // namespace opt::pass
 

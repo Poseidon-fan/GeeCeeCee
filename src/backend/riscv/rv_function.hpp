@@ -2,15 +2,16 @@
 #define GEECEECEE_RV_FUNCTION_HPP
 
 #pragma once
+#include <list>
 #include <memory>
 #include <string>
 #include <vector>
-#include <list>
+
 #include "rv_basic_block.hpp"
 
 namespace backend::riscv {
 
-class RVVirtualRegister; // Forward declaration
+class RVVirtualRegister;  // Forward declaration
 
 class RVFunction {
 public:
@@ -19,28 +20,29 @@ public:
     static Ptr create(std::string name);
     std::string to_string() const;
 
-    RVBasicBlock::Ptr new_block(const std::string& name);
-    const std::string& get_name() const { return name; }
-    const std::list<RVBasicBlock::Ptr>& get_blocks() const { return blocks; }
-    
+    RVBasicBlock::Ptr new_block(const std::string &name);
+    const std::string &get_name() const { return name; }
+    const std::list<RVBasicBlock::Ptr> &get_blocks() const { return blocks; }
+
     int alloc_stack(int size);
     int get_stack_size() const { return stack_size; }
     void set_stack_size(int size) { stack_size = size; }
 
     // Virtual register management
     void add_virtual_register(std::shared_ptr<RVVirtualRegister> vir_reg);
-    const std::vector<std::shared_ptr<RVVirtualRegister>>& get_virtual_registers() const { return virtual_registers; }
-    
+    const std::vector<std::shared_ptr<RVVirtualRegister>> &get_virtual_registers() const { return virtual_registers; }
+
     // Virtual register index management
     int get_next_vreg_index() { return next_vreg_index++; }
-    
+
     // Stack space management for spilled registers
     void allocate_stack_space(std::shared_ptr<RVVirtualRegister> vir_reg);
     int get_stack_offset(std::shared_ptr<RVVirtualRegister> vir_reg);
-    
+
     // Virtual register remapping
     void remap_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg, std::shared_ptr<RVVirtualRegister> old_reg);
-    void replace_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg, std::shared_ptr<RVVirtualRegister> old_reg);
+    void replace_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg,
+                                  std::shared_ptr<RVVirtualRegister> old_reg);
 
     // 活跃信息分析
     void liveness_analysis();
@@ -55,7 +57,6 @@ private:
     int next_vreg_index = 0;
 };
 
-} // namespace backend::riscv
-
+}  // namespace backend::riscv
 
 #endif

@@ -18,6 +18,7 @@ public:
                                                      std::string name = "");
 
     std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit Ret(const std::shared_ptr<BasicBlock> &parent_block,
@@ -46,6 +47,7 @@ public:
 
     [[nodiscard]] bool is_cond_branch() const;
     std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit Br(const std::shared_ptr<BasicBlock> &parent_block, std::string name)
@@ -75,6 +77,10 @@ public:
     std::string to_string() const override {
         return name + " = " + BINARY_INS_TYPE_TO_STRING_MAP.at(ty) + " " + type->to_string() + " " +
                operands[0]->get_name() + ", " + operands[1]->get_name();
+    }
+
+    std::shared_ptr<Instruction> clone() const override {
+        return BinaryInstructionImpl<ty>::create(nullptr, operands[0], operands[1], gen_local_var_name());
     }
 
 private:
@@ -123,6 +129,10 @@ public:
                " " + operands[0]->get_name() + " to " + type->to_string();
     }
 
+    std::shared_ptr<Instruction> clone() const override {
+        return ConversionInstructionImpl<ty>::create(nullptr, operands[0], type, gen_local_var_name());
+    }
+
 private:
     explicit ConversionInstructionImpl(const std::shared_ptr<BasicBlock> &parent_block,
                                        const std::shared_ptr<Type> &type,
@@ -143,6 +153,7 @@ public:
                                                       std::string name = "");
 
     std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit FNeg(const std::shared_ptr<BasicBlock> &parent_block, std::string name = "")
@@ -158,6 +169,7 @@ public:
         return std::dynamic_pointer_cast<PointerType>(type)->get_reference_type();
     }
     std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit Alloca(const std::shared_ptr<BasicBlock> &parent_block,
@@ -173,6 +185,7 @@ public:
                                                       std::string name = "");
 
     std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit Load(const std::shared_ptr<BasicBlock> &parent_block,
@@ -189,6 +202,7 @@ public:
                                                        std::string name = "");
 
     std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit Store(const std::shared_ptr<BasicBlock> &parent_block, std::string name = "")
@@ -209,6 +223,7 @@ public:
 
     std::string to_string() const override;
     ICmpType get_cmp_type() const { return cmp_type; }
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit ICmp(const std::shared_ptr<BasicBlock> &parent_block, ICmpType cmp_type, std::string name)
@@ -237,6 +252,7 @@ public:
 
     std::string to_string() const override;
     FCmpType get_cmp_type() const { return cmp_type; }
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit FCmp(const std::shared_ptr<BasicBlock> &parent_block, FCmpType cmp_type, std::string name)
@@ -255,6 +271,7 @@ public:
     std::shared_ptr<Function> get_function() const { return std::dynamic_pointer_cast<Function>(operands[0]); }
 
     std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit Call(const std::shared_ptr<BasicBlock> &parent_block,
@@ -271,6 +288,7 @@ public:
                                                                std::string name = "");
 
     std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit Getelementptr(const std::shared_ptr<BasicBlock> &parent_block,
@@ -287,6 +305,7 @@ public:
                                                         int size,
                                                         std::string name = "");
     std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit Memset(const std::shared_ptr<BasicBlock> &parent_block, int val, int size, std::string name = "")
@@ -301,8 +320,14 @@ public:
                                                      const std::vector<std::shared_ptr<Value>> &values,
                                                      const std::shared_ptr<Type> &type,
                                                      std::string name = "");
+    [[nodiscard]] static std::shared_ptr<Phi> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                     const std::vector<std::shared_ptr<Value>> &values,
+                                                     const std::vector<std::shared_ptr<BasicBlock>> &blocks,
+                                                     const std::shared_ptr<Type> &type,
+                                                     std::string name = "");
     void update_operand(const std::shared_ptr<BasicBlock> &basic_block, const std::shared_ptr<Value> &value);
     std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
 
 private:
     explicit Phi(const std::shared_ptr<BasicBlock> &parent_block,

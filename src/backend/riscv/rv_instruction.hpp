@@ -6,6 +6,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
 #include "rv_operand.hpp"
 
 namespace backend::riscv {
@@ -16,26 +17,86 @@ using RVInstPtr = std::shared_ptr<RVInstruction>;
 /* --- 指令枚举，与字符串映射 --- */
 enum class RVInstType {
     // R-type
-    ADD, SUB, SLL, SLT, SLTU, XOR, SRL, SRA, OR, AND,
-    ADDW, SUBW, SLLW, SRLW, SRAW, MUL, MULH, MULW, DIV, DIVW, REM, REMW,
+    ADD,
+    SUB,
+    SLL,
+    SLT,
+    SLTU,
+    XOR,
+    SRL,
+    SRA,
+    OR,
+    AND,
+    ADDW,
+    SUBW,
+    SLLW,
+    SRLW,
+    SRAW,
+    MUL,
+    MULH,
+    MULW,
+    DIV,
+    DIVW,
+    REM,
+    REMW,
     // I-type
-    ADDI, SLTI, SLTIU, XORI, ORI, ANDI, SLLI, SRLI, SRAI,
-    ADDIW, SLLIW, SRAIW, SRLIW,
-    LW, LH, LB, LHU, LBU, LD,
-    JALR, LI, MV, SEXT_W,
+    ADDI,
+    SLTI,
+    SLTIU,
+    XORI,
+    ORI,
+    ANDI,
+    SLLI,
+    SRLI,
+    SRAI,
+    ADDIW,
+    SLLIW,
+    SRAIW,
+    SRLIW,
+    LW,
+    LH,
+    LB,
+    LHU,
+    LBU,
+    LD,
+    JALR,
+    LI,
+    MV,
+    SEXT_W,
     // S-type
-    SW, SH, SB, SD, FSW, FSD,
+    SW,
+    SH,
+    SB,
+    SD,
+    FSW,
+    FSD,
     // B-type
-    BEQ, BNE, BLT, BGE, BLTU, BGEU,
+    BEQ,
+    BNE,
+    BLT,
+    BGE,
+    BLTU,
+    BGEU,
     // U-type
-    LUI, AUIPC,
+    LUI,
+    AUIPC,
     // J-type
-    JAL, J, JR, RET,
+    JAL,
+    J,
+    JR,
+    RET,
     // Floating-point
-    FADD, FSUB, FMUL, FDIV,
-    FEQ, FLT, FLE,
-    FMV_S, FCVT_S_W,
-    FLW, FLD,
+    FADD,
+    FSUB,
+    FMUL,
+    FDIV,
+    FEQ,
+    FLT,
+    FLE,
+    FMV_S,
+    FCVT_S_W,
+    FLW,
+    FLD,
     // 伪指令等可再补充
 };
 
@@ -45,132 +106,127 @@ extern const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR;
 class RVInstruction : public std::enable_shared_from_this<RVInstruction> {
 public:
     virtual ~RVInstruction() = default;
-    RVInstType              get_type()  const { return type; }
-    const auto&             get_operands() const { return operands; }
-    virtual std::string     to_string() const;   // 形如：add x3, x1, x2
+    RVInstType get_type() const { return type; }
+    const auto &get_operands() const { return operands; }
+    virtual std::string to_string() const;  // 形如：add x3, x1, x2
 
     std::shared_ptr<RVRegister> get_def() const;
     std::vector<std::shared_ptr<RVRegister>> get_uses() const;
 
     void replace_def(std::shared_ptr<RVRegister> new_def);
     void replace_use(std::shared_ptr<RVRegister> old_use, std::shared_ptr<RVRegister> new_use);
-    virtual void replace_operand(const std::shared_ptr<RVOperand>& old_op, const std::shared_ptr<RVOperand>& new_op);
+    virtual void replace_operand(const std::shared_ptr<RVOperand> &old_op, const std::shared_ptr<RVOperand> &new_op);
 
 protected:
-    RVInstruction(RVInstType t, std::vector<std::shared_ptr<RVOperand>> ops)
-        : type(t), operands(std::move(ops)) {}
-    RVInstType                                    type;
-    std::vector<std::shared_ptr<RVOperand>>       operands;
+    RVInstruction(RVInstType t, std::vector<std::shared_ptr<RVOperand>> ops) : type(t), operands(std::move(ops)) {}
+    RVInstType type;
+    std::vector<std::shared_ptr<RVOperand>> operands;
 };
 
 /* --- 带 create 的具体指令模板 --- */
-template<RVInstType Ty, size_t N>
+template <RVInstType Ty, size_t N>
 class RVInstImpl final : public RVInstruction {
 public:
-    template<typename... Ops>
-    static std::shared_ptr<RVInstImpl> create(Ops&&... ops) {
-        static_assert(sizeof...(Ops) == N,
-                      "operand number mismatch with riscv instruction spec");
-        return std::shared_ptr<RVInstImpl>(
-            new RVInstImpl({std::forward<Ops>(ops)...}));
+    template <typename... Ops>
+    static std::shared_ptr<RVInstImpl> create(Ops &&...ops) {
+        static_assert(sizeof...(Ops) == N, "operand number mismatch with riscv instruction spec");
+        return std::shared_ptr<RVInstImpl>(new RVInstImpl({std::forward<Ops>(ops)...}));
     }
 
 private:
-    explicit RVInstImpl(std::vector<std::shared_ptr<RVOperand>> ops)
-        : RVInstruction(Ty, std::move(ops)) {}
+    explicit RVInstImpl(std::vector<std::shared_ptr<RVOperand>> ops) : RVInstruction(Ty, std::move(ops)) {}
 };
 
 // R-type (3 operands: rd, rs1, rs2)
-using RVAdd   = RVInstImpl<RVInstType::ADD, 3>;    // add rd, rs1, rs2
-using RVSub   = RVInstImpl<RVInstType::SUB, 3>;    // sub rd, rs1, rs2
-using RVSll   = RVInstImpl<RVInstType::SLL, 3>;    // sll rd, rs1, rs2
-using RVSlt   = RVInstImpl<RVInstType::SLT, 3>;    // slt rd, rs1, rs2
-using RVSltu  = RVInstImpl<RVInstType::SLTU, 3>;   // sltu rd, rs1, rs2
-using RVXor   = RVInstImpl<RVInstType::XOR, 3>;    // xor rd, rs1, rs2
-using RVSrl   = RVInstImpl<RVInstType::SRL, 3>;    // srl rd, rs1, rs2
-using RVSra   = RVInstImpl<RVInstType::SRA, 3>;    // sra rd, rs1, rs2
-using RVOr    = RVInstImpl<RVInstType::OR, 3>;     // or rd, rs1, rs2
-using RVAnd   = RVInstImpl<RVInstType::AND, 3>;    // and rd, rs1, rs2
-using RVAddw  = RVInstImpl<RVInstType::ADDW, 3>;   // addw rd, rs1, rs2
-using RVSubw  = RVInstImpl<RVInstType::SUBW, 3>;   // subw rd, rs1, rs2
-using RVSllw  = RVInstImpl<RVInstType::SLLW, 3>;   // sllw rd, rs1, rs2
-using RVSrlw  = RVInstImpl<RVInstType::SRLW, 3>;   // srlw rd, rs1, rs2
-using RVSraw  = RVInstImpl<RVInstType::SRAW, 3>;   // sraw rd, rs1, rs2
-using RVMul   = RVInstImpl<RVInstType::MUL, 3>;    // mul rd, rs1, rs2
-using RVMulh  = RVInstImpl<RVInstType::MULH, 3>;  // mulh rd, rs1, rs2
-using RVMulw  = RVInstImpl<RVInstType::MULW, 3>;  // mulw rd, rs1, rs2
-using RVDiv   = RVInstImpl<RVInstType::DIV, 3>;    // div rd, rs1, rs2
-using RVDivw  = RVInstImpl<RVInstType::DIVW, 3>;  // divw rd, rs1, rs2
-using RVRem   = RVInstImpl<RVInstType::REM, 3>;    // rem rd, rs1, rs2
-using RVRemw  = RVInstImpl<RVInstType::REMW, 3>;  // remw rd, rs1, rs2
+using RVAdd = RVInstImpl<RVInstType::ADD, 3>;    // add rd, rs1, rs2
+using RVSub = RVInstImpl<RVInstType::SUB, 3>;    // sub rd, rs1, rs2
+using RVSll = RVInstImpl<RVInstType::SLL, 3>;    // sll rd, rs1, rs2
+using RVSlt = RVInstImpl<RVInstType::SLT, 3>;    // slt rd, rs1, rs2
+using RVSltu = RVInstImpl<RVInstType::SLTU, 3>;  // sltu rd, rs1, rs2
+using RVXor = RVInstImpl<RVInstType::XOR, 3>;    // xor rd, rs1, rs2
+using RVSrl = RVInstImpl<RVInstType::SRL, 3>;    // srl rd, rs1, rs2
+using RVSra = RVInstImpl<RVInstType::SRA, 3>;    // sra rd, rs1, rs2
+using RVOr = RVInstImpl<RVInstType::OR, 3>;      // or rd, rs1, rs2
+using RVAnd = RVInstImpl<RVInstType::AND, 3>;    // and rd, rs1, rs2
+using RVAddw = RVInstImpl<RVInstType::ADDW, 3>;  // addw rd, rs1, rs2
+using RVSubw = RVInstImpl<RVInstType::SUBW, 3>;  // subw rd, rs1, rs2
+using RVSllw = RVInstImpl<RVInstType::SLLW, 3>;  // sllw rd, rs1, rs2
+using RVSrlw = RVInstImpl<RVInstType::SRLW, 3>;  // srlw rd, rs1, rs2
+using RVSraw = RVInstImpl<RVInstType::SRAW, 3>;  // sraw rd, rs1, rs2
+using RVMul = RVInstImpl<RVInstType::MUL, 3>;    // mul rd, rs1, rs2
+using RVMulh = RVInstImpl<RVInstType::MULH, 3>;  // mulh rd, rs1, rs2
+using RVMulw = RVInstImpl<RVInstType::MULW, 3>;  // mulw rd, rs1, rs2
+using RVDiv = RVInstImpl<RVInstType::DIV, 3>;    // div rd, rs1, rs2
+using RVDivw = RVInstImpl<RVInstType::DIVW, 3>;  // divw rd, rs1, rs2
+using RVRem = RVInstImpl<RVInstType::REM, 3>;    // rem rd, rs1, rs2
+using RVRemw = RVInstImpl<RVInstType::REMW, 3>;  // remw rd, rs1, rs2
 
 // I-type (3 operands: rd, rs1, imm)
-using RVAddi  = RVInstImpl<RVInstType::ADDI, 3>;  // addi rd, rs1, imm
-using RVSlti  = RVInstImpl<RVInstType::SLTI, 3>;  // slti rd, rs1, imm
-using RVSltiu = RVInstImpl<RVInstType::SLTIU, 3>; // sltiu rd, rs1, imm
-using RVXori  = RVInstImpl<RVInstType::XORI, 3>;  // xori rd, rs1, imm
-using RVOri   = RVInstImpl<RVInstType::ORI, 3>;   // ori rd, rs1, imm
-using RVAndi  = RVInstImpl<RVInstType::ANDI, 3>;  // andi rd, rs1, imm
-using RVSlli  = RVInstImpl<RVInstType::SLLI, 3>;  // slli rd, rs1, shamt
-using RVSrli  = RVInstImpl<RVInstType::SRLI, 3>;  // srli rd, rs1, shamt
-using RVSrai  = RVInstImpl<RVInstType::SRAI, 3>;  // srai rd, rs1, shamt
-using RVAddiw = RVInstImpl<RVInstType::ADDIW, 3>; // addiw rd, rs1, imm
-using RVSlliw = RVInstImpl<RVInstType::SLLIW, 3>; // slliw rd, rs1, shamt
-using RVSraiw = RVInstImpl<RVInstType::SRAIW, 3>; // sraiw rd, rs1, shamt
-using RVSrliw = RVInstImpl<RVInstType::SRLIW, 3>; // srliw rd, rs1, shamt
+using RVAddi = RVInstImpl<RVInstType::ADDI, 3>;    // addi rd, rs1, imm
+using RVSlti = RVInstImpl<RVInstType::SLTI, 3>;    // slti rd, rs1, imm
+using RVSltiu = RVInstImpl<RVInstType::SLTIU, 3>;  // sltiu rd, rs1, imm
+using RVXori = RVInstImpl<RVInstType::XORI, 3>;    // xori rd, rs1, imm
+using RVOri = RVInstImpl<RVInstType::ORI, 3>;      // ori rd, rs1, imm
+using RVAndi = RVInstImpl<RVInstType::ANDI, 3>;    // andi rd, rs1, imm
+using RVSlli = RVInstImpl<RVInstType::SLLI, 3>;    // slli rd, rs1, shamt
+using RVSrli = RVInstImpl<RVInstType::SRLI, 3>;    // srli rd, rs1, shamt
+using RVSrai = RVInstImpl<RVInstType::SRAI, 3>;    // srai rd, rs1, shamt
+using RVAddiw = RVInstImpl<RVInstType::ADDIW, 3>;  // addiw rd, rs1, imm
+using RVSlliw = RVInstImpl<RVInstType::SLLIW, 3>;  // slliw rd, rs1, shamt
+using RVSraiw = RVInstImpl<RVInstType::SRAIW, 3>;  // sraiw rd, rs1, shamt
+using RVSrliw = RVInstImpl<RVInstType::SRLIW, 3>;  // srliw rd, rs1, shamt
 
 // Load instructions (3 operands: rd, offset(rs1))
-using RVLw    = RVInstImpl<RVInstType::LW, 3>;    // lw rd, offset(rs1)
-using RVLh    = RVInstImpl<RVInstType::LH, 3>;    // lh rd, offset(rs1)
-using RVLb    = RVInstImpl<RVInstType::LB, 3>;    // lb rd, offset(rs1)
-using RVLhu   = RVInstImpl<RVInstType::LHU, 3>;   // lhu rd, offset(rs1)
-using RVLbu   = RVInstImpl<RVInstType::LBU, 3>;   // lbu rd, offset(rs1)
-using RVLd    = RVInstImpl<RVInstType::LD, 3>;    // ld rd, offset(rs1)
-using RVJalr  = RVInstImpl<RVInstType::JALR, 3>;  // jalr rd, rs1, imm (通常imm=0)
-using RVLi    = RVInstImpl<RVInstType::LI, 2>;    // li rd, imm (伪指令)
-using RVMv    = RVInstImpl<RVInstType::MV, 2>;    // mv rd, rs1 (伪指令: addi rd, rs1, 0)
-using RVSext_w= RVInstImpl<RVInstType::SEXT_W, 2>; // sext.w rd, rs1 (伪指令)
+using RVLw = RVInstImpl<RVInstType::LW, 3>;          // lw rd, offset(rs1)
+using RVLh = RVInstImpl<RVInstType::LH, 3>;          // lh rd, offset(rs1)
+using RVLb = RVInstImpl<RVInstType::LB, 3>;          // lb rd, offset(rs1)
+using RVLhu = RVInstImpl<RVInstType::LHU, 3>;        // lhu rd, offset(rs1)
+using RVLbu = RVInstImpl<RVInstType::LBU, 3>;        // lbu rd, offset(rs1)
+using RVLd = RVInstImpl<RVInstType::LD, 3>;          // ld rd, offset(rs1)
+using RVJalr = RVInstImpl<RVInstType::JALR, 3>;      // jalr rd, rs1, imm (通常imm=0)
+using RVLi = RVInstImpl<RVInstType::LI, 2>;          // li rd, imm (伪指令)
+using RVMv = RVInstImpl<RVInstType::MV, 2>;          // mv rd, rs1 (伪指令: addi rd, rs1, 0)
+using RVSext_w = RVInstImpl<RVInstType::SEXT_W, 2>;  // sext.w rd, rs1 (伪指令)
 
 // S-type (3 operands: rs2, offset(rs1))
-using RVSw    = RVInstImpl<RVInstType::SW, 3>;    // sw rs2, offset(rs1)
-using RVSh    = RVInstImpl<RVInstType::SH, 3>;    // sh rs2, offset(rs1)
-using RVSb    = RVInstImpl<RVInstType::SB, 3>;    // sb rs2, offset(rs1)
-using RVSd    = RVInstImpl<RVInstType::SD, 3>;    // sd rs2, offset(rs1)
-using RVFsw   = RVInstImpl<RVInstType::FSW, 3>;   // fsw fs2, offset(rs1)
-using RVFsd   = RVInstImpl<RVInstType::FSD, 3>;   // fsd fs2, offset(rs1)
+using RVSw = RVInstImpl<RVInstType::SW, 3>;    // sw rs2, offset(rs1)
+using RVSh = RVInstImpl<RVInstType::SH, 3>;    // sh rs2, offset(rs1)
+using RVSb = RVInstImpl<RVInstType::SB, 3>;    // sb rs2, offset(rs1)
+using RVSd = RVInstImpl<RVInstType::SD, 3>;    // sd rs2, offset(rs1)
+using RVFsw = RVInstImpl<RVInstType::FSW, 3>;  // fsw fs2, offset(rs1)
+using RVFsd = RVInstImpl<RVInstType::FSD, 3>;  // fsd fs2, offset(rs1)
 
 // B-type (3 operands: rs1, rs2, offset)
-using RVBeq   = RVInstImpl<RVInstType::BEQ, 3>;   // beq rs1, rs2, offset
-using RVBne   = RVInstImpl<RVInstType::BNE, 3>;   // bne rs1, rs2, offset
-using RVBlt   = RVInstImpl<RVInstType::BLT, 3>;   // blt rs1, rs2, offset
-using RVBge   = RVInstImpl<RVInstType::BGE, 3>;   // bge rs1, rs2, offset
-using RVBltu  = RVInstImpl<RVInstType::BLTU, 3>;  // bltu rs1, rs2, offset
-using RVBgeu  = RVInstImpl<RVInstType::BGEU, 3>;  // bgeu rs1, rs2, offset
+using RVBeq = RVInstImpl<RVInstType::BEQ, 3>;    // beq rs1, rs2, offset
+using RVBne = RVInstImpl<RVInstType::BNE, 3>;    // bne rs1, rs2, offset
+using RVBlt = RVInstImpl<RVInstType::BLT, 3>;    // blt rs1, rs2, offset
+using RVBge = RVInstImpl<RVInstType::BGE, 3>;    // bge rs1, rs2, offset
+using RVBltu = RVInstImpl<RVInstType::BLTU, 3>;  // bltu rs1, rs2, offset
+using RVBgeu = RVInstImpl<RVInstType::BGEU, 3>;  // bgeu rs1, rs2, offset
 
 // U-type (2 operands: rd, imm)
-using RVLui   = RVInstImpl<RVInstType::LUI, 2>;   // lui rd, imm
-using RVAuipc = RVInstImpl<RVInstType::AUIPC, 2>; // auipc rd, imm
+using RVLui = RVInstImpl<RVInstType::LUI, 2>;      // lui rd, imm
+using RVAuipc = RVInstImpl<RVInstType::AUIPC, 2>;  // auipc rd, imm
 
 // J-type (varied operands)
-using RVJal   = RVInstImpl<RVInstType::JAL, 2>;   // jal rd, offset
-using RVJ     = RVInstImpl<RVInstType::J, 1>;     // j offset (伪指令: jal x0, offset)
-using RVJr    = RVInstImpl<RVInstType::JR, 1>;    // jr rs1 (伪指令: jalr x0, rs1, 0)
-using RVRet   = RVInstImpl<RVInstType::RET, 0>;   // ret (伪指令: jalr x0, ra, 0)
+using RVJal = RVInstImpl<RVInstType::JAL, 2>;  // jal rd, offset
+using RVJ = RVInstImpl<RVInstType::J, 1>;      // j offset (伪指令: jal x0, offset)
+using RVJr = RVInstImpl<RVInstType::JR, 1>;    // jr rs1 (伪指令: jalr x0, rs1, 0)
+using RVRet = RVInstImpl<RVInstType::RET, 0>;  // ret (伪指令: jalr x0, ra, 0)
 
 // Floating-point instructions
-using RVFadd  = RVInstImpl<RVInstType::FADD, 3>;  // fadd.s fd, fs1, fs2
-using RVFsub  = RVInstImpl<RVInstType::FSUB, 3>;  // fsub.s fd, fs1, fs2
-using RVFmul  = RVInstImpl<RVInstType::FMUL, 3>;  // fmul.s fd, fs1, fs2
-using RVFdiv  = RVInstImpl<RVInstType::FDIV, 3>;  // fdiv.s fd, fs1, fs2
-using RVFeq   = RVInstImpl<RVInstType::FEQ, 3>;   // feq.s rd, fs1, fs2
-using RVFlt   = RVInstImpl<RVInstType::FLT, 3>;   // flt.s rd, fs1, fs2
-using RVFle   = RVInstImpl<RVInstType::FLE, 3>;   // fle.s rd, fs1, fs2
-using RVFmv_s = RVInstImpl<RVInstType::FMV_S, 2>; // fmv.s fd, fs1
-using RVFcvt_s_w = RVInstImpl<RVInstType::FCVT_S_W, 2>; // fcvt.s.w fd, rs1
-using RVFlw   = RVInstImpl<RVInstType::FLW, 3>;   // flw fs1, offset(rs1)
-using RVFld   = RVInstImpl<RVInstType::FLD, 3>;   // fld fs1, offset(rs1)
+using RVFadd = RVInstImpl<RVInstType::FADD, 3>;          // fadd.s fd, fs1, fs2
+using RVFsub = RVInstImpl<RVInstType::FSUB, 3>;          // fsub.s fd, fs1, fs2
+using RVFmul = RVInstImpl<RVInstType::FMUL, 3>;          // fmul.s fd, fs1, fs2
+using RVFdiv = RVInstImpl<RVInstType::FDIV, 3>;          // fdiv.s fd, fs1, fs2
+using RVFeq = RVInstImpl<RVInstType::FEQ, 3>;            // feq.s rd, fs1, fs2
+using RVFlt = RVInstImpl<RVInstType::FLT, 3>;            // flt.s rd, fs1, fs2
+using RVFle = RVInstImpl<RVInstType::FLE, 3>;            // fle.s rd, fs1, fs2
+using RVFmv_s = RVInstImpl<RVInstType::FMV_S, 2>;        // fmv.s fd, fs1
+using RVFcvt_s_w = RVInstImpl<RVInstType::FCVT_S_W, 2>;  // fcvt.s.w fd, rs1
+using RVFlw = RVInstImpl<RVInstType::FLW, 3>;            // flw fs1, offset(rs1)
+using RVFld = RVInstImpl<RVInstType::FLD, 3>;            // fld fs1, offset(rs1)
 
-} // namespace backend::riscv
-
+}  // namespace backend::riscv
 
 #endif
