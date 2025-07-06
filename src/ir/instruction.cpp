@@ -459,6 +459,14 @@ std::shared_ptr<Instruction> Memset::clone() const {
     return Memset::create(nullptr, operands[0], val, size, gen_local_var_name());
 }
 
-std::shared_ptr<Instruction> Phi::clone() const { return Phi::create(nullptr, operands, type, gen_local_var_name()); }
+std::shared_ptr<Instruction> Phi::clone() const {
+    std::vector<std::shared_ptr<Value>> values;
+    std::vector<std::shared_ptr<BasicBlock>> blocks;
+    for (size_t i = 0; i < operands.size(); i += 2) {
+        values.push_back(operands[i]);
+        blocks.push_back(std::dynamic_pointer_cast<BasicBlock>(operands[i + 1]));
+    }
+    return Phi::create(nullptr, values, blocks, type, gen_local_var_name());
+}
 
 }  // namespace ir

@@ -6,7 +6,7 @@
 #include "ir/mod.hpp"
 #include "ir/value.hpp"
 namespace opt::util {
-
+extern void remove_all_operands(std::shared_ptr<ir::User> user);
 extern ir::BasicBlockNode remove_basic_block(const std::shared_ptr<ir::BasicBlock> &);
 extern ir::InstructionNode remove_instruction(const std::shared_ptr<ir::Instruction> &);
 extern void remove_function(ir::Module *, const std::shared_ptr<ir::Function> &);

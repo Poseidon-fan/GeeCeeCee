@@ -1,4 +1,5 @@
 #include "rv_reg_info.hpp"
+
 #include <stdexcept>
 
 namespace backend::riscv::reg_info {
@@ -95,4 +96,4 @@ std::vector<RVRegister::Ptr> get_all_fpu_regs() {
     return fpu_regs;
 }
 
-} // namespace backend::riscv::reg_info 
+}  // namespace backend::riscv::reg_info

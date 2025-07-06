@@ -89,6 +89,7 @@ public:
     void set_arguments(std::vector<std::shared_ptr<Argument>> &&arguments) { this->arguments = arguments; }
     std::list<std::shared_ptr<BasicBlock>> &get_basic_blocks_ref() { return basic_blocks; }
     std::list<std::shared_ptr<BasicBlock>> get_basic_blocks() { return basic_blocks; }
+    BasicBlockNode erase_basic_block(BasicBlockNode pos) { return basic_blocks.erase(pos); }
     [[nodiscard]] bool is_main() const { return name == "@main"; }
     [[nodiscard]] std::shared_ptr<Type> get_return_type() const {
         return std::dynamic_pointer_cast<FunctionType>(type)->get_return_type();

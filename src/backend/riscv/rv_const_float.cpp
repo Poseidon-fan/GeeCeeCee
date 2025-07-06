@@ -1,4 +1,5 @@
 #include "rv_const_float.hpp"
+
 #include <cstring>
 #include <utility>
 
@@ -10,9 +11,7 @@ RVConstFloat::Ptr RVConstFloat::create(float val, std::string name) {
 
 RVConstFloat::RVConstFloat(float val, std::string name) : val(val), name(std::move(name)) {}
 
-std::string RVConstFloat::getName() const {
-    return name;
-}
+std::string RVConstFloat::getName() const { return name; }
 
 std::string RVConstFloat::printAsm() const {
     std::string ret;
@@ -23,4 +22,4 @@ std::string RVConstFloat::printAsm() const {
     return ret;
 }
 
-} // namespace backend::riscv 
+}  // namespace backend::riscv

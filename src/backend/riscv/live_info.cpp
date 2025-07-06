@@ -7,4 +7,4 @@ void LiveInfo::compute_liveness() {
     // 这里提供基本框架，后续可以根据需要完善
 }
 
-} // namespace backend::riscv 
+}  // namespace backend::riscv

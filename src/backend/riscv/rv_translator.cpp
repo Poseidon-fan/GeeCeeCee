@@ -1,11 +1,12 @@
 #include "rv_translator.hpp"
+
 #include "../../ir/instruction.hpp"
 #include "rv_instruction.hpp"
 #include "rv_reg_info.hpp"
 
 namespace backend::riscv {
 
-RVModule::Ptr RVTranslator::translate(ir::Module* ir_module) {
+RVModule::Ptr RVTranslator::translate(ir::Module *ir_module) {
     RVTranslator translator(ir_module);
     return translator.run();
 }
@@ -14,7 +15,7 @@ RVModule::Ptr RVTranslator::run() {
     rv_module = std::make_shared<RVModule>();
 
     // 翻译所有全局变量
-    for (const auto& ir_gv : ir_module->get_global_variables()) {
+    for (const auto &ir_gv : ir_module->get_global_variables()) {
         // 判断是否为零初始化
         bool is_zero = false;
         if (auto ci = std::dynamic_pointer_cast<ir::ConstantInt>(ir_gv->get_init_value())) {
@@ -28,19 +29,19 @@ RVModule::Ptr RVTranslator::run() {
     }
 
     // 翻译所有函数
-    for (auto& ir_func : ir_module->get_functions()) {
+    for (auto &ir_func : ir_module->get_functions()) {
         translate_function(ir_func);
     }
-    
+
     return rv_module;
 }
 
 void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     // 创建RISC-V函数
     current_function = rv_module->new_function(ir_func->get_name());
-    
+
     // 生成基本块标签映射
-    for (auto& ir_bb : ir_func->get_basic_blocks()) {
+    for (auto &ir_bb : ir_func->get_basic_blocks()) {
         bb_to_label[ir_bb.get()] = ir_bb->get_name();
     }
 
@@ -49,7 +50,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     int int_arg_idx = 0;
     int float_arg_idx = 0;
     int stack_offset = 0;
-    for (auto& arg : ir_func->get_arguments_ref()) {
+    for (auto &arg : ir_func->get_arguments_ref()) {
         if (arg->get_type()->is_float_ty()) {
             if (float_arg_idx < 8) {
                 auto freg = allocate_fregister();
@@ -82,13 +83,13 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     }
 
     // 翻译所有基本块
-    for (auto& ir_bb : ir_func->get_basic_blocks()) {
+    for (auto &ir_bb : ir_func->get_basic_blocks()) {
         // Entry block already created, instructions will be added to it.
         if (ir_bb != ir_func->get_basic_blocks().front()) {
             translate_basic_block(ir_bb, current_function);
         } else {
             auto rv_bb = current_function->get_blocks().front();
-            for (auto& ir_inst : ir_bb->get_instructions()) {
+            for (auto &ir_inst : ir_bb->get_instructions()) {
                 translate_instruction(ir_inst, rv_bb);
             }
         }
@@ -97,16 +98,16 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
 
 void RVTranslator::translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVFunction::Ptr rv_func) {
     auto rv_bb = rv_func->new_block(get_label_name(ir_bb));
-    
+
     // 翻译基本块中的所有指令
-    for (auto& ir_inst : ir_bb->get_instructions()) {
+    for (auto &ir_inst : ir_bb->get_instructions()) {
         translate_instruction(ir_inst, rv_bb);
     }
 }
 
 void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_inst, RVBasicBlock::Ptr bb) {
     using InstrType = ir::Instruction::InstructionType;
-    
+
     switch (ir_inst->get_ins_type()) {
         // 二元运算指令
         case InstrType::ADD:
@@ -122,7 +123,7 @@ void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_ins
         case InstrType::ASHR:
             translate_binary_op(ir_inst, bb);
             break;
-            
+
         // 浮点运算指令
         case InstrType::FADD:
         case InstrType::FSUB:
@@ -130,7 +131,7 @@ void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_ins
         case InstrType::FDIV:
             translate_binary_op(ir_inst, bb);
             break;
-            
+
         // 内存操作指令
         case InstrType::LOAD:
             translate_load(std::dynamic_pointer_cast<ir::Load>(ir_inst), bb);
@@ -141,7 +142,7 @@ void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_ins
         case InstrType::ALLOCA:
             translate_alloca(std::dynamic_pointer_cast<ir::Alloca>(ir_inst), bb);
             break;
-            
+
         // 比较指令
         case InstrType::ICMP:
             translate_icmp(std::dynamic_pointer_cast<ir::ICmp>(ir_inst), bb);
@@ -149,7 +150,7 @@ void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_ins
         case InstrType::FCMP:
             translate_fcmp(std::dynamic_pointer_cast<ir::FCmp>(ir_inst), bb);
             break;
-            
+
         // 控制流指令
         case InstrType::BR:
             translate_br(std::dynamic_pointer_cast<ir::Br>(ir_inst), bb);
@@ -170,7 +171,7 @@ void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_ins
         case InstrType::SITOFP:
             translate_conversion(ir_inst, bb);
             break;
-            
+
         default:
             fprintf(stderr, "[RVTranslator] 未实现的指令类型: %d\n", static_cast<int>(ir_inst->get_ins_type()));
             break;
@@ -181,10 +182,10 @@ void RVTranslator::translate_binary_op(std::shared_ptr<ir::Instruction> inst, RV
     auto operand1 = get_operand(bb, inst->get_operands_ref().at(0));
     auto operand2 = get_operand(bb, inst->get_operands_ref().at(1));
     auto result = allocate_register();
-    
+
     // 将结果寄存器与IR值关联
     value_to_operand[inst.get()] = result;
-    
+
     using InstrType = ir::Instruction::InstructionType;
     switch (inst->get_ins_type()) {
         case InstrType::ADD:
@@ -242,7 +243,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
     auto addr_op = get_operand(bb, load->get_operands_ref().at(0));
     auto result = allocate_register();
     value_to_operand[load.get()] = result;
-    
+
     if (auto stk_op = std::dynamic_pointer_cast<RVStk>(addr_op)) {
         auto sp = reg_info::get_sp();
         auto offset = RVImmediate::create(stk_op->get_offset());
@@ -335,19 +336,19 @@ void RVTranslator::translate_br(const std::shared_ptr<ir::Br> &br, const RVBasic
     if (br->is_cond_branch()) {
         // 条件跳转
         auto cond = get_operand(bb, br->get_operands_ref().at(0));
-        auto true_label = RVLabel::create(get_label_name(
-            std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref().at(1))));
-        auto false_label = RVLabel::create(get_label_name(
-            std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref().at(2))));
+        auto true_label =
+            RVLabel::create(get_label_name(std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref().at(1))));
+        auto false_label =
+            RVLabel::create(get_label_name(std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref().at(2))));
 
         auto zero = reg_info::get_zero();
         bb->add_inst(RVBne::create(cond, zero, true_label));
         bb->add_inst(RVJ::create(false_label));
-     } else {
-         // 无条件跳转
-         auto target_label = RVLabel::create(get_label_name(
-             std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref().at(0))));
-         bb->add_inst(RVJ::create(target_label));
+    } else {
+        // 无条件跳转
+        auto target_label =
+            RVLabel::create(get_label_name(std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref().at(0))));
+        bb->add_inst(RVJ::create(target_label));
     }
 }
 
@@ -356,7 +357,7 @@ std::shared_ptr<RVOperand> RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::
     if (value_to_operand.find(ir_value.get()) != value_to_operand.end()) {
         return value_to_operand[ir_value.get()];
     }
-    
+
     // 检查是否是常量
     if (auto constant = std::dynamic_pointer_cast<ir::ConstantInt>(ir_value)) {
         auto imm = RVImmediate::create(constant->get_val());
@@ -365,7 +366,7 @@ std::shared_ptr<RVOperand> RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::
         value_to_operand[ir_value.get()] = reg;
         return reg;
     }
-    
+
     if (auto constant = std::dynamic_pointer_cast<ir::ConstantFloat>(ir_value)) {
         auto f_const = rv_module->get_or_create_float_const(constant->get_val());
         auto label_name = f_const->getName();
@@ -425,9 +426,7 @@ std::shared_ptr<RVVirtualRegister> RVTranslator::allocate_virtual_register(RVVir
     return RVVirtualRegister::create(index, reg_type, current_function);
 }
 
-std::string RVTranslator::get_label_name(std::shared_ptr<ir::BasicBlock> bb) {
-    return bb_to_label[bb.get()];
-}
+std::string RVTranslator::get_label_name(std::shared_ptr<ir::BasicBlock> bb) { return bb_to_label[bb.get()]; }
 
 // TODO: 实现其他翻译方法
 void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::Ptr bb) {
@@ -526,7 +525,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
     std::vector<std::shared_ptr<RVOperand>> stack_args;
     // call->get_operands_ref().at(0) 是callee
     for (size_t i = 1; i < call->get_operands_ref().size(); ++i) {
-        auto& arg = call->get_operands_ref()[i];
+        auto &arg = call->get_operands_ref()[i];
         if (arg->get_type()->is_float_ty()) {
             if (float_arg_idx < 8) {
                 auto freg = reg_info::get_float_arg_reg(float_arg_idx);
@@ -549,7 +548,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
     }
     // 2. 栈上传递超出参数
     int stack_offset = 0;
-    for (auto& arg : stack_args) {
+    for (auto &arg : stack_args) {
         bb->add_inst(RVSw::create(arg, RVImmediate::create(stack_offset), reg_info::get_sp()));
         stack_offset += 4;
     }
@@ -570,7 +569,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
     }
     // 其它类型参数暂不支持
     for (size_t i = 1; i < call->get_operands_ref().size(); ++i) {
-        auto& arg = call->get_operands_ref()[i];
+        auto &arg = call->get_operands_ref()[i];
         if (!arg->get_type()->is_float_ty() && !arg->get_type()->is_integer_ty()) {
             fprintf(stderr, "[RVTranslator] call参数类型暂不支持\n");
         }
@@ -586,7 +585,7 @@ void RVTranslator::translate_alloca(std::shared_ptr<ir::Alloca> alloca, RVBasicB
         if (ref_ty->is_array_ty()) {
             // 递归计算数组总大小
             auto arr_ty = std::dynamic_pointer_cast<ir::ArrayType>(ref_ty);
-            size = arr_ty->get_size() * 4; // 假设元素为4字节
+            size = arr_ty->get_size() * 4;  // 假设元素为4字节
         } else {
             size = 4;
         }
@@ -609,7 +608,7 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
         auto idx = get_operand(bb, gep->get_operands_ref()[i]);
         // 假设每级偏移为4字节，可根据类型递归完善
         auto tmp = allocate_register();
-        bb->add_inst(RVSlli::create(tmp, idx, RVImmediate::create(2))); // idx * 4
+        bb->add_inst(RVSlli::create(tmp, idx, RVImmediate::create(2)));  // idx * 4
         auto sum = allocate_register();
         bb->add_inst(RVAdd::create(sum, addr, tmp));
         addr = sum;
@@ -646,4 +645,4 @@ void RVTranslator::translate_conversion(std::shared_ptr<ir::Instruction> inst, R
     }
 }
 
-} // namespace backend::riscv 
+}  // namespace backend::riscv

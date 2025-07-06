@@ -50,8 +50,7 @@ inline int run(const Config &config) {
     opt::pass::DominanceAnalyzation().run(module);
     opt::pass::ConstFold().run(module);
     opt::pass::Mem2Reg().run(module);
-    opt::pass::DeadCodeElimination().run(module);
-    //    opt::pass::FunctionInlining().run(module);
+    opt::pass::FunctionInlining().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());

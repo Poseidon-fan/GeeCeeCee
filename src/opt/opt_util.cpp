@@ -9,6 +9,13 @@
 #include "log.hpp"
 
 namespace opt::util {
+void remove_all_operands(std::shared_ptr<ir::User> user) {
+    for (auto &operand : user->get_operands_ref()) {
+        operand->remove_user(user);
+    }
+    user->get_operands_ref().clear();
+}
+
 void remove_value(const std::shared_ptr<ir::Value> &value) {
     // remove from all users' operands
     for (const auto &weak_user : value->get_users_ref()) {
@@ -23,12 +30,7 @@ void remove_value(const std::shared_ptr<ir::Value> &value) {
 
     // if value is a user, remove from all operands' users
     if (auto user = std::dynamic_pointer_cast<ir::User>(value)) {
-        for (auto &operand : user->get_operands_ref()) {
-            if (operand) {
-                operand->remove_user(user);
-            }
-        }
-        user->get_operands_ref().clear();
+        remove_all_operands(user);
     }
 }
 

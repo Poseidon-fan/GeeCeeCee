@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <iostream>
 #include <list>
 #include <memory>
 #include <queue>
@@ -30,6 +31,13 @@ void FunctionInlining::run(ir::Module *module) {
     while (!inline_worklist.empty()) {
         inline_one_function(inline_worklist.front());
         inline_worklist.pop();
+    }
+    // build_call_graph(module);
+    auto functions = module->get_functions();
+    for (const auto &func : functions) {
+        if (!func->is_main() && caller_rel.find(func) == caller_rel.end()) {
+            util::remove_function(module, func);
+        }
     }
 }
 
@@ -100,7 +108,7 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
     auto callee = call->get_function();
     auto ret_type = callee->get_return_type();
 
-    auto next_block = std::make_shared<ir::BasicBlock>(cur_function, "block_next");
+    auto next_block = std::make_shared<ir::BasicBlock>(cur_function, gen_block_name());
     cur_function->add_basic_block(std::next(cur_block->node), next_block);
 
     // split block
@@ -181,7 +189,7 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
                         auto inst = std::dynamic_pointer_cast<ir::Instruction>(usr.lock());
                         inst->get_parent_block().lock()->erase_instruction(inst->node);
                     }
-                    util::remove_instruction(alloca);
+                    util::remove_all_operands(alloca);
                 }
             } else {
                 util::replace_all_uses_with(f_arg, r_arg);
@@ -198,7 +206,7 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
         }
     }
 
-    // Fix: Collect return values and their corresponding blocks for Phi creation
+    // Collect return values and their corresponding blocks for Phi creation
     std::vector<std::shared_ptr<ir::Value>> ret_values;
     std::vector<std::shared_ptr<ir::BasicBlock>> ret_blocks;
 
@@ -215,7 +223,6 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
         util::substitute(ret, br);
     }
 
-    // Fix: Create Phi instruction with proper predecessor mapping
     if (ret_type->is_float_ty() || ret_type->is_integer_ty()) {
         // Create Phi with values and their corresponding blocks using the overloaded create method
         auto phi = ir::Phi::create(next_block, ret_values, ret_blocks, ret_type, gen_local_var_name());
@@ -225,14 +232,13 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
     }
 
     auto copy_function_blocks = function_copy->get_basic_blocks_ref();
-    // Fix: Use a copy to avoid iterator invalidation
     auto blocks_copy = copy_function_blocks;
     for (auto &block : blocks_copy) {
-        util::remove_basic_block(block);
+        block->get_parent_func().lock()->erase_basic_block(block->node);
         cur_function->add_basic_block(next_block->node, block);
         block->set_parent_func(cur_function);
     }
-
+    cur_block->add_instructions({ir::Br::create(cur_block, blocks_copy.front(), gen_local_var_name())});
     util::remove_instruction(call);
 }
 
