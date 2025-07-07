@@ -84,6 +84,7 @@ private:
                                    const std::shared_ptr<RVInstruction> &new_inst);
     void insert_instruction_after(const std::shared_ptr<RVInstruction> &target,
                                   const std::shared_ptr<RVInstruction> &new_inst);
+    void simple_allocate(RVModule &module);
 
     OperandSet simplify_worklist, freeze_worklist, spill_worklist;
     OperandSet spilled_nodes, coalesced_nodes, colored_nodes;

@@ -13,6 +13,8 @@
 
 namespace backend::riscv {
 
+std::shared_ptr<RVFunction> current_function;
+
 void RVRegAllocator::allocate(RVModule &module) {
     // 遍历所有函数，逐个分配寄存器
     for (const auto &kv : module.get_functions()) {
@@ -24,6 +26,7 @@ void RVRegAllocator::allocate(RVModule &module) {
 }
 
 void RVRegAllocator::allocate_function(const std::shared_ptr<RVFunction> &func) {
+    current_function = func;
     // 分别处理整数和浮点寄存器
     current_type = RVRegister::Type::FLOAT;  // 先处理浮点
     while (true) {
@@ -879,14 +882,79 @@ std::vector<std::shared_ptr<RVRegister>> RVRegAllocator::get_call_defs() {
 
 void RVRegAllocator::insert_instruction_before(const std::shared_ptr<RVInstruction> &target,
                                                const std::shared_ptr<RVInstruction> &new_inst) {
-    // 简化实现：暂时不插入指令，因为需要知道指令所在的基本块
-    // 实际实现需要维护指令到基本块的映射
+    // 遍历所有函数的所有基本块，找到包含 target 的基本块
+    for (const auto &block : current_function->get_blocks()) {
+        auto &insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(block->get_insts());
+        auto it = std::find(insts.begin(), insts.end(), target);
+        if (it != insts.end()) {
+            insts.insert(it, new_inst);
+            return;
+        }
+    }
 }
 
 void RVRegAllocator::insert_instruction_after(const std::shared_ptr<RVInstruction> &target,
                                               const std::shared_ptr<RVInstruction> &new_inst) {
-    // 简化实现：暂时不插入指令，因为需要知道指令所在的基本块
-    // 实际实现需要维护指令到基本块的映射
+    for (const auto &block : current_function->get_blocks()) {
+        auto &insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(block->get_insts());
+        auto it = std::find(insts.begin(), insts.end(), target);
+        if (it != insts.end()) {
+            insts.insert(it + 1, new_inst);
+            return;
+        }
+    }
+}
+
+// 简单线性扫描分配器，仅用于debug
+void RVRegAllocator::simple_allocate(RVModule &module) {
+    for (const auto &kv : module.get_functions()) {
+        const auto &func = kv.second;
+        if (func->get_blocks().empty()) continue;
+        int int_reg = 5;   // x5-x31
+        int float_reg = 0; // f0-f31
+        for (const auto &block : func->get_blocks()) {
+            auto &insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(block->get_insts());
+            for (auto &inst : insts) {
+                // 替换定义
+                auto def = inst->get_def();
+                if (def && !def->is_precolored()) {
+                    auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(def);
+                    if (vir_reg) {
+                        if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
+                            auto phy_reg = reg_info::get_cpu_reg(int_reg);
+                            inst->replace_def(phy_reg);
+                            int_reg = (int_reg < 31) ? int_reg + 1 : 5;
+                        } else {
+                            auto phy_reg = reg_info::get_fpu_reg(float_reg);
+                            inst->replace_def(phy_reg);
+                            float_reg = (float_reg < 31) ? float_reg + 1 : 0;
+                        }
+                    }
+                }
+                // 替换操作数
+                std::unordered_map<std::shared_ptr<RVOperand>, std::shared_ptr<RVOperand>> replace_map;
+                for (const auto &operand : inst->get_operands()) {
+                    if (!operand->is_precolored()) {
+                        auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(operand);
+                        if (vir_reg) {
+                            if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
+                                auto phy_reg = reg_info::get_cpu_reg(int_reg);
+                                replace_map[operand] = phy_reg;
+                                int_reg = (int_reg < 31) ? int_reg + 1 : 5;
+                            } else {
+                                auto phy_reg = reg_info::get_fpu_reg(float_reg);
+                                replace_map[operand] = phy_reg;
+                                float_reg = (float_reg < 31) ? float_reg + 1 : 0;
+                            }
+                        }
+                    }
+                }
+                for (const auto &kv : replace_map) {
+                    inst->replace_operand(kv.first, kv.second);
+                }
+            }
+        }
+    }
 }
 
 }  // namespace backend::riscv
