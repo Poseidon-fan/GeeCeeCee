@@ -51,6 +51,7 @@ inline int run(const Config &config) {
     opt::pass::ConstFold().run(module);
     opt::pass::Mem2Reg().run(module);
     opt::pass::FunctionInlining().run(module);
+    opt::pass::GepSplitting().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
