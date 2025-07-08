@@ -288,6 +288,10 @@ public:
                                                                std::string name = "");
 
     std::string to_string() const override;
+    std::vector<std::shared_ptr<Value>> get_indexes() const {
+        return std::vector<std::shared_ptr<Value>>(operands.begin() + 1, operands.end());
+    }
+    std::shared_ptr<Value> base_ptr() const { return operands[0]; }
     std::shared_ptr<Instruction> clone() const override;
 
 private:
