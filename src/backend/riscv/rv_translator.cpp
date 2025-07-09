@@ -248,25 +248,25 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
         auto sp = reg_info::get_sp();
         auto offset = RVImmediate::create(stk_op->get_offset());
         if (load->get_type()->is_integer_ty()) {
-            bb->add_inst(RVLw::create(result, offset, sp));
+            bb->add_inst(RVLw::create(result, sp, offset));  // Fixed order: rd, rs1, offset
         } else if (load->get_type()->is_float_ty()) {
-            bb->add_inst(RVFlw::create(result, offset, sp));
+            bb->add_inst(RVFlw::create(result, sp, offset));
         }
     } else if (auto reg = std::dynamic_pointer_cast<RVRegister>(addr_op)) {
         // 指针寻址，支持GEP等
         auto zero_offset = RVImmediate::create(0);
         if (load->get_type()->is_integer_ty()) {
-            bb->add_inst(RVLw::create(result, zero_offset, reg));
+            bb->add_inst(RVLw::create(result, reg, zero_offset));  // Fixed order: rd, rs1, offset
         } else if (load->get_type()->is_float_ty()) {
-            bb->add_inst(RVFlw::create(result, zero_offset, reg));
+            bb->add_inst(RVFlw::create(result, reg, zero_offset));
         }
     } else {
         // 其它情况
         auto zero_offset = RVImmediate::create(0);
         if (load->get_type()->is_integer_ty()) {
-            bb->add_inst(RVLw::create(result, zero_offset, addr_op));
+            bb->add_inst(RVLw::create(result, addr_op, zero_offset));  // Fixed order: rd, rs1, offset
         } else if (load->get_type()->is_float_ty()) {
-            bb->add_inst(RVFlw::create(result, zero_offset, addr_op));
+            bb->add_inst(RVFlw::create(result, addr_op, zero_offset));
         }
     }
 }
@@ -278,27 +278,27 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
         auto sp = reg_info::get_sp();
         auto offset = RVImmediate::create(stk_op->get_offset());
         if (store->get_operands_ref().at(0)->get_type()->is_integer_ty()) {
-            bb->add_inst(RVSw::create(value_op, offset, sp));
+            bb->add_inst(RVSw::create(sp, value_op, offset));  // Fixed order: rs1, rs2, offset
         } else if (store->get_operands_ref().at(0)->get_type()->is_float_ty()) {
-            bb->add_inst(RVFsw::create(value_op, offset, sp));
+            bb->add_inst(RVFsw::create(sp, value_op, offset));
         } else {
             fprintf(stderr, "[RVTranslator] store类型暂不支持\n");
         }
     } else if (auto reg = std::dynamic_pointer_cast<RVRegister>(addr_op)) {
         auto zero_offset = RVImmediate::create(0);
         if (store->get_operands_ref().at(0)->get_type()->is_integer_ty()) {
-            bb->add_inst(RVSw::create(value_op, zero_offset, reg));
+            bb->add_inst(RVSw::create(reg, value_op, zero_offset));  // Fixed order: rs1, rs2, offset
         } else if (store->get_operands_ref().at(0)->get_type()->is_float_ty()) {
-            bb->add_inst(RVFsw::create(value_op, zero_offset, reg));
+            bb->add_inst(RVFsw::create(reg, value_op, zero_offset));
         } else {
             fprintf(stderr, "[RVTranslator] store类型暂不支持\n");
         }
     } else {
         auto zero_offset = RVImmediate::create(0);
         if (store->get_operands_ref().at(0)->get_type()->is_integer_ty()) {
-            bb->add_inst(RVSw::create(value_op, zero_offset, addr_op));
+            bb->add_inst(RVSw::create(addr_op, value_op, zero_offset));  // Fixed order: rs1, rs2, offset
         } else if (store->get_operands_ref().at(0)->get_type()->is_float_ty()) {
-            bb->add_inst(RVFsw::create(value_op, zero_offset, addr_op));
+            bb->add_inst(RVFsw::create(addr_op, value_op, zero_offset));
         } else {
             fprintf(stderr, "[RVTranslator] store类型暂不支持\n");
         }
@@ -323,7 +323,7 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
     int real_stack_size = (current_function->get_stack_size() + 15) / 16 * 16;
     if (real_stack_size > 0) {
         // restore return address
-        bb->add_inst(RVLw::create(reg_info::get_ra(), RVImmediate::create(real_stack_size - 4), reg_info::get_sp()));
+        bb->add_inst(RVLw::create(reg_info::get_ra(), reg_info::get_sp(), RVImmediate::create(real_stack_size - 4)));
         // restore stack pointer
         bb->add_inst(RVAddi::create(reg_info::get_sp(), reg_info::get_sp(), RVImmediate::create(real_stack_size)));
     }
