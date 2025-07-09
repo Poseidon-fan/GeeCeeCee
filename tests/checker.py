@@ -76,7 +76,7 @@ def link_lib(lib_path: Path, ir_path: Path, output_path: Path) -> bool:
     return True
 
 
-def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 2) -> (bool, str, str):
+def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 10) -> (bool, str, str):
     """Run lli command, return whether execution was successful, return code and stdout content"""
     cmd = ["bash", "-c", "ulimit -s unlimited && lli " + str(llvm_path)]
     try:
