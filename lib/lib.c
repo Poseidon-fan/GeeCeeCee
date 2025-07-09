@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <sys/time.h>
 
-#include "libsysy.h"
+#include "lib.h"
 
 /* Timing attributes */
 struct timeval _sysy_start, _sysy_end;

@@ -13,7 +13,9 @@ RUN apt-get update && apt-get install -y \
     lsb-release \
     build-essential \
     unzip \
-    curl
+    curl \
+    gcc-riscv64-linux-gnu \
+    qemu-user
 
 RUN wget https://apt.llvm.org/llvm-snapshot.gpg.key -O - | gpg --dearmor -o /usr/share/keyrings/llvm.gpg && \
     echo "deb [signed-by=/usr/share/keyrings/llvm.gpg] http://apt.llvm.org/noble/ llvm-toolchain-noble-18 main" \

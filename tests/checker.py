@@ -104,7 +104,7 @@ def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 10) -> (bool, str,
 
 def run_one_function_case(
     compiler_path: Path,
-    lib_path: Path,
+    llvm_lib_path: Path,
     case_dir_path: Path,
 ) -> bool:
     """Run a single test case and return whether it passed"""
@@ -133,7 +133,7 @@ def run_one_function_case(
             return False
 
         # 2. Link libraries
-        if not link_lib(lib_path, compile_llvm_res_path, link_res_path):
+        if not link_lib(llvm_lib_path, compile_llvm_res_path, link_res_path):
             logger.error(f"❌ Case {cur_case_name} Failed")
             return False
 
@@ -177,15 +177,23 @@ def run_one_function_case(
 def check_function(args: argparse.Namespace):
     global cur_case_name
     compiler_path: Path = args.compiler.absolute()
-    lib_path: Path = args.lib.absolute()
+    llvm_lib_path: Path = args.llvm_lib.absolute()
+    riscv_lib_path: Path = args.riscv_lib.absolute()
+    arm_lib_path: Path = args.arm_lib.absolute()
     test_dir_path: Path = args.testdir.absolute()
     case_names: list[str] = args.case
     logger.info("------- Start Function Test -------")
     if not test_dir_path.exists() or not test_dir_path.is_dir():
         logger.error("❌ test dir invalid")
         sys.exit(1)
-    if not lib_path.exists() or not lib_path.is_file():
-        logger.error("❌ lib path invalid")
+    if not llvm_lib_path.exists() or not llvm_lib_path.is_file():
+        logger.error("❌ llvm lib path invalid")
+        sys.exit(1)
+    if not riscv_lib_path.exists() or not riscv_lib_path.is_file():
+        logger.error("❌ riscv lib path invalid")
+        sys.exit(1)
+    if not arm_lib_path.exists() or not arm_lib_path.is_file():
+        logger.error("❌ arm lib path invalid")
         sys.exit(1)
     if not compiler_path.exists() or not compiler_path.is_file():
         logger.error("❌ compiler path invalid")
@@ -207,7 +215,7 @@ def check_function(args: argparse.Namespace):
         case_num = len(case_names)
         for case_name in case_names:
             case_dir_path = test_dir_path / case_name
-            if not run_one_function_case(compiler_path, lib_path, case_dir_path):
+            if not run_one_function_case(compiler_path, llvm_lib_path, case_dir_path):
                 bad_cases.append(case_dir_path.name)
     else:
         # Run all cases
@@ -215,7 +223,7 @@ def check_function(args: argparse.Namespace):
             case_num += 1
 
             # Run single test case
-            if not run_one_function_case(compiler_path, lib_path, case_dir_path):
+            if not run_one_function_case(compiler_path, llvm_lib_path, case_dir_path):
                 bad_cases.append(case_dir_path.name)
 
     if len(bad_cases) > 0:
@@ -235,11 +243,23 @@ def main() -> None:
         "--compiler", "-c", type=Path, default=Path("..") / "build" / "compiler", help="Compiler path"
     )
     function_parser.add_argument(
-        "--lib",
+        "--llvm-lib",
         "-l",
         type=Path,
         default=Path("..") / "lib" / "lib.ll",
         help="LLVM library file path",
+    )
+    function_parser.add_argument(
+        "--riscv-lib",
+        type=Path,
+        default=Path("..") / "lib" / "lib.riscv.a",
+        help="RISC-V library file path",
+    )
+    function_parser.add_argument(
+        "--arm-lib",
+        type=Path,
+        default=Path("..") / "lib" / "lib.arm.a",
+        help="ARM library file path",
     )
     function_parser.add_argument(
         "--testdir",

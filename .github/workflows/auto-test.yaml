@@ -80,4 +80,4 @@ jobs:
         run: |
           cd tests
           chmod +x compiler
-          python3 checker.py function -c ./compiler -l ../lib/lib.ll -t ./SysY-testcase/function
+          python3 checker.py function -c ./compiler -l ../lib/lib.ll --riscv-lib ../lib/lib.riscv.a --arm-lib ../lib/lib.arm.a -t ./SysY-testcase/function
