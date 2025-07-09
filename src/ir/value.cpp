@@ -34,9 +34,8 @@ void Value::remove_user(const std::shared_ptr<User> &user) {
                 users.end());
 }
 
-void Function::add_basic_block(const std::shared_ptr<BasicBlock> &basic_block) {
-    basic_blocks.push_back(basic_block);
-    basic_block->node = std::prev(basic_blocks.end());
+BasicBlockNode Function::add_basic_block(BasicBlockNode pos, const std::shared_ptr<BasicBlock> &basic_block) {
+    return basic_block->node = basic_blocks.insert(pos, basic_block);
 }
 
 void Function::add_basic_blocks(std::list<std::shared_ptr<BasicBlock>> &&basic_blocks_to_add) {
@@ -61,6 +60,10 @@ void BasicBlock::add_instructions(std::list<std::shared_ptr<Instruction>> &&inst
     for (; it != instructions.end(); ++it) {
         (*it)->node = it;
     }
+}
+
+InstructionNode BasicBlock::add_instruction(InstructionNode pos, const std::shared_ptr<Instruction> &ins) {
+    return ins->node = instructions.insert(pos, ins);
 }
 
 using InstructionType = Instruction::InstructionType;

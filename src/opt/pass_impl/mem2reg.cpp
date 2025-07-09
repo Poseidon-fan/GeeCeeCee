@@ -16,8 +16,8 @@ void rename(const std::shared_ptr<ir::BasicBlock> &root,
 void substitute_for_phi(std::shared_ptr<ir::Phi> phi,
                         std::shared_ptr<ir::BasicBlock> basic_block,
                         std::shared_ptr<ir::Value> new_value);
-std::string gen_phi_name();
 void cleanup();
+std::string gen_phi_name();
 
 void Mem2Reg::run(ir::Module *module) {
     logger::INFO("Mem2Reg::run");
@@ -89,7 +89,7 @@ void insert_phi(std::shared_ptr<ir::Alloca> alloca) {
                         dominance_frontier_basic_block, init_values, alloca->get_content_type(), gen_phi_name());
 
                     // add phi to the head of the dominance frontier basic block
-                    dominance_frontier_basic_block->get_instructions_ref().insert(
+                    dominance_frontier_basic_block->add_instruction(
                         dominance_frontier_basic_block->get_instructions_ref().begin(), phi);
 
                     // map phi to alloca
@@ -212,13 +212,14 @@ void rename(const std::shared_ptr<ir::BasicBlock> &root,
     }
 }
 
-static int phi_cnt = 0;
-
-std::string gen_phi_name() { return "%phi_" + std::to_string(phi_cnt++); }
-
 void cleanup() {
     allocas.clear();
     def_basic_blocks.clear();
     phi_to_alloca.clear();
 }
+
+static int phi_cnt = 0;
+
+std::string gen_phi_name() { return "%phi_" + std::to_string(phi_cnt++); }
+
 }  // namespace opt::pass

@@ -85,10 +85,12 @@ protected:
 class Function : public Value {
 public:
     Function(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
-    void add_basic_block(const std::shared_ptr<BasicBlock> &basic_block);
+    BasicBlockNode add_basic_block(BasicBlockNode pos, const std::shared_ptr<BasicBlock> &basic_block);
     void set_arguments(std::vector<std::shared_ptr<Argument>> &&arguments) { this->arguments = arguments; }
     std::list<std::shared_ptr<BasicBlock>> &get_basic_blocks_ref() { return basic_blocks; }
     std::list<std::shared_ptr<BasicBlock>> get_basic_blocks() { return basic_blocks; }
+    BasicBlockNode erase_basic_block(BasicBlockNode pos) { return basic_blocks.erase(pos); }
+    [[nodiscard]] bool is_main() const { return name == "@main"; }
     [[nodiscard]] std::shared_ptr<Type> get_return_type() const {
         return std::dynamic_pointer_cast<FunctionType>(type)->get_return_type();
     }
@@ -102,6 +104,10 @@ public:
         for (auto block : basic_blocks) {
             std::invoke(std::forward<Func>(f), block);
         }
+    }
+    bool has_side_effect() {
+        // TODO: side-effect analysis
+        return true;
     }
 
     std::string to_string() const override;
@@ -128,6 +134,11 @@ public:
         };
         // clang-format on
         return lib_funcs;
+    }
+
+    static bool is_lib(const std::shared_ptr<Function> &func) {
+        auto lib_funcs = get_lib_funcs();
+        return std::find(lib_funcs.begin(), lib_funcs.end(), func) != lib_funcs.end();
     }
 
 private:
@@ -172,9 +183,12 @@ public:
     explicit BasicBlock(const std::shared_ptr<Function> &parent_func, std::string name = "")
         : Value(LabelType::get(), std::move(name)), parent_func(parent_func) {}
     void add_instructions(std::list<std::shared_ptr<Instruction>> &&instructions);
+    InstructionNode add_instruction(InstructionNode pos, const std::shared_ptr<Instruction> &ins);
     std::list<std::shared_ptr<Instruction>> &get_instructions_ref() { return instructions; }
     std::list<std::shared_ptr<Instruction>> get_instructions() { return instructions; }
+    InstructionNode erase_instruction(InstructionNode pos) { return instructions.erase(pos); }
     std::weak_ptr<Function> get_parent_func() const { return parent_func; }
+    void set_parent_func(const std::shared_ptr<Function> &parent_func) { this->parent_func = parent_func; }
 
     // control flow graph
     void set_successors(std::vector<std::weak_ptr<BasicBlock>> &&successors) {
@@ -183,8 +197,15 @@ public:
     std::vector<std::weak_ptr<BasicBlock>> &get_successors_ref() { return successors; }
     std::vector<std::weak_ptr<BasicBlock>> get_successors() { return successors; }
     void remove_successor(const std::shared_ptr<BasicBlock> &successor_to_remove);
+    void clear_successors() { successors.clear(); }
+    void add_successors(const std::vector<std::weak_ptr<BasicBlock>> &successors_to_add) {
+        successors.insert(successors.end(), successors_to_add.begin(), successors_to_add.end());
+    }
     void set_predecessors(std::vector<std::weak_ptr<BasicBlock>> &&predecessors) {
         this->predecessors = std::move(predecessors);
+    }
+    void add_predecessors(const std::vector<std::weak_ptr<BasicBlock>> &predecessors_to_add) {
+        predecessors.insert(predecessors.end(), predecessors_to_add.begin(), predecessors_to_add.end());
     }
     std::vector<std::weak_ptr<BasicBlock>> &get_predecessors_ref() { return predecessors; }
     std::vector<std::weak_ptr<BasicBlock>> get_predecessors() { return predecessors; }
@@ -267,6 +288,11 @@ public:
     friend std::ostream &operator<<(std::ostream &os, const InstructionType &type);
     InstructionType get_ins_type() const { return ins_type; }
     std::weak_ptr<BasicBlock> get_parent_block() const { return parent_block; }
+    bool is_type(InstructionType type) const { return ins_type == type; }
+    void set_parent_block(const std::shared_ptr<BasicBlock> &block) { parent_block = block; }
+
+    // Clone the instruction (without setting parent block)
+    virtual std::shared_ptr<Instruction> clone() const = 0;
 
 public:
     InstructionNode node{};
