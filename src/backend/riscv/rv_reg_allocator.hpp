@@ -21,6 +21,7 @@ class RVRegAllocator {
 public:
     // 主入口：对整个模块分配寄存器
     void allocate(RVModule &module);
+    void simple_allocate(RVModule &module);
 
     // 关键数据结构
     using OperandSet = std::unordered_set<std::shared_ptr<RVOperand>>;

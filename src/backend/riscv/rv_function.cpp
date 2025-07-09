@@ -22,8 +22,15 @@ RVBasicBlock::Ptr RVFunction::new_block(const std::string &name) {
 
 std::string RVFunction::to_string() const {
     std::string ret;
-    ret += ".globl " + name + "\n";
-    ret += name + ":\n";
+    
+    // Remove @ symbol from function name for assembly output
+    std::string asm_name = name;
+    if (!asm_name.empty() && asm_name[0] == '@') {
+        asm_name = asm_name.substr(1);
+    }
+    
+    ret += ".globl " + asm_name + "\n";
+    ret += asm_name + ":\n";
 
     // Prologue
     auto sp = reg_info::get_sp();
