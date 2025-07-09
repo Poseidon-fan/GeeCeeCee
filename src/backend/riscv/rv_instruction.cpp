@@ -69,6 +69,7 @@ const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
     {RVInstType::JAL, "jal"},
     {RVInstType::J, "j"},
     {RVInstType::JR, "jr"},
+    {RVInstType::RET, "ret"},
     {RVInstType::FADD, "fadd.s"},
     {RVInstType::FSUB, "fsub.s"},
     {RVInstType::FMUL, "fmul.s"},
@@ -183,6 +184,11 @@ std::string RVInstruction::to_string() const {
         case RVInstType::J:
         case RVInstType::JR:
             ss << op_str(0);
+            break;
+
+        // RET (no operands)
+        case RVInstType::RET:
+            // RET has no operands, just the instruction name
             break;
 
         // FP
