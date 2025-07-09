@@ -21,6 +21,7 @@ class RVRegAllocator {
 public:
     // 主入口：对整个模块分配寄存器
     void allocate(RVModule &module);
+    void simple_allocate(RVModule &module);
 
     // 关键数据结构
     using OperandSet = std::unordered_set<std::shared_ptr<RVOperand>>;
@@ -84,7 +85,6 @@ private:
                                    const std::shared_ptr<RVInstruction> &new_inst);
     void insert_instruction_after(const std::shared_ptr<RVInstruction> &target,
                                   const std::shared_ptr<RVInstruction> &new_inst);
-    void simple_allocate(RVModule &module);
 
     OperandSet simplify_worklist, freeze_worklist, spill_worklist;
     OperandSet spilled_nodes, coalesced_nodes, colored_nodes;
