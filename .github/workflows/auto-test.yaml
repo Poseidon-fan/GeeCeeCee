@@ -63,6 +63,16 @@ jobs:
           sudo ln -sf /usr/bin/llvm-link-18 /usr/local/bin/llvm-link
           sudo ln -sf /usr/bin/lli-18 /usr/local/bin/lli
 
+      - name: Install riscv-gnu-toolchain
+        run: |
+          sudo apt update
+          sudo apt install -y gcc-riscv64-linux-gnu
+
+      - name: Install qemu
+        run: |
+          sudo apt update
+          sudo apt install -y qemu-user
+
       - name: Download compiler
         uses: actions/download-artifact@v4
         with:
