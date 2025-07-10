@@ -117,6 +117,14 @@ public:
     [[nodiscard]] std::shared_ptr<Type> get_element_type() const { return element_type; }
     [[nodiscard]] int get_size() const { return size; }
     int bits_num() const override { return size * element_type->bits_num(); }
+    [[nodiscard]] std::vector<int> dims() const {
+        if (auto arr_type = std::dynamic_pointer_cast<ArrayType>(element_type)) {
+            auto sub_dims = arr_type->dims();
+            sub_dims.insert(sub_dims.begin(), size);
+            return sub_dims;
+        }
+        return {size};
+    }
 
 private:
     std::shared_ptr<Type> element_type;

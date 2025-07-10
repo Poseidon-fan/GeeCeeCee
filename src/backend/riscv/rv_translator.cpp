@@ -142,6 +142,9 @@ void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_ins
         case InstrType::ALLOCA:
             translate_alloca(std::dynamic_pointer_cast<ir::Alloca>(ir_inst), bb);
             break;
+        case InstrType::MEMSET:
+            translate_memset(std::dynamic_pointer_cast<ir::Memset>(ir_inst), bb);
+            break;
 
         // 比较指令
         case InstrType::ICMP:
@@ -214,6 +217,14 @@ void RVTranslator::translate_binary_op(std::shared_ptr<ir::Instruction> inst, RV
                 bb->add_inst(RVDiv::create(result, operand1, operand2));
             } else {
                 bb->add_inst(RVFdiv::create(result, operand1, operand2));
+            }
+            break;
+        case InstrType::SREM:
+            if (inst->get_type()->is_integer_ty()) {
+                bb->add_inst(RVRem::create(result, operand1, operand2));
+            } else {
+                // 浮点模运算暂不支持，输出错误信息
+                fprintf(stderr, "[RVTranslator] 浮点模运算暂不支持\n");
             }
             break;
         case InstrType::AND:
@@ -360,9 +371,10 @@ std::shared_ptr<RVOperand> RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::
 
     // 检查是否是常量
     if (auto constant = std::dynamic_pointer_cast<ir::ConstantInt>(ir_value)) {
-        auto imm = RVImmediate::create(constant->get_val());
-        // li 伪指令需要一个临时寄存器
         auto reg = allocate_register();
+        auto imm = RVImmediate::create(constant->get_val());
+        // 生成 li 指令加载常量
+        bb->add_inst(RVLi::create(reg, imm));
         value_to_operand[ir_value.get()] = reg;
         return reg;
     }
@@ -440,14 +452,14 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
     switch (cmp_type) {
         case CmpType::EQ: {
             auto tmp = allocate_register();
-            bb->add_inst(RVSub::create(tmp, lhs, rhs));
+            bb->add_inst(RVSubw::create(tmp, lhs, rhs));
             // eq: (lhs == rhs) <=> (lhs - rhs == 0)
-            bb->add_inst(RVSltu::create(result, tmp, RVImmediate::create(1)));
+            bb->add_inst(RVSltiu::create(result, tmp, RVImmediate::create(1)));
             break;
         }
         case CmpType::NE: {
             auto tmp = allocate_register();
-            bb->add_inst(RVSub::create(tmp, lhs, rhs));
+            bb->add_inst(RVSubw::create(tmp, rhs, lhs));
             // ne: (lhs != rhs) <=> (lhs - rhs != 0)
             bb->add_inst(RVSltu::create(result, RVImmediate::create(0), tmp));
             break;
@@ -599,23 +611,79 @@ void RVTranslator::translate_alloca(std::shared_ptr<ir::Alloca> alloca, RVBasicB
 
 // GEP指令翻译：支持指针+多级偏移寻址
 void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasicBlock::Ptr bb) {
-    // GEP: base + idx0 * scale0 + idx1 * scale1 + ...
-    auto base = get_operand(bb, gep->get_operands_ref().at(0));
+    // LLVM GEP: base + idx0 * scale0 + idx1 * scale1 + ...
+    // base_ptr()指向数组变量
+    auto base = get_operand(bb, gep->base_ptr());
     auto result = allocate_register();
     std::shared_ptr<RVOperand> addr = base;
-    int total_offset = 0;
-    for (size_t i = 1; i < gep->get_operands_ref().size(); ++i) {
-        auto idx = get_operand(bb, gep->get_operands_ref()[i]);
-        // 假设每级偏移为4字节，可根据类型递归完善
-        auto tmp = allocate_register();
-        bb->add_inst(RVSlli::create(tmp, idx, RVImmediate::create(2)));  // idx * 4
-        auto sum = allocate_register();
-        bb->add_inst(RVAdd::create(sum, addr, tmp));
-        addr = sum;
+    // get_indexes()第一个元素是0，后面才是各维下标
+    const auto &indexes = gep->get_indexes();
+    int n = indexes.size();
+    if (n <= 1) {
+        // 只有0，无偏移
+        bb->add_inst(RVMv::create(result, addr));
+        value_to_operand[gep.get()] = result;
+        return;
     }
-    // 若有常量偏移可直接加
-    // 结果寄存器
-    bb->add_inst(RVMv::create(result, addr));
+    // 获取数组类型信息
+    auto type = gep->base_ptr()->get_type();
+    // 如果是指针类型，取其指向的类型
+    if (type->is_pointer_ty()) {
+        type = std::dynamic_pointer_cast<ir::PointerType>(type)->get_reference_type();
+    }
+    // dims() 只能在ArrayType上调用
+    std::vector<int> dim_sizes;
+    if (type->is_array_ty()) {
+        dim_sizes = std::dynamic_pointer_cast<ir::ArrayType>(type)->dims();
+        // 递归到最底层元素类型
+        while (type->is_array_ty()) {
+            type = std::dynamic_pointer_cast<ir::ArrayType>(type)->get_element_type();
+        }
+    }
+    // 元素类型的字节数
+    int elem_bytes = type->bits_num() / 8;
+    // 计算每一维的跨度
+    std::vector<int> strides(dim_sizes.size(), 1);
+    for (int i = dim_sizes.size() - 2; i >= 0; --i) {
+        strides[i] = strides[i + 1] * dim_sizes[i + 1];
+    }
+    // 计算偏移
+    auto offset = allocate_register();
+    bb->add_inst(RVLi::create(offset, RVImmediate::create(0)));
+    for (int i = 1; i < n; ++i) {
+        auto idx = get_operand(bb, indexes[i]);
+        int stride_val = 1;
+        if ((i - 1) < (int)strides.size()) {
+            stride_val = strides[i - 1];
+        }
+        auto tmp = allocate_register();
+        if (stride_val != 1) {
+            auto stride_imm = RVImmediate::create(stride_val);
+            bb->add_inst(RVMul::create(tmp, idx, stride_imm));
+        } else {
+            tmp = idx;
+        }
+        auto sum = allocate_register();
+        bb->add_inst(RVAdd::create(sum, offset, tmp));
+        offset = sum;
+    }
+    // 乘以元素字节数
+    if (elem_bytes != 1) {
+        auto tmp_bytes = allocate_register();
+        int shift = 0;
+        int t = elem_bytes;
+        while ((t & 1) == 0) { ++shift; t >>= 1; }
+        if ((1 << shift) == elem_bytes) {
+            bb->add_inst(RVSlli::create(tmp_bytes, offset, RVImmediate::create(shift)));
+        } else {
+            bb->add_inst(RVMul::create(tmp_bytes, offset, RVImmediate::create(elem_bytes)));
+        }
+        offset = tmp_bytes;
+    }
+    // addr + offset
+    auto final_addr = allocate_register();
+    bb->add_inst(RVAdd::create(final_addr, addr, offset));
+    bb->add_inst(RVMv::create(result, final_addr));
     value_to_operand[gep.get()] = result;
 }
 
@@ -642,6 +710,22 @@ void RVTranslator::translate_conversion(std::shared_ptr<ir::Instruction> inst, R
         default:
             fprintf(stderr, "[RVTranslator] 未实现的类型转换指令: %d\n", static_cast<int>(inst->get_ins_type()));
             break;
+    }
+}
+
+void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicBlock::Ptr bb) {
+    // 只考虑局部变量（栈上分配）
+    auto base = get_operand(bb, memset->get_operands_ref().at(0)); // 地址
+    const int size = memset->get_size(); // 字节数
+    const int val = memset->get_val();   // 只考虑val=0
+    if (val != 0) {
+        fprintf(stderr, "[RVTranslator] 只支持memset为0的情况\n");
+        return;
+    }
+    // 生成循环，每4字节清零
+    for (int offset = 0; offset < size; offset += 4) {
+        auto off_imm = RVImmediate::create(offset);
+        bb->add_inst(RVSw::create(base, reg_info::get_zero(), off_imm));
     }
 }
 

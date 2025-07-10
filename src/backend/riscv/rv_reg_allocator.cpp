@@ -910,8 +910,12 @@ void RVRegAllocator::simple_allocate(RVModule &module) {
     for (const auto &kv : module.get_functions()) {
         const auto &func = kv.second;
         if (func->get_blocks().empty()) continue;
+        
+        // 维护虚拟寄存器到物理寄存器的映射
+        std::unordered_map<std::shared_ptr<RVVirtualRegister>, std::shared_ptr<RVRegister>> vir_to_phy;
         int int_reg = 5;   // x5-x31
         int float_reg = 0; // f0-f31
+        
         for (const auto &block : func->get_blocks()) {
             auto &insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(block->get_insts());
             for (auto &inst : insts) {
@@ -920,32 +924,45 @@ void RVRegAllocator::simple_allocate(RVModule &module) {
                 if (def && !def->is_precolored()) {
                     auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(def);
                     if (vir_reg) {
-                        if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
-                            auto phy_reg = reg_info::get_cpu_reg(int_reg);
-                            inst->replace_def(phy_reg);
-                            int_reg = (int_reg < 31) ? int_reg + 1 : 5;
+                        std::shared_ptr<RVRegister> phy_reg;
+                        if (vir_to_phy.find(vir_reg) == vir_to_phy.end()) {
+                            // 为新的虚拟寄存器分配物理寄存器
+                            if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
+                                phy_reg = reg_info::get_cpu_reg(int_reg);
+                                int_reg = (int_reg < 31) ? int_reg + 1 : 5;
+                            } else {
+                                phy_reg = reg_info::get_fpu_reg(float_reg);
+                                float_reg = (float_reg < 31) ? float_reg + 1 : 0;
+                            }
+                            vir_to_phy[vir_reg] = phy_reg;
                         } else {
-                            auto phy_reg = reg_info::get_fpu_reg(float_reg);
-                            inst->replace_def(phy_reg);
-                            float_reg = (float_reg < 31) ? float_reg + 1 : 0;
+                            phy_reg = vir_to_phy[vir_reg];
                         }
+                        inst->replace_def(phy_reg);
                     }
                 }
+                
                 // 替换操作数
                 std::unordered_map<std::shared_ptr<RVOperand>, std::shared_ptr<RVOperand>> replace_map;
                 for (const auto &operand : inst->get_operands()) {
                     if (!operand->is_precolored()) {
                         auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(operand);
                         if (vir_reg) {
-                            if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
-                                auto phy_reg = reg_info::get_cpu_reg(int_reg);
-                                replace_map[operand] = phy_reg;
-                                int_reg = (int_reg < 31) ? int_reg + 1 : 5;
+                            std::shared_ptr<RVRegister> phy_reg;
+                            if (vir_to_phy.find(vir_reg) == vir_to_phy.end()) {
+                                // 为新的虚拟寄存器分配物理寄存器
+                                if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
+                                    phy_reg = reg_info::get_cpu_reg(int_reg);
+                                    int_reg = (int_reg < 31) ? int_reg + 1 : 5;
+                                } else {
+                                    phy_reg = reg_info::get_fpu_reg(float_reg);
+                                    float_reg = (float_reg < 31) ? float_reg + 1 : 0;
+                                }
+                                vir_to_phy[vir_reg] = phy_reg;
                             } else {
-                                auto phy_reg = reg_info::get_fpu_reg(float_reg);
-                                replace_map[operand] = phy_reg;
-                                float_reg = (float_reg < 31) ? float_reg + 1 : 0;
+                                phy_reg = vir_to_phy[vir_reg];
                             }
+                            replace_map[operand] = phy_reg;
                         }
                     }
                 }

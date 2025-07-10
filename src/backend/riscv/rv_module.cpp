@@ -45,6 +45,12 @@ std::string RVModule::emit() const {
     output += ".text\n";
     output += ".global _start\n\n";
 
+    // 生成_start标签实现
+    output += "_start:\n";
+    output += "\tcall main\n";
+    output += "\tli a7, 10\n";
+    output += "\tecall\n\n";
+
     // 生成所有函数
     for (const auto &[name, func] : functions) {
         output += func->to_string();

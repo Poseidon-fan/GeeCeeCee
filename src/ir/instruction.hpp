@@ -310,6 +310,8 @@ public:
                                                         std::string name = "");
     std::string to_string() const override;
     std::shared_ptr<Instruction> clone() const override;
+    int get_val() const { return val; }
+    int get_size() const { return size; }
 
 private:
     explicit Memset(const std::shared_ptr<BasicBlock> &parent_block, int val, int size, std::string name = "")

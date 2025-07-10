@@ -42,6 +42,7 @@ private:
     void translate_alloca(std::shared_ptr<ir::Alloca> alloca, RVBasicBlock::Ptr bb);
     void translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasicBlock::Ptr bb);
     void translate_conversion(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicBlock::Ptr bb);
 
 private:
     ir::Module *ir_module;
