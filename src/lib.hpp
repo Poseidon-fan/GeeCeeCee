@@ -60,26 +60,26 @@ inline int run(const Config &config) {
     }
 
     // RISC-V backend translation and code generation
-    if (config.assembly) {
-        logger::INFO("Starting RISC-V backend translation...");
-        // Translate IR to RISC-V
-        auto rv_module = backend::riscv::RVTranslator::translate(module);
-        logger::INFO("RISC-V translation completed");
-
-        // Perform register allocation (use simple allocator for now)
-        logger::INFO("Starting register allocation...");
-        backend::riscv::RVRegAllocator allocator;
-        // allocator.allocate(*rv_module);  // Complex allocator - temporarily disabled
-        allocator.simple_allocate(*rv_module);  // Use simple allocator for testing
-        logger::INFO("Register allocation completed");
-
-        // Generate and write assembly output
-        logger::INFO("Generating assembly output...");
-        std::ofstream asm_file(config.asm_path());
-        asm_file << rv_module->emit();
-        asm_file.close();
-        logger::INFO("Assembly output written to ", config.asm_path());
-    }
+    // if (config.assembly) {
+    //     logger::INFO("Starting RISC-V backend translation...");
+    //     // Translate IR to RISC-V
+    //     auto rv_module = backend::riscv::RVTranslator::translate(module);
+    //     logger::INFO("RISC-V translation completed");
+    //
+    //     // Perform register allocation (use simple allocator for now)
+    //     logger::INFO("Starting register allocation...");
+    //     backend::riscv::RVRegAllocator allocator;
+    //     // allocator.allocate(*rv_module);  // Complex allocator - temporarily disabled
+    //     allocator.simple_allocate(*rv_module);  // Use simple allocator for testing
+    //     logger::INFO("Register allocation completed");
+    //
+    //     // Generate and write assembly output
+    //     logger::INFO("Generating assembly output...");
+    //     std::ofstream asm_file(config.asm_path());
+    //     asm_file << rv_module->emit();
+    //     asm_file.close();
+    //     logger::INFO("Assembly output written to ", config.asm_path());
+    // }
 
     delete module;
     return 0;
