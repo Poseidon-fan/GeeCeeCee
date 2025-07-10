@@ -54,30 +54,37 @@ def compile_source_code(
     if opt_level > 0:
         # TODO add option here
         pass
-    result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
-    if result.returncode != 0:
-        logger.error(
-            f"  -> Case {cur_case_name} compilation failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}"
-        )
+    try:
+        result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=30)
+        if result.returncode != 0:
+            logger.error(
+                f"  -> Case {cur_case_name} compilation failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}"
+            )
+            return False
+        logger.info("  -> Compilation successful")
+        return True
+    except subprocess.TimeoutExpired:
+        logger.error(f"  -> Case {cur_case_name} compilation timeout! (>30s)")
         return False
-    logger.info("  -> Compilation successful")
-    return True
+    except Exception as e:
+        logger.error(f"  -> Case {cur_case_name} compilation failed! err: {e}")
+        return False
 
 
-def link_lib(lib_path: Path, ir_path: Path, output_path: Path) -> bool:
+def link_llvm_lib(lib_path: Path, ir_path: Path, output_path: Path) -> bool:
     """Link LLVM IR with standard library"""
-    logger.info("  -> Linking libraries")
+    logger.info("  -> Linking llvm libraries")
     cmd = ["llvm-link", str(lib_path), str(ir_path), "-S", "-o", str(output_path)]
     result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
     if result.returncode != 0:
         logger.error(f"  -> Case {cur_case_name} link failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}")
         return False
-    logger.info("  -> Linking successful")
+    logger.info("  -> Linking llvm successful")
     return True
 
 
-def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 10) -> (bool, str, str):
-    """Run lli command, return whether execution was successful, return code and stdout content"""
+def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 10) -> tuple[bool, str, str]:
+    """运行 lli 命令，返回执行是否成功、返回码和标准输出内容"""
     cmd = ["bash", "-c", "ulimit -s unlimited && lli " + str(llvm_path)]
     try:
         if stdin_path.exists():
@@ -102,16 +109,51 @@ def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 10) -> (bool, str,
         return False, "", ""
 
 
+def link_riscv_lib(lib_path: Path, asm_path: Path, output_path: Path) -> bool:
+    """Link riscv assembly code with standard library"""
+    logger.info("  -> Linking riscv libraries")
+    cmd = ["riscv64-linux-gnu-gcc", "-march=rv64gc", "-mabi=lp64d", "-static", "-o", str(output_path), str(asm_path)]
+    result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
+    if result.returncode != 0:
+        logger.error(f"  -> Case {cur_case_name} link failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}")
+        return False
+    logger.info("  -> Linking riscv successful")
+    return True
+
+
+def run_riscv_asm(bin_path: Path, stdin_path: Path, timeout: int = 10) -> tuple[bool, str, str]:
+    """Run riscv assembly code"""
+    cmd = ["qemu-riscv64", str(bin_path)]
+    try:
+        if stdin_path.exists():
+            with open(stdin_path, encoding="utf-8") as f_in:
+                result = subprocess.run(
+                    cmd, stdin=f_in, text=True, capture_output=True, check=False, encoding="utf-8", timeout=timeout
+                )
+        else:
+            result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=timeout)
+        return True, str(result.returncode), result.stdout
+    except subprocess.TimeoutExpired:
+        logger.error(f"Case {cur_case_name} riscv timeout! (>{timeout}s)")
+        return False, "timeout", ""
+    except Exception as e:
+        logger.error(f"Case {cur_case_name} riscv failed! err: {e}")
+        return False, "", ""
+
+
 def run_one_function_case(
     compiler_path: Path,
     llvm_lib_path: Path,
+    riscv_lib_path: Path,
     case_dir_path: Path,
 ) -> bool:
     """Run a single test case and return whether it passed"""
     global cur_case_name
     cur_case_name = case_dir_path.name
     compile_llvm_res_path = Path.cwd() / "compile_res.ll"
-    link_res_path = Path.cwd() / "link_res.ll"
+    compile_riscv_res_path = Path.cwd() / "compile_res.s"
+    link_llvm_res_path = Path.cwd() / "link_llvm_res.ll"
+    link_riscv_res_path = Path.cwd() / "link_riscv_res.bin"
 
     logger.info(f"  -> case {cur_case_name} check start")
 
@@ -133,12 +175,12 @@ def run_one_function_case(
             return False
 
         # 2. Link libraries
-        if not link_lib(llvm_lib_path, compile_llvm_res_path, link_res_path):
+        if not link_llvm_lib(llvm_lib_path, compile_llvm_res_path, link_llvm_res_path):
             logger.error(f"❌ Case {cur_case_name} Failed")
             return False
 
         # 3. Run lli
-        ok, ret_code, stdout = run_lli(link_res_path, case_dir_path / "in")
+        ok, ret_code, stdout = run_lli(link_llvm_res_path, case_dir_path / "in")
         if not ok:
             logger.error(f"❌ Case {cur_case_name} Failed")
             return False
@@ -163,6 +205,27 @@ def run_one_function_case(
             logger.error(f"❌ Case {cur_case_name} Failed")
             return False
 
+        # # 6. link riscv assembly code
+        # if not link_riscv_lib(riscv_lib_path, compile_riscv_res_path, link_riscv_res_path):
+        #     logger.error(f"❌ Case {cur_case_name} Failed")
+        #     return False
+
+        # # 7. run riscv assembly code
+        # ok, ret_code, stdout = run_riscv_asm(link_riscv_res_path, case_dir_path / "in")
+        # if not ok:
+        #     logger.error(f"❌ Case {cur_case_name} Failed")
+        #     return False
+
+        # # 8. compare riscv and lli results
+        # if ret_code != expected_return_code or stdout != expected_stdout:
+        #     logger.error(f"Case {cur_case_name} riscv res not match.")
+        #     if ret_code != expected_return_code:
+        #         logger.error(f"Expected return code: {expected_return_code}, but got {ret_code}")
+        #     if stdout != expected_stdout:
+        #         logger.error(f"Expected stdout: {expected_stdout}, but got {stdout}")
+        #     logger.error(f"❌ Case {cur_case_name} Failed")
+        #     return False
+
         logger.info(f"✅ Case {cur_case_name} passed")
         return True
 
@@ -170,8 +233,12 @@ def run_one_function_case(
         # Clean up temporary files
         if compile_llvm_res_path.exists():
             compile_llvm_res_path.unlink()
-        if link_res_path.exists():
-            link_res_path.unlink()
+        if link_llvm_res_path.exists():
+            link_llvm_res_path.unlink()
+        if compile_riscv_res_path.exists():
+            compile_riscv_res_path.unlink()
+        if link_riscv_res_path.exists():
+            link_riscv_res_path.unlink()
 
 
 def check_function(args: argparse.Namespace):
@@ -215,7 +282,7 @@ def check_function(args: argparse.Namespace):
         case_num = len(case_names)
         for case_name in case_names:
             case_dir_path = test_dir_path / case_name
-            if not run_one_function_case(compiler_path, llvm_lib_path, case_dir_path):
+            if not run_one_function_case(compiler_path, llvm_lib_path, riscv_lib_path, case_dir_path):
                 bad_cases.append(case_dir_path.name)
     else:
         # Run all cases
@@ -223,7 +290,7 @@ def check_function(args: argparse.Namespace):
             case_num += 1
 
             # Run single test case
-            if not run_one_function_case(compiler_path, llvm_lib_path, case_dir_path):
+            if not run_one_function_case(compiler_path, llvm_lib_path, riscv_lib_path, case_dir_path):
                 bad_cases.append(case_dir_path.name)
 
     if len(bad_cases) > 0:
