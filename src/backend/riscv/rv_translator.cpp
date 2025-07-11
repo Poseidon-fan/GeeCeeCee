@@ -41,8 +41,13 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     current_function = rv_module->new_function(ir_func->get_name());
 
     // 生成基本块标签映射
+    int block_index = 1;
     for (auto &ir_bb : ir_func->get_basic_blocks()) {
-        bb_to_label[ir_bb.get()] = ir_bb->get_name();
+        std::string func_name = ir_func->get_name();
+        if (!func_name.empty() && func_name[0] == '@') {
+            func_name = func_name.substr(1);
+        }
+        bb_to_label[ir_bb.get()] = func_name + "_block" + std::to_string(block_index++);
     }
 
     // 处理函数参数
@@ -339,8 +344,8 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
         bb->add_inst(RVAddi::create(reg_info::get_sp(), reg_info::get_sp(), RVImmediate::create(real_stack_size)));
     }
 
-    // 生成返回指令 (ret)
-    bb->add_inst(RVRet::create());
+    // 生成返回指令 (jr ra)
+    bb->add_inst(RVJr::create(reg_info::get_ra()));
 }
 
 void RVTranslator::translate_br(const std::shared_ptr<ir::Br> &br, const RVBasicBlock::Ptr &bb) {

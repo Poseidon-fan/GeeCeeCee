@@ -85,7 +85,7 @@ const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
 
 std::string RVInstruction::to_string() const {
     std::stringstream ss;
-    ss << "    " << RV_INST_TO_STR.at(type);
+    ss << "\t" << RV_INST_TO_STR.at(type);
     if (operands.empty()) {
         return ss.str();
     }

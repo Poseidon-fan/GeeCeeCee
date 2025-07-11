@@ -31,30 +31,33 @@ std::string RVModule::emit() const {
         output += "\n";
     }
 
+    // 生成.text段
+    output += ".text\n";
+    
+    // 先输出main函数
+    for (const auto &[name, func] : functions) {
+        if (name == "main") {
+            output += func->to_string();
+            output += "\n";
+            break;
+        }
+    }
+    
+    // 再输出其他函数
+    for (const auto &[name, func] : functions) {
+        if (name != "main") {
+            output += func->to_string();
+            output += "\n";
+        }
+    }
+    
     // 生成浮点常量数据段
     if (!float_constants.empty()) {
-        output += ".section .rodata\n";
-        output += "\t.align 2\n";
+        output += " .section        .srodata.cst4,\"aM\",@progbits,4\n";
+        output += "        .align  2\n";
         for (const auto &[val, f_const] : float_constants) {
             output += f_const->printAsm();
         }
-        output += "\n";
-    }
-
-    // 生成.text段
-    output += ".text\n";
-    output += ".global _start\n\n";
-
-    // 生成_start标签实现
-    output += "_start:\n";
-    output += "\tcall main\n";
-    output += "\tli a7, 10\n";
-    output += "\tecall\n\n";
-
-    // 生成所有函数
-    for (const auto &[name, func] : functions) {
-        output += func->to_string();
-        output += "\n";
     }
 
     return output;
