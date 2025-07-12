@@ -231,14 +231,15 @@ def run_one_function_case(
 
     finally:
         # Clean up temporary files
-        if compile_llvm_res_path.exists():
-            compile_llvm_res_path.unlink()
-        if link_llvm_res_path.exists():
-            link_llvm_res_path.unlink()
-        if compile_riscv_res_path.exists():
-            compile_riscv_res_path.unlink()
-        if link_riscv_res_path.exists():
-            link_riscv_res_path.unlink()
+        # if compile_llvm_res_path.exists():
+        #     compile_llvm_res_path.unlink()
+        # if link_llvm_res_path.exists():
+        #     link_llvm_res_path.unlink()
+        # if compile_riscv_res_path.exists():
+        #     compile_riscv_res_path.unlink()
+        # if link_riscv_res_path.exists():
+        #     link_riscv_res_path.unlink()
+        pass
 
 
 def check_function(args: argparse.Namespace):

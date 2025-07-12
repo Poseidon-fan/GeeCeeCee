@@ -44,6 +44,9 @@ private:
     void translate_conversion(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
     void translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicBlock::Ptr bb);
 
+    // 辅助方法
+    int calculate_array_size(std::shared_ptr<ir::ArrayType> arr_ty);
+
 private:
     ir::Module *ir_module;
     RVModule::Ptr rv_module;

@@ -29,8 +29,15 @@ RVGlobalVar::RVGlobalVar(ir::GlobalVariable *gv) : gv(gv) {}
 
 std::string RVGlobalVar::printAsm() const {
     std::string ret;
-    ret += ".globl " + gv->get_name() + "\n";
-    ret += gv->get_name() + ":\n";
+    std::string var_name = gv->get_name();
+
+    // 移除LLVM IR中的@符号，转换为有效的RISC-V符号名
+    if (!var_name.empty() && var_name[0] == '@') {
+        var_name = var_name.substr(1);
+    }
+
+    ret += ".globl " + var_name + "\n";
+    ret += var_name + ":\n";
 
     auto init = gv->get_init_value();
     if (init) {
