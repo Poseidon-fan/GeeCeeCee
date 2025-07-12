@@ -95,6 +95,7 @@ enum class RVInstType {
     FLE,
     FMV_S,
     FCVT_S_W,
+    FCVT_W_S,
     FLW,
     FLD,
     // 伪指令等可再补充
@@ -224,6 +225,7 @@ using RVFlt = RVInstImpl<RVInstType::FLT, 3>;            // flt.s rd, fs1, fs2
 using RVFle = RVInstImpl<RVInstType::FLE, 3>;            // fle.s rd, fs1, fs2
 using RVFmv_s = RVInstImpl<RVInstType::FMV_S, 2>;        // fmv.s fd, fs1
 using RVFcvt_s_w = RVInstImpl<RVInstType::FCVT_S_W, 2>;  // fcvt.s.w fd, rs1
+using RVFcvt_w_s = RVInstImpl<RVInstType::FCVT_W_S, 2>;  // fcvt.w.s fd, rs1
 using RVFlw = RVInstImpl<RVInstType::FLW, 3>;            // flw fs1, offset(rs1)
 using RVFld = RVInstImpl<RVInstType::FLD, 3>;            // fld fs1, offset(rs1)
 

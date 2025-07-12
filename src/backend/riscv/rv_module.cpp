@@ -1,5 +1,7 @@
 #include "rv_module.hpp"
 
+#include <cstring>
+
 namespace backend::riscv {
 
 RVFunction::Ptr RVModule::new_function(const std::string &name) {
@@ -10,6 +12,20 @@ RVFunction::Ptr RVModule::new_function(const std::string &name) {
 
 std::string RVModule::emit() const {
     std::string output;
+
+    // 生成浮点常量数据段（放在最前面，保证label先定义）
+    if (!float_constants.empty()) {
+        output += ".section .srodata.cst4,\"aM\",@progbits,4\n";
+        output += "    .align 2\n";
+        int idx = 0;
+        for (const auto &[val, f_const] : float_constants) {
+            output += "float" + std::to_string(idx++) + ":\n";
+            int i_val;
+            std::memcpy(&i_val, &val, sizeof(int));
+            output += "    .word " + std::to_string(i_val) + "\n";
+        }
+        output += "\n";
+    }
 
     // 生成.data段
     if (!data_variables.empty()) {
@@ -50,15 +66,6 @@ std::string RVModule::emit() const {
             output += "\n";
         }
     }
-    
-    // 生成浮点常量数据段
-    if (!float_constants.empty()) {
-        output += " .section        .srodata.cst4,\"aM\",@progbits,4\n";
-        output += "        .align  2\n";
-        for (const auto &[val, f_const] : float_constants) {
-            output += f_const->printAsm();
-        }
-    }
 
     return output;
 }
@@ -79,14 +86,6 @@ void RVModule::add_global_variable(const RVGlobalVar::Ptr &var) {
     } else {
         data_variables.push_back(var);
     }
-}
-
-RVConstFloat::Ptr RVModule::get_or_create_float_const(float val) {
-    if (float_constants.find(val) == float_constants.end()) {
-        auto name = ".LCF" + std::to_string(float_constants.size());
-        float_constants[val] = RVConstFloat::create(val, name);
-    }
-    return float_constants[val];
 }
 
 void RVModule::add_bss_variable(const RVGlobalVar::Ptr &var) { bss_variables.push_back(var); }

@@ -22,7 +22,13 @@ public:
 
     void add_global_variable(const RVGlobalVar::Ptr &var);
     void add_bss_variable(const RVGlobalVar::Ptr &var);
-    RVConstFloat::Ptr get_or_create_float_const(float val);
+    RVConstFloat::Ptr get_or_create_float_const(float val) {
+        if (float_constants.find(val) == float_constants.end()) {
+            auto name = "float" + std::to_string(float_constants.size());
+            float_constants[val] = RVConstFloat::create(val, name);
+        }
+        return float_constants[val];
+    }
 
     RVFunction::Ptr get_function(const std::string &name) const;
     const std::unordered_map<std::string, RVFunction::Ptr> &get_functions() const;

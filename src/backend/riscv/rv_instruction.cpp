@@ -79,6 +79,7 @@ const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
     {RVInstType::FLE, "fle.s"},
     {RVInstType::FMV_S, "fmv.s"},
     {RVInstType::FCVT_S_W, "fcvt.s.w"},
+    {RVInstType::FCVT_W_S, "fcvt.w.s"},
     {RVInstType::FLW, "flw"},
     {RVInstType::FLD, "fld"},
 };
