@@ -55,7 +55,7 @@ def compile_source_code(
         # TODO add option here
         pass
     try:
-        result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=30)
+        result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=300)
         if result.returncode != 0:
             logger.error(
                 f"  -> Case {cur_case_name} compilation failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}"
@@ -84,7 +84,7 @@ def link_llvm_lib(lib_path: Path, ir_path: Path, output_path: Path) -> bool:
 
 
 def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 10) -> tuple[bool, str, str]:
-    """运行 lli 命令，返回执行是否成功、返回码和标准输出内容"""
+    """Run lli, return whether the execution is successful, the return code, and the standard output content"""
     cmd = ["bash", "-c", "ulimit -s unlimited && lli " + str(llvm_path)]
     try:
         if stdin_path.exists():

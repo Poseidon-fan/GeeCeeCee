@@ -13,6 +13,7 @@
 #include "ast.hpp"
 #include "ir/instruction.hpp"
 #include "ir/type.hpp"
+#include "ir/value.hpp"
 #include "token.hpp"
 #include "util.hpp"
 
@@ -1101,7 +1102,7 @@ std::shared_ptr<GlobalVariable> Visitor::visit<NodeType::VAR_DEF, GlobalVariable
                                                       std::get<ASTNodePtr>(var_def->get_children().back()))
                                                       ->format_as(base_type),
                                                   base_type)
-                             : nullptr;
+                             : get_zero(base_type);
 
     // add to symbol table
     auto var_value = std::make_shared<GlobalVariable>(type, init_val, false, gen_global_var_name());
@@ -1396,21 +1397,6 @@ namespace frontend::visitor {
         child);
         });
 
-        // build BasicBlock and Instruction node iterator
-        // module->for_each_func([this](auto &&func) {
-        //     auto &basic_blocks = func->get_basic_blocks_ref();
-        //     for (auto bb_it = basic_blocks.begin(); bb_it != basic_blocks.end(); ++bb_it) {
-        //         auto &basic_block = *bb_it;
-        //         basic_block->node = bb_it;
-
-        //         auto &instructions = basic_block->get_instructions_ref();
-        //         for (auto inst_it = instructions.begin(); inst_it != instructions.end(); ++inst_it) {
-        //             auto &instruction = *inst_it;
-        //             instruction->node = inst_it;
-        //         }
-        //     }
-        // });
-
 #ifdef ENABLE_LOG
     auto content = module->to_string();
     auto path = logger::log_to_file("llvm.txt", content);
@@ -1613,7 +1599,7 @@ std::shared_ptr<Constant> Visitor::wrap_cast_to_const(const std::shared_ptr<Arra
     }
     auto arr_vec = std::get<ArrayValueWrapper<Constant>::WrapperVec>(wrap->val);
     if (arr_vec.empty()) {
-        return nullptr;
+        return get_zero(arr_type);
     }
     std::vector<std::shared_ptr<Constant>> inits;
     inits.reserve(arr_vec.size());

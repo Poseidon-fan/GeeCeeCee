@@ -187,6 +187,8 @@ public:
     std::string to_string() const override;
     std::shared_ptr<Instruction> clone() const override;
 
+    [[nodiscard]] std::shared_ptr<Value> addr() const { return operands[0]; }
+
 private:
     explicit Load(const std::shared_ptr<BasicBlock> &parent_block,
                   const std::shared_ptr<Type> &type,
@@ -203,6 +205,7 @@ public:
 
     std::string to_string() const override;
     std::shared_ptr<Instruction> clone() const override;
+    [[nodiscard]] std::shared_ptr<Value> addr() const { return operands[1]; }
 
 private:
     explicit Store(const std::shared_ptr<BasicBlock> &parent_block, std::string name = "")
@@ -272,6 +275,10 @@ public:
 
     std::string to_string() const override;
     std::shared_ptr<Instruction> clone() const override;
+
+    [[nodiscard]] std::vector<std::shared_ptr<Value>> args() const {
+        return std::vector<std::shared_ptr<Value>>(operands.begin() + 1, operands.end());
+    }
 
 private:
     explicit Call(const std::shared_ptr<BasicBlock> &parent_block,

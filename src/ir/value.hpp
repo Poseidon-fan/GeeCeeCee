@@ -157,6 +157,9 @@ public:
 
     std::string to_string() const override;
     std::shared_ptr<Constant> get_init_value() const { return init_value; }
+    [[nodiscard]] bool is_arr() const {
+        return std::dynamic_pointer_cast<PointerType>(type)->get_reference_type()->is_array_ty();
+    }
 
 private:
     std::shared_ptr<Constant> init_value;
