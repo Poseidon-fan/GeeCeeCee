@@ -46,13 +46,16 @@ inline int run(const Config &config) {
         file << module->to_string();
     }
 
-    //    opt::pass::RemoveUnreachableInstructions().run(module);
-    //    opt::pass::ControlFlowGraphAnalyzation().run(module);
-    //    opt::pass::RemoveUnreachableBasicBlocks().run(module);
-    // opt::pass::DominanceAnalyzation().run(module);  // Temporarily disabled due to exception
-    // opt::pass::ConstFold().run(module);              // Temporarily disabled due to exception
-    // opt::pass::Mem2Reg().run(module);                // Temporarily disabled due to exception
-    // opt::pass::FunctionInlining().run(module);       // Temporarily disabled due to exception
+    opt::pass::RemoveUnreachableInstructions().run(module);
+    opt::pass::ControlFlowGraphAnalyzation().run(module);
+    opt::pass::RemoveUnreachableBasicBlocks().run(module);
+    opt::pass::DominanceAnalyzation().run(module);
+    opt::pass::ConstFold().run(module);
+    opt::pass::Mem2Reg().run(module);
+    opt::pass::FunctionInlining().run(module);
+    opt::pass::ConstArrayFold().run(module);
+    opt::pass::ConstFold().run(module);
+    opt::pass::DeadCodeElimination().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
