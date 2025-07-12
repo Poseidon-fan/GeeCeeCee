@@ -23,15 +23,32 @@ private:
     void translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVFunction::Ptr rv_func);
     void translate_instruction(std::shared_ptr<ir::Instruction> ir_inst, RVBasicBlock::Ptr rv_bb);
 
-    // 辅助方法
+    // 操作数获取和寄存器分配
     std::shared_ptr<RVOperand> get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
+    std::shared_ptr<RVOperand> get_reg_only_from_value(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
+    std::shared_ptr<RVOperand> get_reg_or_imm_from_value(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value, bool _2048_flag);
+    std::shared_ptr<RVVirtualRegister> get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirtualRegister::RegType reg_type);
+    std::shared_ptr<RVVirtualRegister> get_new_vir_reg(RVVirtualRegister::RegType reg_type);
     std::shared_ptr<RVOperand> allocate_register();
     std::shared_ptr<RVOperand> allocate_fregister();
     std::shared_ptr<RVVirtualRegister> allocate_virtual_register(RVVirtualRegister::RegType reg_type);
     std::string get_label_name(std::shared_ptr<ir::BasicBlock> bb);
 
-    // 指令翻译方法
+    // 二元操作翻译方法
     void translate_binary_op(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_add(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_sub(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_mul(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_div(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_mod(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_and(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_or(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_xor(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_fbin(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+
+    // 其他翻译方法
+    void translate_unary_op(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
+    void translate_phi(std::shared_ptr<ir::Phi> phi, RVBasicBlock::Ptr bb);
     void translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::Ptr bb);
     void translate_store(std::shared_ptr<ir::Store> store, RVBasicBlock::Ptr bb);
     void translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::Ptr bb);
@@ -46,15 +63,19 @@ private:
 
     // 辅助方法
     int calculate_array_size(std::shared_ptr<ir::ArrayType> arr_ty);
+    bool pre_process(std::shared_ptr<ir::Instruction> instruction, bool predefine);
+    void add_instruction(std::shared_ptr<RVInstruction> inst, RVBasicBlock::Ptr bb, bool predefine);
 
 private:
     ir::Module *ir_module;
     RVModule::Ptr rv_module;
     RVFunction::Ptr current_function;
+    RVBasicBlock::Ptr current_basic_block;
 
     // 映射表
     std::unordered_map<ir::Value *, std::shared_ptr<RVOperand>> value_to_operand;
     std::unordered_map<ir::BasicBlock *, std::string> bb_to_label;
+    std::unordered_map<ir::Instruction *, std::vector<std::shared_ptr<RVInstruction>>> predefines;
 
     // 寄存器分配
     int next_temp_reg = 5;           // 从 t0(x5) 开始分配临时寄存器
