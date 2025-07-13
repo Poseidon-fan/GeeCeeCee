@@ -307,9 +307,15 @@ public:
     };
     // clang-format on
     friend std::ostream &operator<<(std::ostream &os, const InstructionType &type);
-    InstructionType get_ins_type() const { return ins_type; }
-    std::weak_ptr<BasicBlock> get_parent_block() const { return parent_block; }
-    bool is_type(InstructionType type) const { return ins_type == type; }
+    [[nodiscard]] InstructionType get_ins_type() const { return ins_type; }
+    [[nodiscard]] std::weak_ptr<BasicBlock> get_parent_block() const { return parent_block; }
+    [[nodiscard]] bool is_type(InstructionType type) const { return ins_type == type; }
+    [[nodiscard]] bool is_binary() const {
+        return ins_type >= InstructionType::ADD && ins_type <= InstructionType::XOR;
+    }
+    [[nodiscard]] bool is_conversion() const {
+        return ins_type >= InstructionType::TRUNC && ins_type <= InstructionType::FPTOSI;
+    }
     void set_parent_block(const std::shared_ptr<BasicBlock> &block) { parent_block = block; }
 
     // Clone the instruction (without setting parent block)
