@@ -82,6 +82,7 @@ const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
     {RVInstType::FCVT_W_S, "fcvt.w.s"},
     {RVInstType::FLW, "flw"},
     {RVInstType::FLD, "fld"},
+    {RVInstType::EPILOGUE, "epilogue"},
 };
 
 std::string RVInstruction::to_string() const {
@@ -190,6 +191,11 @@ std::string RVInstruction::to_string() const {
         // RET (no operands)
         case RVInstType::RET:
             // RET has no operands, just the instruction name
+            break;
+
+        // EPILOGUE (no operands)
+        case RVInstType::EPILOGUE:
+            // EPILOGUE has no operands, just the instruction name
             break;
 
         // FP

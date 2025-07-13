@@ -99,6 +99,7 @@ enum class RVInstType {
     FLW,
     FLD,
     // 伪指令等可再补充
+    EPILOGUE,  // 栈帧恢复指令
 };
 
 extern const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR;
@@ -228,6 +229,9 @@ using RVFcvt_s_w = RVInstImpl<RVInstType::FCVT_S_W, 2>;  // fcvt.s.w fd, rs1
 using RVFcvt_w_s = RVInstImpl<RVInstType::FCVT_W_S, 2>;  // fcvt.w.s fd, rs1
 using RVFlw = RVInstImpl<RVInstType::FLW, 3>;            // flw fs1, offset(rs1)
 using RVFld = RVInstImpl<RVInstType::FLD, 3>;            // fld fs1, offset(rs1)
+
+// Epilogue instruction
+using RVEpilogue = RVInstImpl<RVInstType::EPILOGUE, 0>;  // epilogue (伪指令: 栈帧恢复)
 
 }  // namespace backend::riscv
 

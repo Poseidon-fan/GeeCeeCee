@@ -8,6 +8,7 @@
 #include "../../ir/mod.hpp"
 #include "rv_module.hpp"
 #include "rv_operand.hpp"
+#include "rv_basic_block.hpp"
 
 namespace backend::riscv {
 

@@ -13,7 +13,7 @@ namespace backend::riscv {
 
 class RVVirtualRegister;  // Forward declaration
 
-class RVFunction {
+class RVFunction : public std::enable_shared_from_this<RVFunction> {
 public:
     using Ptr = std::shared_ptr<RVFunction>;
 

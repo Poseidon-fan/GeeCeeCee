@@ -3,6 +3,9 @@
 #include <unordered_set>
 #include <utility>
 
+#include "rv_function.hpp"
+#include "rv_instruction.hpp"
+
 namespace backend::riscv {
 
 RVBasicBlock::Ptr RVBasicBlock::create(std::string label) { return Ptr(new RVBasicBlock(std::move(label))); }
@@ -35,7 +38,25 @@ std::string RVBasicBlock::to_string() const {
 
     // 输出所有指令
     for (const auto &inst : instructions) {
-        output += "\t" + inst->to_string() + "\n";
+        // 特殊处理 epilogue 指令
+        if (inst->get_type() == RVInstType::EPILOGUE) {
+            // 获取函数对象
+            auto function = get_function();
+            
+            if (function) {
+                // 计算最终的栈大小（包含寄存器溢出分配的空间）
+                int stack_size = function->get_stack_size();
+                int real_stack_size = (stack_size + 15) / 16 * 16;
+                real_stack_size += 4; // 给ra分配!!
+                
+                if (real_stack_size > 0) {
+                    output += "\tlw\tra, " + std::to_string(real_stack_size - 4) + "(sp)\n";
+                    output += "\taddi\tsp, sp, " + std::to_string(real_stack_size) + "\n";
+                }
+            }
+        } else {
+            output += "\t" + inst->to_string() + "\n";
+        }
     }
 
     return output;
@@ -54,6 +75,14 @@ std::string RVBasicBlock::dump() const {
     for (const auto &reg : live_info.live_out) out += reg->to_string() + " ";
     out += "\n";
     return out;
+}
+
+void RVBasicBlock::set_function(std::shared_ptr<RVFunction> func) {
+    function = func;
+}
+
+std::shared_ptr<RVFunction> RVBasicBlock::get_function() const {
+    return function.lock();
 }
 
 }  // namespace backend::riscv

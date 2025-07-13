@@ -14,6 +14,7 @@
 #include "live_info.hpp"
 #include "rv_module.hpp"
 #include "rv_reg_info.hpp"
+#include "rv_basic_block.hpp"
 
 namespace backend::riscv {
 

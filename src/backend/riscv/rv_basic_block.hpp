@@ -12,6 +12,8 @@
 
 namespace backend::riscv {
 
+class RVFunction;  // Forward declaration
+
 // 活跃信息结构体
 struct BlockLiveInfo {
     std::unordered_set<std::shared_ptr<RVRegister>> live_use;
@@ -51,6 +53,10 @@ public:
     const BlockLiveInfo &get_live_info() const { return live_info; }
     void set_live_info(const BlockLiveInfo &info) { live_info = info; }
 
+    // 函数对象管理
+    void set_function(std::shared_ptr<RVFunction> func);
+    std::shared_ptr<RVFunction> get_function() const;
+
 private:
     explicit RVBasicBlock(std::string l) : name(std::move(l)) {}
 
@@ -59,6 +65,7 @@ private:
     std::vector<Ptr> preds;  // 前驱块列表
     std::vector<Ptr> succs;  // 后继块列表
     BlockLiveInfo live_info;
+    std::weak_ptr<RVFunction> function;  // 所属函数
 };
 
 }  // namespace backend::riscv

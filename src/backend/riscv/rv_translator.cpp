@@ -765,18 +765,9 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
         }
     }
 
-    // 恢复栈帧（如果需要）
-    int stack_size = current_function->get_stack_size();
-    if (stack_size > 0) {
-        // 计算对齐后的栈大小
-        int real_stack_size = (stack_size + 15) / 16 * 16;
-        real_stack_size += 4; // 给ra分配!!
-        // 恢复返回地址
-        bb->add_inst(RVLw::create(reg_info::get_ra(), reg_info::get_sp(), RVImmediate::create(real_stack_size - 4)));
-        // 恢复栈指针
-        bb->add_inst(RVAddi::create(reg_info::get_sp(), reg_info::get_sp(), RVImmediate::create(real_stack_size)));
-    }
-
+    // 添加栈帧恢复指令
+    bb->add_inst(RVEpilogue::create());
+    // 添加返回指令
     bb->add_inst(RVRet::create());
 }
 

@@ -4,6 +4,7 @@
 #include <unordered_set>
 #include <utility>
 
+#include "rv_basic_block.hpp"
 #include "rv_instruction.hpp"
 #include "rv_operand.hpp"
 #include "rv_reg_info.hpp"
@@ -16,6 +17,7 @@ RVFunction::RVFunction(std::string name) : name(std::move(name)) {}
 
 RVBasicBlock::Ptr RVFunction::new_block(const std::string &name) {
     auto block = RVBasicBlock::create(name);
+    block->set_function(shared_from_this());
     blocks.push_back(block);
     return block;
 }
@@ -49,7 +51,6 @@ std::string RVFunction::to_string() const {
         ret += block->to_string();
     }
 
-    // Epilogue will be handled by the return instruction translation
     return ret;
 }
 
