@@ -137,4 +137,13 @@ ir::InstructionNode substitute(const std::shared_ptr<ir::Instruction> &cur, cons
     return cur->get_parent_block().lock()->get_instructions_ref().erase(cur->node);
 }
 
+void add_incoming(const std::shared_ptr<ir::Phi> &phi,
+                  std::shared_ptr<ir::BasicBlock> block,
+                  std::shared_ptr<ir::Value> value) {
+    phi->add_operand(value);
+    value->add_user(phi);
+    phi->add_operand(block);
+    block->add_user(phi);
+}
+
 }  // namespace opt::util

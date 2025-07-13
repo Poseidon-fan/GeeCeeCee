@@ -27,6 +27,8 @@ COMMON_PASS(DeadCodeElimination);
 COMMON_PASS(FunctionInlining);
 COMMON_PASS(GepSplitting);  // This optimization is deprecated, as it interferes with the ConstArrayFold optimization
 COMMON_PASS(ConstArrayFold);
+COMMON_PASS(SparseConditionalConstantPropagation);
+COMMON_PASS(TailRecursionElimination);
 
 }  // namespace opt::pass
 

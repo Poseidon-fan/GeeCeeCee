@@ -99,12 +99,26 @@ public:
     }
     [[nodiscard]] std::vector<std::shared_ptr<Argument>> &get_arguments_ref() { return arguments; }
     void add_basic_blocks(std::list<std::shared_ptr<BasicBlock>> &&basic_blocks);
+    [[nodiscard]] std::shared_ptr<BasicBlock> entry_block() const {
+        return basic_blocks.empty() ? nullptr : basic_blocks.front();
+    }
+    [[nodiscard]] std::shared_ptr<BasicBlock> tail_block() const {
+        return basic_blocks.empty() ? nullptr : basic_blocks.back();
+    }
     template <typename Func>
     void for_each_block(Func &&f) {
         for (auto block : basic_blocks) {
             std::invoke(std::forward<Func>(f), block);
         }
     }
+
+    template <typename Func>
+    void for_each_argument(Func &&f) {
+        for (auto arg : arguments) {
+            std::invoke(std::forward<Func>(f), arg);
+        }
+    }
+
     bool has_side_effect() {
         // TODO: side-effect analysis
         return true;
@@ -192,6 +206,9 @@ public:
     InstructionNode erase_instruction(InstructionNode pos) { return instructions.erase(pos); }
     std::weak_ptr<Function> get_parent_func() const { return parent_func; }
     void set_parent_func(const std::shared_ptr<Function> &parent_func) { this->parent_func = parent_func; }
+    [[nodiscard]] std::shared_ptr<Instruction> tail_instruction() const {
+        return instructions.empty() ? nullptr : instructions.back();
+    }
 
     // control flow graph
     void set_successors(std::vector<std::weak_ptr<BasicBlock>> &&successors) {
@@ -201,6 +218,7 @@ public:
     std::vector<std::weak_ptr<BasicBlock>> get_successors() { return successors; }
     void remove_successor(const std::shared_ptr<BasicBlock> &successor_to_remove);
     void clear_successors() { successors.clear(); }
+    void clear_predecessors() { predecessors.clear(); }
     void add_successors(const std::vector<std::weak_ptr<BasicBlock>> &successors_to_add) {
         successors.insert(successors.end(), successors_to_add.begin(), successors_to_add.end());
     }

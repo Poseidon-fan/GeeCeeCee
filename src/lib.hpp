@@ -56,6 +56,7 @@ inline int run(const Config &config) {
     opt::pass::ConstArrayFold().run(module);
     opt::pass::ConstFold().run(module);
     opt::pass::DeadCodeElimination().run(module);
+    opt::pass::TailRecursionElimination().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
