@@ -72,22 +72,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     // 处理函数参数
     auto entry_bb = current_function->new_block(get_label_name(ir_func->get_basic_blocks().front()));
 
-    // 分配栈帧（如果需要）
-    int stack_size = current_function->get_stack_size();
-    if (stack_size > 0) {
-        // 计算对齐后的栈大小
-        int real_stack_size = (stack_size + 15) / 16 * 16;
-        entry_bb->add_inst(
-            RVAddi::create(reg_info::get_sp(), reg_info::get_sp(), RVImmediate::create(-real_stack_size)));
-    }
-
-    // 保存返回地址（如果需要）
-    if (stack_size > 0) {
-        // 计算对齐后的栈大小
-        int real_stack_size = (stack_size + 15) / 16 * 16;
-        entry_bb->add_inst(
-            RVSw::create(reg_info::get_sp(), reg_info::get_ra(), RVImmediate::create(real_stack_size - 4)));
-    }
+    // 栈帧分配是在打印时分配的，取回是在translate_ret进行的
 
     int int_arg_idx = 0;
     int float_arg_idx = 0;
@@ -785,6 +770,7 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
     if (stack_size > 0) {
         // 计算对齐后的栈大小
         int real_stack_size = (stack_size + 15) / 16 * 16;
+        real_stack_size += 4; // 给ra分配!!
         // 恢复返回地址
         bb->add_inst(RVLw::create(reg_info::get_ra(), reg_info::get_sp(), RVImmediate::create(real_stack_size - 4)));
         // 恢复栈指针

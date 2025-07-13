@@ -38,6 +38,7 @@ std::string RVFunction::to_string() const {
     auto ra = reg_info::get_ra();
     // 16-byte alignment
     int real_stack_size = (stack_size + 15) / 16 * 16;
+    real_stack_size += 4; // 给ra分配!!!
     if (real_stack_size > 0) {
         ret += "\taddi\tsp, sp, " + std::to_string(-real_stack_size) + "\n";
         // save return address
