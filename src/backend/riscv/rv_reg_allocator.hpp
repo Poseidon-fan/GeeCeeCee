@@ -42,7 +42,7 @@ private:
         std::vector<std::shared_ptr<RVInstruction>> &head_insts,
         std::vector<std::shared_ptr<RVInstruction>>::iterator head_insert,
         const std::vector<std::pair<std::vector<std::shared_ptr<RVInstruction>>*, std::vector<std::shared_ptr<RVInstruction>>::iterator>> &tail_nodes,
-        const std::shared_ptr<RVFunction> &func);
+        const std::shared_ptr<RVFunction> &func) const;
 
     // 替换虚拟寄存器为物理寄存器
     void replace_virtual_registers(const std::shared_ptr<RVFunction> &func);
@@ -81,9 +81,9 @@ private:
     void combine(const std::shared_ptr<RVRegister> &u, const std::shared_ptr<RVRegister> &v);
     void freeze_moves(const std::shared_ptr<RVRegister> &u);
     double get_prio_for_spill(const std::shared_ptr<RVRegister> &r);
-    std::unordered_set<int> init_ok_colors();
+    std::unordered_set<int> init_ok_colors() const;
     void enable_moves(const OperandSet &nodes);
-    std::vector<std::shared_ptr<RVRegister>> get_call_defs();
+    std::vector<std::shared_ptr<RVRegister>> get_call_defs() const;
 
     // 指令插入辅助函数
     void insert_instruction_before(const std::shared_ptr<RVInstruction> &target,

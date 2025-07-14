@@ -206,7 +206,7 @@ void RVRegAllocator::gen_protection_move(
     std::vector<std::shared_ptr<RVInstruction>> &head_insts,
     std::vector<std::shared_ptr<RVInstruction>>::iterator head_insert,
     const std::vector<std::pair<std::vector<std::shared_ptr<RVInstruction>>*, std::vector<std::shared_ptr<RVInstruction>>::iterator>> &tail_nodes,
-    const std::shared_ptr<RVFunction> &func) {
+    const std::shared_ptr<RVFunction> &func) const {
     // 需要保护的寄存器列表：s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11
     std::vector<int> protected_regs = {8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27};
     for (int index : protected_regs) {
@@ -262,8 +262,8 @@ void RVRegAllocator::build_graph(const std::shared_ptr<RVFunction> &func) {
 
             // 处理 move 指令
             if (auto move_inst = std::dynamic_pointer_cast<RVMv>(inst)) {
-                auto src = std::dynamic_pointer_cast<RVRegister>(move_inst->get_operands()[0]);
                 auto dst = move_inst->get_def();
+                auto src = std::dynamic_pointer_cast<RVRegister>(move_inst->get_operands()[1]);
 
                 if (src && dst) {
                     live_out.erase(src);
@@ -331,13 +331,18 @@ void RVRegAllocator::build_graph(const std::shared_ptr<RVFunction> &func) {
 void RVRegAllocator::make_worklist(const std::shared_ptr<RVFunction> &func) {
     // 首先处理 move 指令，检查源和目标是否冲突
     for (const auto &block : func->get_blocks()) {
-        for (const auto &inst : block->get_insts()) {
+        const auto &insts = block->get_insts();
+        for (auto it = insts.rbegin(); it != insts.rend(); ++it) {
+            const auto &inst = *it;
             if (auto move_inst = std::dynamic_pointer_cast<RVMv>(inst)) {
                 auto def = move_inst->get_def();
-                auto src = std::dynamic_pointer_cast<RVRegister>(move_inst->get_operands()[0]);
+                auto src = std::dynamic_pointer_cast<RVRegister>(move_inst->get_operands()[1]);
 
                 if (def && src) {
-                    if (adj_list.find(def) != adj_list.end() && adj_list[def].find(src) != adj_list[def].end()) {
+                    if (adj_list.find(def) == adj_list.end()) {
+                        adj_list[def] = OperandSet(); // 先插入空集合
+                    }
+                    if (adj_list[def].find(src) != adj_list[def].end()) {
                         worklist_moves.erase(move_inst);
                         constrained_moves.insert(move_inst);
                     }
@@ -346,57 +351,24 @@ void RVRegAllocator::make_worklist(const std::shared_ptr<RVFunction> &func) {
         }
     }
 
-    // 分类所有虚拟寄存器
-    for (const auto &block : func->get_blocks()) {
-        for (const auto &inst : block->get_insts()) {
-            auto def = inst->get_def();
-            if (def && !def->is_precolored()) {
-                auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(def);
-                if (vir_reg) {
-                    bool is_current_type = false;
-                    if (current_type == RVRegister::Type::INT &&
-                        vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
-                        is_current_type = true;
-                    } else if (current_type == RVRegister::Type::FLOAT &&
-                               vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
-                        is_current_type = true;
-                    }
-
-                    if (is_current_type) {
-                        if (degree.find(def) != degree.end() && degree[def] >= K) {
-                            spill_worklist.insert(def);
-                        } else if (move_related(def)) {
-                            freeze_worklist.insert(def);
-                        } else {
-                            simplify_worklist.insert(def);
-                        }
-                    }
-                }
+    // 分类所有虚拟寄存器，直接遍历集合
+    for (const auto &vir_reg : func->get_all_vir_reg_used()) {
+        if (!vir_reg->is_precolored()) {
+            bool is_current_type = false;
+            if (current_type == RVRegister::Type::INT &&
+                vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
+                is_current_type = true;
+            } else if (current_type == RVRegister::Type::FLOAT &&
+                       vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
+                is_current_type = true;
             }
-
-            for (const auto &operand : inst->get_operands()) {
-                if (!operand->is_precolored()) {
-                    auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(operand);
-                    if (vir_reg) {
-                        bool is_current_type = false;
-                        if (current_type == RVRegister::Type::INT &&
-                            vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
-                            is_current_type = true;
-                        } else if (current_type == RVRegister::Type::FLOAT &&
-                                   vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
-                            is_current_type = true;
-                        }
-
-                        if (is_current_type) {
-                            if (degree.find(operand) != degree.end() && degree[operand] >= K) {
-                                spill_worklist.insert(operand);
-                            } else if (move_related(operand)) {
-                                freeze_worklist.insert(operand);
-                            } else {
-                                simplify_worklist.insert(operand);
-                            }
-                        }
-                    }
+            if (is_current_type) {
+                if (degree.find(vir_reg) != degree.end() && degree[vir_reg] >= K) {
+                    spill_worklist.insert(vir_reg);
+                } else if (move_related(vir_reg)) {
+                    freeze_worklist.insert(vir_reg);
+                } else {
+                    simplify_worklist.insert(vir_reg);
                 }
             }
         }
@@ -404,7 +376,6 @@ void RVRegAllocator::make_worklist(const std::shared_ptr<RVFunction> &func) {
 }
 
 void RVRegAllocator::main_loop(const std::shared_ptr<RVFunction> &func) {
-    // 对标 Java RegAllocator 主循环
     while (!simplify_worklist.empty() || !worklist_moves.empty() || !freeze_worklist.empty() ||
            !spill_worklist.empty()) {
         if (!simplify_worklist.empty()) {
@@ -435,7 +406,7 @@ void RVRegAllocator::coalesce() {
     worklist_moves.erase(m);
 
     auto x = get_alias(m->get_def());
-    auto y = get_alias(std::dynamic_pointer_cast<RVRegister>(m->get_operands()[0]));
+    auto y = get_alias(std::dynamic_pointer_cast<RVRegister>(m->get_operands()[1]));
 
     std::shared_ptr<RVRegister> u, v;
     if (y->is_precolored()) {
@@ -663,6 +634,7 @@ void RVRegAllocator::rewrite_program(const std::shared_ptr<RVFunction> &func) {
 void RVRegAllocator::decrement_degree(const std::shared_ptr<RVOperand> &m) {
     degree[m]--;
     if (degree[m] == K - 1) {
+        adjacent(m).insert(m);
         spill_worklist.erase(m);
         if (move_related(m)) {
             freeze_worklist.insert(m);
@@ -776,7 +748,7 @@ void RVRegAllocator::freeze_moves(const std::shared_ptr<RVRegister> &u) {
     auto moves = node_moves(u);
     for (const auto &m : moves) {
         auto x = m->get_def();
-        auto y = std::dynamic_pointer_cast<RVRegister>(m->get_operands()[0]);
+        auto y = std::dynamic_pointer_cast<RVRegister>(m->get_operands()[1]);
         std::shared_ptr<RVRegister> v;
 
         if (get_alias(y) == get_alias(u)) {
@@ -800,7 +772,7 @@ double RVRegAllocator::get_prio_for_spill(const std::shared_ptr<RVRegister> &r) 
     return 1.0;  // 简单实现，后续可优化
 }
 
-std::unordered_set<int> RVRegAllocator::init_ok_colors() {
+std::unordered_set<int> RVRegAllocator::init_ok_colors() const {
     std::unordered_set<int> ok_colors;
     if (current_type == RVRegister::Type::INT) {
         // 整数寄存器: 5-31 (跳过zero,ra,sp,gp,tp)
@@ -833,7 +805,6 @@ void RVRegAllocator::add_edge(const std::shared_ptr<RVRegister> &u, const std::s
     bool u_is_int_type = (u->get_type() == RVRegister::Type::INT);
     bool v_is_int_type = (v->get_type() == RVRegister::Type::INT);
     bool is_same_type = u_is_int_type == v_is_int_type;
-    bool current_is_int_type = (current_type == RVRegister::Type::INT);
 
     if (is_same_type && adj_set.find({u, v}) == adj_set.end() && u != v) {
         if (!((u_is_int_type && current_type == RVRegister::Type::INT) ||
@@ -932,11 +903,12 @@ void RVRegAllocator::replace_virtual_registers(const std::shared_ptr<RVFunction>
     }
 }
 
-std::vector<std::shared_ptr<RVRegister>> RVRegAllocator::get_call_defs() {
+std::vector<std::shared_ptr<RVRegister>> RVRegAllocator::get_call_defs() const {
     std::vector<std::shared_ptr<RVRegister>> result;
 
     if (current_type == RVRegister::Type::INT) {
         // 整数寄存器：t0-t6, a0-a7, s0-s11, t3-t6
+        // !!!这里是否可以加入1?即加入ra?
         std::vector<int> int_regs = {5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
         std::vector<int> float_regs = {0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
 

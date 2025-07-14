@@ -62,7 +62,7 @@ int RVFunction::alloc_stack(int size) {
 }
 
 void RVFunction::add_virtual_register(std::shared_ptr<RVVirtualRegister> vir_reg) {
-    virtual_registers.push_back(std::move(vir_reg));
+    all_vir_reg_used.insert(std::move(vir_reg));
 }
 
 void RVFunction::liveness_analysis() {
@@ -154,14 +154,16 @@ bool RVFunction::is_spilled(std::shared_ptr<RVVirtualRegister> vir_reg) const {
 
 void RVFunction::remap_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg,
                                         std::shared_ptr<RVVirtualRegister> old_reg) {
-    // 简化实现：将新寄存器添加到虚拟寄存器列表
-    add_virtual_register(new_reg);
+    // 替换集合中的 old_reg 为 new_reg
+    all_vir_reg_used.erase(old_reg);
+    all_vir_reg_used.insert(new_reg);
 }
 
 void RVFunction::replace_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg,
                                           std::shared_ptr<RVVirtualRegister> old_reg) {
-    // 简化实现：将新寄存器添加到虚拟寄存器列表
-    add_virtual_register(new_reg);
+    // 替换集合中的 old_reg 为 new_reg
+    all_vir_reg_used.erase(old_reg);
+    all_vir_reg_used.insert(new_reg);
 }
 
 }  // namespace backend::riscv

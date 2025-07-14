@@ -21,7 +21,7 @@ private:
 
     RVModule::Ptr run();
     void translate_function(std::shared_ptr<ir::Function> ir_func);
-    void translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVFunction::Ptr rv_func);
+    void translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVBasicBlock::Ptr rv_bb);
     void translate_instruction(std::shared_ptr<ir::Instruction> ir_inst, RVBasicBlock::Ptr rv_bb);
 
     // 操作数获取和寄存器分配

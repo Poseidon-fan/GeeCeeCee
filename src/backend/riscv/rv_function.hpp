@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "rv_basic_block.hpp"
 
@@ -31,7 +32,7 @@ public:
 
     // Virtual register management
     void add_virtual_register(std::shared_ptr<RVVirtualRegister> vir_reg);
-    const std::vector<std::shared_ptr<RVVirtualRegister>> &get_virtual_registers() const { return virtual_registers; }
+    const std::unordered_set<std::shared_ptr<RVVirtualRegister>> &get_all_vir_reg_used() const { return all_vir_reg_used; }
 
     // Virtual register index management
     int get_next_vreg_index() { return next_vreg_index++; }
@@ -63,7 +64,7 @@ private:
     std::list<RVBasicBlock::Ptr> blocks;
     int stack_size = 0;
     int spill_stack_size = 0;  // 溢出寄存器占用的栈空间
-    std::vector<std::shared_ptr<RVVirtualRegister>> virtual_registers;
+    std::unordered_set<std::shared_ptr<RVVirtualRegister>> all_vir_reg_used; // 新增
     int next_vreg_index = 0;
     std::unordered_map<std::shared_ptr<RVVirtualRegister>, int> spilled_registers;  // 溢出寄存器映射
 };

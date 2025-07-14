@@ -69,8 +69,40 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
         bb_to_label[ir_bb.get()] = func_name + "_block" + std::to_string(block_index++);
     }
 
+    // 记录 IR BasicBlock* 到 RVBasicBlock::Ptr 的映射
+    std::unordered_map<ir::BasicBlock*, RVBasicBlock::Ptr> bb_to_rvbb;
+    // 先创建所有 RVBasicBlock 并记录映射
+    for (auto &ir_bb : ir_func->get_basic_blocks()) {
+        auto label = get_label_name(ir_bb);
+        auto rv_bb = current_function->new_block(label);
+        bb_to_rvbb[ir_bb.get()] = rv_bb;
+    }
+
+    // 同步前驱/后继信息
+    for (auto &ir_bb : ir_func->get_basic_blocks()) {
+        auto rv_bb = bb_to_rvbb[ir_bb.get()];
+        // 前驱
+        for (auto &pred_weak : ir_bb->get_predecessors_ref()) {
+            if (auto pred = pred_weak.lock()) {
+                auto it = bb_to_rvbb.find(pred.get());
+                if (it != bb_to_rvbb.end()) {
+                    rv_bb->add_pred(it->second);
+                }
+            }
+        }
+        // 后继
+        for (auto &succ_weak : ir_bb->get_successors_ref()) {
+            if (auto succ = succ_weak.lock()) {
+                auto it = bb_to_rvbb.find(succ.get());
+                if (it != bb_to_rvbb.end()) {
+                    rv_bb->add_succ(it->second);
+                }
+            }
+        }
+    }
+
     // 处理函数参数
-    auto entry_bb = current_function->new_block(get_label_name(ir_func->get_basic_blocks().front()));
+    auto entry_bb = bb_to_rvbb[ir_func->get_basic_blocks().front().get()];
 
     // 栈帧分配是在打印时分配的，取回是在translate_ret进行的
 
@@ -111,9 +143,10 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
 
     // 翻译所有基本块
     for (auto &ir_bb : ir_func->get_basic_blocks()) {
+        auto rv_bb = bb_to_rvbb[ir_bb.get()];
         // Entry block already created, instructions will be added to it.
         if (ir_bb != ir_func->get_basic_blocks().front()) {
-            translate_basic_block(ir_bb, current_function);
+            translate_basic_block(ir_bb, rv_bb);
         } else {
             auto rv_bb = current_function->get_blocks().front();
             for (auto &ir_inst : ir_bb->get_instructions()) {
@@ -123,10 +156,8 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     }
 }
 
-void RVTranslator::translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVFunction::Ptr rv_func) {
-    auto rv_bb = rv_func->new_block(get_label_name(ir_bb));
-
-    // 翻译基本块中的所有指令
+void RVTranslator::translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVBasicBlock::Ptr rv_bb) {
+    // 直接在传入的 rv_bb 上翻译基本块中的所有指令
     for (auto &ir_inst : ir_bb->get_instructions()) {
         translate_instruction(ir_inst, rv_bb);
     }
