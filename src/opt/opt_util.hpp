@@ -19,6 +19,7 @@ extern void substitute_operand(std::shared_ptr<ir::User>, std::shared_ptr<ir::Va
 extern void add_incoming(const std::shared_ptr<ir::Phi> &phi,
                          std::shared_ptr<ir::BasicBlock> block,
                          std::shared_ptr<ir::Value> value);
+extern void remove_phi_block(std::shared_ptr<ir::Phi> phi, const std::shared_ptr<ir::BasicBlock> &block);
 }  // namespace opt::util
 
 #endif  // GEECEECEE_OPT_OPT_UTIL_HPP

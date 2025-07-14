@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <set>
 #include <unordered_map>
 #include <utility>
@@ -7,9 +8,11 @@
 
 #include "ir/instruction.hpp"
 #include "ir/mod.hpp"
+#include "ir/type.hpp"
 #include "ir/value.hpp"
 #include "opt/opt_util.hpp"
 #include "opt/pass.hpp"
+#include "util.hpp"
 namespace opt::pass {
 struct ValueStatus {
     enum Status { BOT, CONST, TOP };
@@ -65,6 +68,16 @@ static std::shared_ptr<ir::Instruction> cur_inst;
 static void travel_function(std::shared_ptr<ir::Function> func);
 static void process_inst(std::shared_ptr<ir::Instruction> inst);
 static void substitute_constant(std::shared_ptr<ir::Function> func);
+
+extern std::optional<std::shared_ptr<ir::Constant>> try_fold_binary_constant(std::shared_ptr<ir::Instruction> inst,
+                                                                             std::shared_ptr<ir::Value> left,
+                                                                             std::shared_ptr<ir::Value> right);
+static std::optional<std::shared_ptr<ir::Constant>> const_fold(std::shared_ptr<ir::Instruction> inst);
+static std::optional<std::shared_ptr<ir::Constant>> fold_conversion(std::shared_ptr<ir::Instruction> inst,
+                                                                    std::shared_ptr<ir::Constant> v);
+void cond_br2jump(std::shared_ptr<ir::Br> br,
+                  std::shared_ptr<ir::BasicBlock> jump_block,
+                  std::shared_ptr<ir::BasicBlock> invalid_block);
 
 void SparseConditionalConstantPropagation::run(ir::Module *module) {
     module->for_each_func([](auto &func) { travel_function(func); });
@@ -148,7 +161,20 @@ static void process_br(std::shared_ptr<ir::Br> br) {
     }
 }
 
-static void process_foldable(std::shared_ptr<ir::Instruction> inst) {}
+static void process_foldable(std::shared_ptr<ir::Instruction> inst) {
+    auto folded = const_fold(inst);
+    if (folded) {
+        cur_status.status = ValueStatus::CONST;
+        cur_status.value = folded.value();
+    } else {
+        for (auto &operand : inst->get_operands_ref()) {
+            if (value_map.find(operand) != value_map.end() && value_map[operand].status == ValueStatus::BOT) {
+                cur_status.status = ValueStatus::BOT;
+                break;
+            }
+        }
+    }
+}
 
 static void process_inst(std::shared_ptr<ir::Instruction> inst) {
     cur_inst = inst;
@@ -175,6 +201,109 @@ static void process_inst(std::shared_ptr<ir::Instruction> inst) {
     }
 }
 
-void substitute_constant(std::shared_ptr<ir::Function> func) {}
+static std::optional<std::shared_ptr<ir::Constant>> const_fold(std::shared_ptr<ir::Instruction> inst) {
+    if (inst->is_binary()) {
+        auto value1 = inst->get_operands_ref()[0];
+        auto value2 = inst->get_operands_ref()[1];
+        if (value_map.find(value1) != value_map.end() && value_map.find(value2) != value_map.end()) {
+            auto v1 = std::dynamic_pointer_cast<ir::Constant>(value_map[value1].value);
+            auto v2 = std::dynamic_pointer_cast<ir::Constant>(value_map[value2].value);
+            if (v1 && v2) {
+                return try_fold_binary_constant(inst, v1, v2);
+            }
+        } else {
+            auto v1 = std::dynamic_pointer_cast<ir::Constant>(value1);
+            auto v2 = std::dynamic_pointer_cast<ir::Constant>(value2);
+            if (v1 && v2) {
+                return try_fold_binary_constant(inst, v1, v2);
+            }
+        }
+    } else if (inst->is_conversion()) {
+        auto value = inst->get_operands_ref()[0];
+        if (value_map.find(value) != value_map.end()) {
+            if (auto v = std::dynamic_pointer_cast<ir::Constant>(value_map[value].value)) {
+                return fold_conversion(inst, v);
+            }
+        } else {
+            if (auto v = std::dynamic_pointer_cast<ir::Constant>(value)) {
+                return fold_conversion(inst, v);
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+static std::optional<std::shared_ptr<ir::Constant>> fold_conversion(std::shared_ptr<ir::Instruction> inst,
+                                                                    std::shared_ptr<ir::Constant> v) {
+    if (inst->get_ins_type() == ir::Instruction::InstructionType::ZEXT) {
+        return std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32),
+                                                 std::dynamic_pointer_cast<ir::ConstantInt>(v)->get_val());
+    }
+    if (inst->get_ins_type() == ir::Instruction::InstructionType::FPTOSI) {
+        return std::make_shared<ir::ConstantInt>(
+            ir::IntegerType::get(32), static_cast<int>(std::dynamic_pointer_cast<ir::ConstantFloat>(v)->get_val()));
+    }
+    if (inst->get_ins_type() == ir::Instruction::InstructionType::SITOFP) {
+        return std::make_shared<ir::ConstantFloat>(
+            ir::FloatType::get(), static_cast<float>(std::dynamic_pointer_cast<ir::ConstantInt>(v)->get_val()));
+    }
+    return std::nullopt;
+}
+
+void substitute_constant(std::shared_ptr<ir::Function> func) {
+    auto blocks = func->get_basic_blocks();
+    for (const auto &block : blocks) {
+        auto tail_inst = block->tail_instruction();
+        if (auto br = std::dynamic_pointer_cast<ir::Br>(tail_inst); br && br->is_cond_branch()) {
+            auto cond = br->get_operands_ref()[0];
+            if (std::dynamic_pointer_cast<ir::Constant>(cond)) {
+                auto true_block = std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref()[1]);
+                auto false_block = std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref()[2]);
+                if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(cond)) {
+                    if (const_int->get_val() != 0)
+                        cond_br2jump(br, true_block, false_block);
+                    else
+                        cond_br2jump(br, false_block, true_block);
+                } else if (auto const_float = std::dynamic_pointer_cast<ir::ConstantFloat>(cond)) {
+                    if (const_float->get_val() != 0.0F)
+                        cond_br2jump(br, true_block, false_block);
+                    else
+                        cond_br2jump(br, false_block, true_block);
+                } else {
+                    __builtin_unreachable();
+                }
+            }
+        }
+    }
+}
+
+void delete_phi_value(std::shared_ptr<ir::BasicBlock> cur_block, std::shared_ptr<ir::BasicBlock> next_block) {
+    auto instructions = next_block->get_instructions();
+    for (const auto &inst : instructions) {
+        if (auto phi = std::dynamic_pointer_cast<ir::Phi>(inst)) {
+            if (contains(phi->get_operands_ref(), cur_block)) {
+                util::remove_phi_block(phi, cur_block);
+            }
+        }
+    }
+}
+
+void cond_br2jump(std::shared_ptr<ir::Br> br,
+                  std::shared_ptr<ir::BasicBlock> jump_block,
+                  std::shared_ptr<ir::BasicBlock> invalid_block) {
+    auto block = br->get_parent_block().lock();
+    util::remove_all_operands(br);
+    br->add_operand(jump_block);
+    jump_block->add_user(br);
+    value_map[br] = cur_status;
+    block->add_successors({jump_block});
+    jump_block->add_predecessors({block});
+
+    if (jump_block != invalid_block) {
+        block->remove_successor(invalid_block);
+        invalid_block->remove_predecessor(block);
+        delete_phi_value(block, invalid_block);
+    }
+}
 
 }  // namespace opt::pass
