@@ -147,6 +147,19 @@ void RVRegAllocator::allocate_function(const std::shared_ptr<RVFunction> &func) 
 }
 
 void RVRegAllocator::initialize(const std::shared_ptr<RVFunction> &func) {
+    // 先进行活跃信息分析，填充live_info_map
+    func->liveness_analysis();
+    live_info_map.clear();
+    for (const auto &block : func->get_blocks()) {
+        auto info = std::make_shared<LiveInfo>();
+        // 拷贝BlockLiveInfo到LiveInfo
+        const auto &blk_info = block->get_live_info();
+        info->live_use.insert(blk_info.live_use.begin(), blk_info.live_use.end());
+        info->live_def.insert(blk_info.live_def.begin(), blk_info.live_def.end());
+        info->live_in.insert(blk_info.live_in.begin(), blk_info.live_in.end());
+        info->live_out.insert(blk_info.live_out.begin(), blk_info.live_out.end());
+        live_info_map[block] = info;
+    }
     // 清空所有数据结构
     simplify_worklist.clear();
     freeze_worklist.clear();

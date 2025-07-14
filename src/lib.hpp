@@ -74,8 +74,8 @@ inline int run(const Config &config) {
         // Perform register allocation (use simple allocator for now)
         logger::INFO("Starting register allocation...");
         backend::riscv::RVRegAllocator allocator;
-        // allocator.allocate(*rv_module);  // Complex allocator - temporarily disabled
-        allocator.simple_allocate(*rv_module);  // Use simple allocator for testing
+        allocator.allocate(*rv_module);  // Complex allocator - temporarily disabled
+        // allocator.simple_allocate(*rv_module);  // Use simple allocator for testing
         logger::INFO("Register allocation completed");
 
         // Generate and write assembly output
