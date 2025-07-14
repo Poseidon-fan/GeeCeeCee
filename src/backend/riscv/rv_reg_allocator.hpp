@@ -38,7 +38,11 @@ private:
     void initialize(const std::shared_ptr<RVFunction> &func);
 
     // 生成保护移动指令
-    void gen_protection_move(const std::shared_ptr<RVFunction> &func);
+    void gen_protection_move(
+        std::vector<std::shared_ptr<RVInstruction>> &head_insts,
+        std::vector<std::shared_ptr<RVInstruction>>::iterator head_insert,
+        const std::vector<std::pair<std::vector<std::shared_ptr<RVInstruction>>*, std::vector<std::shared_ptr<RVInstruction>>::iterator>> &tail_nodes,
+        const std::shared_ptr<RVFunction> &func);
 
     // 替换虚拟寄存器为物理寄存器
     void replace_virtual_registers(const std::shared_ptr<RVFunction> &func);

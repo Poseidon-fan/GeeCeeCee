@@ -768,7 +768,7 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
     // 添加栈帧恢复指令
     bb->add_inst(RVEpilogue::create());
     // 添加返回指令
-    bb->add_inst(RVRet::create());
+    bb->add_inst(RVJr::create(reg_info::get_ra()));
 }
 
 void RVTranslator::translate_br(const std::shared_ptr<ir::Br> &br, const RVBasicBlock::Ptr &bb) {

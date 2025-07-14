@@ -30,14 +30,22 @@ RVRegister::Ptr get_cpu_reg(int index) {
     if (index < 0 || index > 31) {
         throw std::out_of_range("CPU register index must be between 0 and 31");
     }
-    return RVRegister::create(index);
+    static std::vector<RVRegister::Ptr> cache(32, nullptr);
+    if (!cache[index]) {
+        cache[index] = RVRegister::create(index);
+    }
+    return cache[index];
 }
 
 RVRegister::Ptr get_fpu_reg(int index) {
     if (index < 0 || index > 31) {
         throw std::out_of_range("FPU register index must be between 0 and 31");
     }
-    return RVRegister::create(index, "f" + std::to_string(index), RVRegister::Type::FLOAT);
+    static std::vector<RVRegister::Ptr> cache(32, nullptr);
+    if (!cache[index]) {
+        cache[index] = RVRegister::create(index, "f" + std::to_string(index), RVRegister::Type::FLOAT);
+    }
+    return cache[index];
 }
 
 bool is_caller_saved(int phys_id) {

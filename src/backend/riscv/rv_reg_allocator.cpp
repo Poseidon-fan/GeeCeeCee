@@ -15,6 +15,12 @@
 
 namespace backend::riscv {
 
+// 工具函数：补全 use-def 链
+static void update_use_def_chain(const std::shared_ptr<RVInstruction>& inst) {
+    for (const auto& use : inst->get_uses()) use->add_use(inst);
+    if (auto def = inst->get_def()) def->add_use(inst);
+}
+
 std::shared_ptr<RVFunction> current_function;
 
 void RVRegAllocator::allocate(RVModule &module) {
@@ -29,7 +35,6 @@ void RVRegAllocator::allocate(RVModule &module) {
 
 void RVRegAllocator::allocate_function(const std::shared_ptr<RVFunction> &func) {
     current_function = func;
-    // 处理顺序严格仿照 Java 版：先 FLOAT，再 INT
     enum class Phase { NONE, FLOAT, INT };
     Phase phase = Phase::NONE;
     while (true) {
@@ -43,9 +48,29 @@ void RVRegAllocator::allocate_function(const std::shared_ptr<RVFunction> &func) 
             break;
         }
 
-        // 生成保护移动指令（如果不是main函数）
+        // ---- 插入保护指令逻辑 ----
         if (func->get_name() != "main") {
-            gen_protection_move(func);
+            // 获取第一个基本块的指令 vector
+            auto first_block = func->get_blocks().front();
+            auto &first_insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(first_block->get_insts());
+            auto first_insert = first_insts.begin();
+            // 收集所有返回块的 RVJr 指令插入点
+            std::vector<std::pair<std::vector<std::shared_ptr<RVInstruction>>*, std::vector<std::shared_ptr<RVInstruction>>::iterator>> tail_nodes;
+            for (const auto &block : func->get_blocks()) {
+                auto &insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(block->get_insts());
+                if (!insts.empty()) {
+                    // 逆序查找 RVJr
+                    for (auto it = insts.rbegin(); it != insts.rend(); ++it) {
+                        if (std::dynamic_pointer_cast<RVJr>(*it)) {
+                            // 记录插入点（RVJr 之前）
+                            tail_nodes.emplace_back(&insts, std::next(it).base());
+                            break;
+                        }
+                    }
+                }
+            }
+            // 生成保护指令
+            gen_protection_move(first_insts, first_insert, tail_nodes, func);
         }
 
         bool has_tail_call = true;
@@ -164,60 +189,41 @@ void RVRegAllocator::initialize(const std::shared_ptr<RVFunction> &func) {
     }
 }
 
-void RVRegAllocator::gen_protection_move(const std::shared_ptr<RVFunction> &func) {
+void RVRegAllocator::gen_protection_move(
+    std::vector<std::shared_ptr<RVInstruction>> &head_insts,
+    std::vector<std::shared_ptr<RVInstruction>>::iterator head_insert,
+    const std::vector<std::pair<std::vector<std::shared_ptr<RVInstruction>>*, std::vector<std::shared_ptr<RVInstruction>>::iterator>> &tail_nodes,
+    const std::shared_ptr<RVFunction> &func) {
     // 需要保护的寄存器列表：s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11
     std::vector<int> protected_regs = {8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27};
-
-    auto &blocks = func->get_blocks();
-    if (blocks.empty()) return;
-
-    auto first_block = blocks.front();
-    auto &first_insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(first_block->get_insts());
-
-    // 找到所有返回块
-    std::vector<std::shared_ptr<RVBasicBlock>> ret_blocks;
-    for (const auto &block : blocks) {
-        const auto &insts = block->get_insts();
-        if (!insts.empty()) {
-            auto last_inst = insts.back();
-            if (std::dynamic_pointer_cast<RVJr>(last_inst) || std::dynamic_pointer_cast<RVRet>(last_inst)) {
-                ret_blocks.push_back(block);
-            }
-        }
-    }
-
     for (int index : protected_regs) {
         if (current_type == RVRegister::Type::INT) {
             // 整数寄存器保护
             auto phy_reg = reg_info::get_cpu_reg(index);
-            auto vir_reg =
-                RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::INT_TYPE, func);
-
+            auto vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::INT_TYPE, func);
             // 在函数开头插入 mv phy_reg, vir_reg
             auto mv_in = RVMv::create(phy_reg, vir_reg);
-            first_insts.insert(first_insts.begin(), mv_in);
-
+            head_insts.insert(head_insert, mv_in);
+            update_use_def_chain(mv_in);
             // 在每个返回块前插入 mv vir_reg, phy_reg
-            for (const auto &ret_block : ret_blocks) {
-                auto &ret_insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(ret_block->get_insts());
+            for (const auto &tail : tail_nodes) {
                 auto mv_out = RVMv::create(vir_reg, phy_reg);
-                ret_insts.insert(ret_insts.end() - 1, mv_out);
+                tail.first->insert(tail.second, mv_out);
+                update_use_def_chain(mv_out);
             }
         } else {
             // 浮点寄存器保护
             auto phy_reg = reg_info::get_fpu_reg(index);
-            auto vir_reg =
-                RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::FLOAT_TYPE, func);
-
+            auto vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::FLOAT_TYPE, func);
             // 在函数开头插入 fmv phy_reg, vir_reg
             auto fmv_in = RVFmv_s::create(phy_reg, vir_reg);
-            first_insts.insert(first_insts.begin(), fmv_in);
-
+            head_insts.insert(head_insert, fmv_in);
+            update_use_def_chain(fmv_in);
             // 在每个返回块前插入 fmv vir_reg, phy_reg
-            for (const auto &ret_block : ret_blocks) {
-                auto &ret_insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(ret_block->get_insts());
+            for (const auto &tail : tail_nodes) {
                 auto fmv_out = RVFmv_s::create(vir_reg, phy_reg);
-                ret_insts.insert(ret_insts.end() - 1, fmv_out);
+                tail.first->insert(tail.second, fmv_out);
+                update_use_def_chain(fmv_out);
             }
         }
     }
