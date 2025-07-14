@@ -102,7 +102,7 @@ std::optional<std::shared_ptr<ir::Constant>> try_fold_binary_constant(std::share
             }
         }
 
-        default: __builtin_unreachable();
+        default: return std::nullopt;
     }
     // clang-format on
 }

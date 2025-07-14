@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <unordered_map>
 
@@ -135,6 +136,31 @@ ir::InstructionNode substitute(const std::shared_ptr<ir::Instruction> &cur, cons
 
     // remove from parent block
     return cur->get_parent_block().lock()->get_instructions_ref().erase(cur->node);
+}
+
+void add_incoming(const std::shared_ptr<ir::Phi> &phi,
+                  std::shared_ptr<ir::BasicBlock> block,
+                  std::shared_ptr<ir::Value> value) {
+    phi->add_operand(value);
+    value->add_user(phi);
+    phi->add_operand(block);
+    block->add_user(phi);
+}
+
+void remove_phi_block(std::shared_ptr<ir::Phi> phi, const std::shared_ptr<ir::BasicBlock> &block) {
+    auto &operands = phi->get_operands_ref();
+
+    for (size_t i = 0; i < operands.size(); i += 2) {
+        if (i + 1 < operands.size() && operands[i + 1] == block) {
+            auto value = operands[i];
+            value->remove_user(phi);
+            block->remove_user(phi);
+            operands.erase(operands.begin() + static_cast<std::ptrdiff_t>(i),
+                           operands.begin() + static_cast<std::ptrdiff_t>(i + 2));
+            return;
+        }
+    }
+    __builtin_unreachable();
 }
 
 }  // namespace opt::util
