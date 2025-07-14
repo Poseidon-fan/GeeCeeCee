@@ -45,7 +45,8 @@ void RVOperand::replace_all_uses(const std::shared_ptr<RVOperand> &new_operand) 
                 }
             }
             // 新增：通用 operand 替换
-            inst->replace_operand(std::static_pointer_cast<RVOperand>(shared_from_this()), new_operand);
+            // 避免使用 shared_from_this() 来防止循环引用
+            // inst->replace_operand(std::static_pointer_cast<RVOperand>(shared_from_this()), new_operand);
         }
     }
 

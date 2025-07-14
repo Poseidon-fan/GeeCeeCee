@@ -901,6 +901,7 @@ std::shared_ptr<RVOperand> RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::
             fprintf(stderr, "[RVTranslator] 错误：SSA值未正确传递，指令未分配寄存器！\n");
             assert(false && "SSA值未正确传递，指令未分配寄存器！");
         }
+        
         return value_to_operand[ir_value.get()];
     }
 
@@ -961,7 +962,12 @@ std::shared_ptr<RVOperand> RVTranslator::get_reg_only_from_value(RVBasicBlock::P
     if (auto arg = std::dynamic_pointer_cast<ir::Argument>(ir_value)) {
         // 参数已经在函数开始时处理，这里应该已经有映射
         if (value_to_operand.find(ir_value.get()) != value_to_operand.end()) {
-            return value_to_operand[ir_value.get()];
+            // 为了避免寄存器覆盖问题，我们需要确保返回的寄存器不会被后续指令覆盖
+            // 创建一个新的寄存器来保存值
+            auto original_reg = value_to_operand[ir_value.get()];
+            auto new_reg = allocate_register();
+            bb->add_inst(RVMv::create(new_reg, original_reg));
+            return new_reg;
         } else {
             fprintf(stderr, "[RVTranslator] 警告：未找到参数的映射，分配新寄存器\n");
             if (arg->get_type()->is_float_ty()) {
@@ -1386,31 +1392,24 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
         fprintf(stderr, "[RVTranslator] 错误：GEP指令操作数不足\n");
         return;
     }
-
-    // 检查操作数是否为空
     if (!operands[0]) {
         fprintf(stderr, "[RVTranslator] 错误：GEP指令操作数为空\n");
         return;
     }
-
-    // LLVM GEP: base + idx0 * scale0 + idx1 * scale1 + ...
-    // base_ptr()指向数组变量
     auto base = get_operand(bb, gep->base_ptr());
+    // 只分配一次虚拟寄存器并记录
     auto result = allocate_register();
+    value_to_operand[gep.get()] = result;
     std::shared_ptr<RVOperand> addr = base;
-
-    // get_indexes()第一个元素是0，后面才是各维下标
     const auto &indexes = gep->get_indexes();
     int n = indexes.size();
     if (n <= 1) {
-        // 只有0，无偏移
         if (addr->get_kind() == RVOperand::Kind::STK) {
             auto stk = std::dynamic_pointer_cast<RVStk>(addr);
             bb->add_inst(RVAddi::create(result, reg_info::get_sp(), RVImmediate::create(stk->get_offset())));
         } else {
             bb->add_inst(RVMv::create(result, addr));
         }
-        value_to_operand[gep.get()] = result;
         return;
     }
     // 获取数组类型信息
@@ -1506,7 +1505,6 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
     auto final_addr = allocate_register();
     bb->add_inst(RVAdd::create(final_addr, addr, offset));
     bb->add_inst(RVMv::create(result, final_addr));
-    value_to_operand[gep.get()] = result;
 }
 
 void RVTranslator::translate_conversion(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
@@ -1516,42 +1514,31 @@ void RVTranslator::translate_conversion(std::shared_ptr<ir::Instruction> inst, R
         fprintf(stderr, "[RVTranslator] 错误：类型转换指令操作数不足\n");
         return;
     }
-
-    // 检查操作数是否为空
     if (!operands[0]) {
         fprintf(stderr, "[RVTranslator] 错误：类型转换指令操作数为空\n");
         return;
     }
-
     using InstrType = ir::Instruction::InstructionType;
     auto src = get_operand(bb, operands[0]);
-
+    // 只分配一次虚拟寄存器并记录
+    std::shared_ptr<RVOperand> result;
     switch (inst->get_ins_type()) {
         case InstrType::TRUNC:
         case InstrType::ZEXT:
         case InstrType::BITCAST:
-            // 整型间转换直接赋值
-            {
-                auto result = allocate_register();
-                value_to_operand[inst.get()] = result;
-                bb->add_inst(RVMv::create(result, src));
-            }
+            result = allocate_register();
+            value_to_operand[inst.get()] = result;
+            bb->add_inst(RVMv::create(result, src));
             break;
         case InstrType::FPTOSI:
-            // 浮点转整型
-            {
-                auto result = allocate_register();
-                value_to_operand[inst.get()] = result;
-                bb->add_inst(RVFcvt_w_s::create(result, src));
-            }
+            result = allocate_register();
+            value_to_operand[inst.get()] = result;
+            bb->add_inst(RVFcvt_w_s::create(result, src));
             break;
         case InstrType::SITOFP:
-            // 整型转浮点
-            {
-                auto result = allocate_fregister();
-                value_to_operand[inst.get()] = result;
-                bb->add_inst(RVFcvt_s_w::create(result, src));
-            }
+            result = allocate_fregister();
+            value_to_operand[inst.get()] = result;
+            bb->add_inst(RVFcvt_s_w::create(result, src));
             break;
         default:
             fprintf(stderr, "[RVTranslator] 未实现的类型转换指令: %d\n", static_cast<int>(inst->get_ins_type()));

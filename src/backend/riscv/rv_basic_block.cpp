@@ -45,8 +45,8 @@ std::string RVBasicBlock::to_string() const {
             
             if (function) {
                 // 计算最终的栈大小（包含寄存器溢出分配的空间）
-                int stack_size = function->get_stack_size();
-                int real_stack_size = (stack_size + 15) / 16 * 16;
+                int total_stack_size = function->get_total_stack_size();
+                int real_stack_size = (total_stack_size + 15) / 16 * 16;
                 real_stack_size += 4; // 给ra分配!!
                 
                 if (real_stack_size > 0) {

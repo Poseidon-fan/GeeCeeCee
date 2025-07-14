@@ -10,6 +10,8 @@
 #include "rv_basic_block.hpp"
 #include "rv_function.hpp"
 #include "rv_instruction.hpp"
+#include "rv_operand.hpp"
+#include "log.hpp"
 
 namespace backend::riscv {
 
@@ -27,11 +29,16 @@ void RVRegAllocator::allocate(RVModule &module) {
 
 void RVRegAllocator::allocate_function(const std::shared_ptr<RVFunction> &func) {
     current_function = func;
-    // 分别处理整数和浮点寄存器
-    current_type = RVRegister::Type::FLOAT;  // 先处理浮点
+    // 处理顺序严格仿照 Java 版：先 FLOAT，再 INT
+    enum class Phase { NONE, FLOAT, INT };
+    Phase phase = Phase::NONE;
     while (true) {
-        if (current_type == RVRegister::Type::FLOAT) {
+        if (phase == Phase::NONE) {
+            current_type = RVRegister::Type::FLOAT;
+            phase = Phase::FLOAT;
+        } else if (phase == Phase::FLOAT) {
             current_type = RVRegister::Type::INT;
+            phase = Phase::INT;
         } else {
             break;
         }
@@ -58,7 +65,59 @@ void RVRegAllocator::allocate_function(const std::shared_ptr<RVFunction> &func) 
         }
 
         // 替换虚拟寄存器为物理寄存器
-        replace_virtual_registers(func);
+        // 只对虚拟寄存器分配和替换颜色，物理寄存器直接跳过
+        for (const auto &block : func->get_blocks()) {
+            auto &insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(block->get_insts());
+            for (auto &inst : insts) {
+                // 替换定义寄存器
+                auto def = inst->get_def();
+                auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(def);
+                auto def_reg = std::dynamic_pointer_cast<RVRegister>(def);
+                if (vir_reg && def_reg && color.find(def_reg) != color.end()) {
+                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE &&
+                        current_type == RVRegister::Type::INT) {
+                        auto phy_reg = reg_info::get_cpu_reg(color[def_reg]);
+                        inst->replace_def(phy_reg);
+                    } else if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE &&
+                               current_type == RVRegister::Type::FLOAT) {
+                        auto phy_reg = reg_info::get_fpu_reg(color[def_reg]);
+                        inst->replace_def(phy_reg);
+                    }
+                }
+
+                // 替换操作数
+                std::unordered_map<std::shared_ptr<RVOperand>, std::shared_ptr<RVOperand>> replace_map;
+                for (const auto &operand : inst->get_operands()) {
+                    auto vir_op = std::dynamic_pointer_cast<RVVirtualRegister>(operand);
+                    auto reg_operand = std::dynamic_pointer_cast<RVRegister>(operand);
+                    if (vir_op && reg_operand && color.find(reg_operand) != color.end()) {
+                        bool is_current_type = false;
+                        if (current_type == RVRegister::Type::INT &&
+                            vir_op->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
+                            is_current_type = true;
+                        } else if (current_type == RVRegister::Type::FLOAT &&
+                                   vir_op->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
+                            is_current_type = true;
+                        }
+                        if (is_current_type) {
+                            if (vir_op->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE &&
+                                current_type == RVRegister::Type::INT) {
+                                auto phy_reg = reg_info::get_cpu_reg(color[reg_operand]);
+                                replace_map[operand] = phy_reg;
+                            } else if (vir_op->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE &&
+                                       current_type == RVRegister::Type::FLOAT) {
+                                auto phy_reg = reg_info::get_fpu_reg(color[reg_operand]);
+                                replace_map[operand] = phy_reg;
+                            }
+                        }
+                    }
+                }
+                // 执行替换
+                for (const auto &kv : replace_map) {
+                    inst->replace_operand(kv.first, kv.second);
+                }
+            }
+        }
     }
 }
 
@@ -901,75 +960,6 @@ void RVRegAllocator::insert_instruction_after(const std::shared_ptr<RVInstructio
         if (it != insts.end()) {
             insts.insert(it + 1, new_inst);
             return;
-        }
-    }
-}
-
-// 简单线性扫描分配器，仅用于debug
-void RVRegAllocator::simple_allocate(RVModule &module) {
-    for (const auto &kv : module.get_functions()) {
-        const auto &func = kv.second;
-        if (func->get_blocks().empty()) continue;
-        
-        // 维护虚拟寄存器到物理寄存器的映射
-        std::unordered_map<std::shared_ptr<RVVirtualRegister>, std::shared_ptr<RVRegister>> vir_to_phy;
-        int int_reg = 5;   // x5-x31
-        int float_reg = 0; // f0-f31
-        
-        for (const auto &block : func->get_blocks()) {
-            auto &insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(block->get_insts());
-            for (auto &inst : insts) {
-                // 替换定义
-                auto def = inst->get_def();
-                if (def && !def->is_precolored()) {
-                    auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(def);
-                    if (vir_reg) {
-                        std::shared_ptr<RVRegister> phy_reg;
-                        if (vir_to_phy.find(vir_reg) == vir_to_phy.end()) {
-                            // 为新的虚拟寄存器分配物理寄存器
-                            if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
-                                phy_reg = reg_info::get_cpu_reg(int_reg);
-                                int_reg = (int_reg < 31) ? int_reg + 1 : 5;
-                            } else {
-                                phy_reg = reg_info::get_fpu_reg(float_reg);
-                                float_reg = (float_reg < 31) ? float_reg + 1 : 0;
-                            }
-                            vir_to_phy[vir_reg] = phy_reg;
-                        } else {
-                            phy_reg = vir_to_phy[vir_reg];
-                        }
-                        inst->replace_def(phy_reg);
-                    }
-                }
-                
-                // 替换操作数
-                std::unordered_map<std::shared_ptr<RVOperand>, std::shared_ptr<RVOperand>> replace_map;
-                for (const auto &operand : inst->get_operands()) {
-                    if (!operand->is_precolored()) {
-                        auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(operand);
-                        if (vir_reg) {
-                            std::shared_ptr<RVRegister> phy_reg;
-                            if (vir_to_phy.find(vir_reg) == vir_to_phy.end()) {
-                                // 为新的虚拟寄存器分配物理寄存器
-                                if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
-                                    phy_reg = reg_info::get_cpu_reg(int_reg);
-                                    int_reg = (int_reg < 31) ? int_reg + 1 : 5;
-                                } else {
-                                    phy_reg = reg_info::get_fpu_reg(float_reg);
-                                    float_reg = (float_reg < 31) ? float_reg + 1 : 0;
-                                }
-                                vir_to_phy[vir_reg] = phy_reg;
-                            } else {
-                                phy_reg = vir_to_phy[vir_reg];
-                            }
-                            replace_map[operand] = phy_reg;
-                        }
-                    }
-                }
-                for (const auto &kv : replace_map) {
-                    inst->replace_operand(kv.first, kv.second);
-                }
-            }
         }
     }
 }

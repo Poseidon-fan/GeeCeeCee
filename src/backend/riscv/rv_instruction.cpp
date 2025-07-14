@@ -408,8 +408,9 @@ void RVInstruction::replace_def(std::shared_ptr<RVRegister> new_def) {
         }
     }
     // A register is "used" by the instruction that defines it.
-    old_def->remove_use(shared_from_this());
-    new_def->add_use(shared_from_this());
+    // 避免使用 shared_from_this() 来防止循环引用
+    // old_def->remove_use(shared_from_this());
+    // new_def->add_use(shared_from_this());
 }
 
 void RVInstruction::replace_use(std::shared_ptr<RVRegister> old_use, std::shared_ptr<RVRegister> new_use) {
@@ -428,8 +429,9 @@ void RVInstruction::replace_use(std::shared_ptr<RVRegister> old_use, std::shared
             op = new_use;
         }
     }
-    old_use->remove_use(shared_from_this());
-    new_use->add_use(shared_from_this());
+    // 避免使用 shared_from_this() 来防止循环引用
+    // old_use->remove_use(shared_from_this());
+    // new_use->add_use(shared_from_this());
 }
 
 void RVInstruction::replace_operand(const std::shared_ptr<RVOperand> &old_op,

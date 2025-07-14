@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 #include "rv_basic_block.hpp"
 
@@ -38,6 +39,14 @@ public:
     // Stack space management for spilled registers
     void allocate_stack_space(std::shared_ptr<RVVirtualRegister> vir_reg);
     int get_stack_offset(std::shared_ptr<RVVirtualRegister> vir_reg);
+    
+    // 栈溢出寄存器管理
+    void add_spilled_register(std::shared_ptr<RVVirtualRegister> vir_reg, int offset);
+    int get_spilled_offset(std::shared_ptr<RVVirtualRegister> vir_reg) const;
+    bool is_spilled(std::shared_ptr<RVVirtualRegister> vir_reg) const;
+    int get_spill_stack_size() const { return spill_stack_size; }
+    void set_spill_stack_size(int size) { spill_stack_size = size; }
+    int get_total_stack_size() const { return stack_size + spill_stack_size; }
 
     // Virtual register remapping
     void remap_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg, std::shared_ptr<RVVirtualRegister> old_reg);
@@ -53,8 +62,10 @@ private:
     std::string name;
     std::list<RVBasicBlock::Ptr> blocks;
     int stack_size = 0;
+    int spill_stack_size = 0;  // 溢出寄存器占用的栈空间
     std::vector<std::shared_ptr<RVVirtualRegister>> virtual_registers;
     int next_vreg_index = 0;
+    std::unordered_map<std::shared_ptr<RVVirtualRegister>, int> spilled_registers;  // 溢出寄存器映射
 };
 
 }  // namespace backend::riscv
