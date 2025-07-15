@@ -67,6 +67,7 @@ private:
     std::unordered_set<std::shared_ptr<RVVirtualRegister>> all_vir_reg_used; // 新增
     int next_vreg_index = 0;
     std::unordered_map<std::shared_ptr<RVVirtualRegister>, int> spilled_registers;  // 溢出寄存器映射
+    std::unordered_map<std::shared_ptr<RVVirtualRegister>, int> vir_reg2stack_offset; // 虚拟寄存器到栈偏移的映射
 };
 
 }  // namespace backend::riscv

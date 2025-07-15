@@ -3,6 +3,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <iostream>
 
 #include "rv_basic_block.hpp"
 #include "rv_instruction.hpp"
@@ -92,13 +93,13 @@ void RVFunction::liveness_analysis() {
         for (auto it = blocks.rbegin(); it != blocks.rend(); ++it) {
             auto &block = *it;
             auto &info = block->get_live_info();
-            std::unordered_set<std::shared_ptr<RVRegister>> new_live_out;
+            std::unordered_set<std::shared_ptr<RVOperand>> new_live_out;
             for (const auto &succ : block->get_succs()) {
                 for (const auto &reg : succ->get_live_info().live_in) {
                     new_live_out.insert(reg);
                 }
             }
-            std::unordered_set<std::shared_ptr<RVRegister>> new_live_in = new_live_out;
+            std::unordered_set<std::shared_ptr<RVOperand>> new_live_in = new_live_out;
             for (const auto &reg : info.live_def) {
                 new_live_in.erase(reg);
             }
@@ -118,17 +119,18 @@ void RVFunction::liveness_analysis() {
 }
 
 void RVFunction::allocate_stack_space(std::shared_ptr<RVVirtualRegister> vir_reg) {
-    // 为溢出寄存器分配栈空间
-    int offset = stack_size;
-    stack_size += 8;  // 假设每个寄存器占用8字节
-    // 这里可以添加一个映射来记录虚拟寄存器到栈偏移的映射
-    // 暂时简化处理
+    // 为每个虚拟寄存器分配唯一的栈空间
+    stack_size += 8; // 每个寄存器占用8字节
+    vir_reg2stack_offset[vir_reg] = stack_size;
 }
 
 int RVFunction::get_stack_offset(std::shared_ptr<RVVirtualRegister> vir_reg) {
-    // 简化实现：假设所有虚拟寄存器都有相同的偏移
-    // 实际应该维护一个映射表
-    return 0;  // 临时返回0
+    auto it = vir_reg2stack_offset.find(vir_reg);
+    if (it == vir_reg2stack_offset.end()) {
+        std::cerr << "Error: stack offset not found for given virtual register!" << std::endl;
+        std::abort();
+    }
+    return it->second;
 }
 
 void RVFunction::add_spilled_register(std::shared_ptr<RVVirtualRegister> vir_reg, int offset) {
@@ -154,6 +156,18 @@ bool RVFunction::is_spilled(std::shared_ptr<RVVirtualRegister> vir_reg) const {
 
 void RVFunction::remap_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg,
                                         std::shared_ptr<RVVirtualRegister> old_reg) {
+    // 同步 vir_reg2stack_offset
+    auto it = vir_reg2stack_offset.find(old_reg);
+    if (it != vir_reg2stack_offset.end()) {
+        vir_reg2stack_offset[new_reg] = it->second;
+        vir_reg2stack_offset.erase(it);
+    }
+    // 同步溢出寄存器映射
+    // auto spill_it = spilled_registers.find(old_reg);
+    // if (spill_it != spilled_registers.end()) {
+    //     spilled_registers[new_reg] = spill_it->second;
+    //     spilled_registers.erase(spill_it);
+    // }
     // 替换集合中的 old_reg 为 new_reg
     all_vir_reg_used.erase(old_reg);
     all_vir_reg_used.insert(new_reg);

@@ -28,6 +28,7 @@ public:
     virtual void remove_use(const std::shared_ptr<RVInstruction> &inst);
     virtual const std::vector<std::weak_ptr<RVInstruction>> &get_uses() const;
     virtual void replace_all_uses(const std::shared_ptr<RVOperand> &new_operand);
+    virtual void clear_uses() { uses.clear(); }
 
 protected:
     std::vector<std::weak_ptr<RVInstruction>> uses;  // Track which instructions use this operand

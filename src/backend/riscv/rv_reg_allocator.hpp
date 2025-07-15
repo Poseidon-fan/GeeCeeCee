@@ -44,11 +44,8 @@ private:
         const std::vector<std::pair<std::vector<std::shared_ptr<RVInstruction>>*, std::vector<std::shared_ptr<RVInstruction>>::iterator>> &tail_nodes,
         const std::shared_ptr<RVFunction> &func) const;
 
-    // 替换虚拟寄存器为物理寄存器
-    void replace_virtual_registers(const std::shared_ptr<RVFunction> &func);
-
     // 图构建和工作表初始化
-    void add_edge(const std::shared_ptr<RVRegister> &u, const std::shared_ptr<RVRegister> &v);
+    void add_edge(const std::shared_ptr<RVOperand> &u, const std::shared_ptr<RVOperand> &v);
     void build_graph(const std::shared_ptr<RVFunction> &func);
     void make_worklist(const std::shared_ptr<RVFunction> &func);
 
@@ -74,11 +71,11 @@ private:
     OperandSet adjacent(const std::shared_ptr<RVOperand> &n);
 
     // 新增辅助函数声明
-    std::shared_ptr<RVRegister> get_alias(const std::shared_ptr<RVRegister> &n);
-    void add_worklist(const std::shared_ptr<RVRegister> &u);
-    bool OK(const std::shared_ptr<RVRegister> &t, const std::shared_ptr<RVRegister> &r);
+    std::shared_ptr<RVOperand> get_alias(const std::shared_ptr<RVOperand> &n);
+    void add_worklist(const std::shared_ptr<RVOperand> &u);
+    bool OK(const std::shared_ptr<RVOperand> &t, const std::shared_ptr<RVOperand> &r);
     bool conservative(const OperandSet &nodes);
-    void combine(const std::shared_ptr<RVRegister> &u, const std::shared_ptr<RVRegister> &v);
+    void combine(const std::shared_ptr<RVOperand> &u, const std::shared_ptr<RVOperand> &v);
     void freeze_moves(const std::shared_ptr<RVRegister> &u);
     double get_prio_for_spill(const std::shared_ptr<RVRegister> &r);
     std::unordered_set<int> init_ok_colors() const;
@@ -104,10 +101,10 @@ private:
             return std::hash<T1>()(p.first) ^ (std::hash<T2>()(p.second) << 1);
         }
     };
-    std::unordered_set<std::pair<std::shared_ptr<RVRegister>, std::shared_ptr<RVRegister>>, PairHash> adj_set;
+    std::unordered_set<std::pair<std::shared_ptr<RVOperand>, std::shared_ptr<RVOperand>>, PairHash> adj_set;
     OperandMap adj_list;
     std::unordered_map<std::shared_ptr<RVOperand>, int> degree;
-    std::unordered_map<std::shared_ptr<RVRegister>, int> color;
+    std::unordered_map<std::shared_ptr<RVOperand>, int> color;
 
     // 当前处理的寄存器类型
     RVRegister::Type current_type;

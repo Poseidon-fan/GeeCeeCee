@@ -216,7 +216,7 @@ std::string RVInstruction::to_string() const {
     return ss.str();
 }
 
-std::shared_ptr<RVRegister> RVInstruction::get_def() const {
+std::shared_ptr<RVOperand> RVInstruction::get_def() const {
     switch (type) {
         case RVInstType::ADD:
         case RVInstType::SUB:
@@ -277,8 +277,8 @@ std::shared_ptr<RVRegister> RVInstruction::get_def() const {
         case RVInstType::FLE:
         case RVInstType::FMV_S:
         case RVInstType::FCVT_S_W:
-            if (!operands.empty() && operands[0]->get_kind() == RVOperand::Kind::REG) {
-                return std::static_pointer_cast<RVRegister>(operands[0]);
+            if (!operands.empty() && operands[0]) {
+                return operands[0];
             }
             return nullptr;
         default:
@@ -397,7 +397,7 @@ std::vector<std::shared_ptr<RVRegister>> RVInstruction::get_uses() const {
     return uses;
 }
 
-void RVInstruction::replace_def(std::shared_ptr<RVRegister> new_def) {
+void RVInstruction::replace_def(std::shared_ptr<RVOperand> new_def) {
     auto old_def = get_def();
     if (!old_def) return;
 
@@ -407,10 +407,13 @@ void RVInstruction::replace_def(std::shared_ptr<RVRegister> new_def) {
             break;
         }
     }
-    // A register is "used" by the instruction that defines it.
-    // 避免使用 shared_from_this() 来防止循环引用
-    // old_def->remove_use(shared_from_this());
-    // new_def->add_use(shared_from_this());
+    // 只有当新旧def都是RVRegister时才维护use-def链
+    auto old_reg = std::dynamic_pointer_cast<RVRegister>(old_def);
+    auto new_reg = std::dynamic_pointer_cast<RVRegister>(new_def);
+    if (old_reg && new_reg) {
+        old_reg->remove_use(shared_from_this());
+        new_reg->add_use(shared_from_this());
+    }
 }
 
 void RVInstruction::replace_use(std::shared_ptr<RVRegister> old_use, std::shared_ptr<RVRegister> new_use) {
@@ -434,8 +437,10 @@ void RVInstruction::replace_use(std::shared_ptr<RVRegister> old_use, std::shared
     // new_use->add_use(shared_from_this());
 }
 
-void RVInstruction::replace_operand(const std::shared_ptr<RVOperand> &old_op,
+void RVInstruction::replace_operands(const std::shared_ptr<RVOperand> &old_op,
                                     const std::shared_ptr<RVOperand> &new_op) {
+    old_op->remove_use(shared_from_this());
+    new_op->add_use(shared_from_this());
     for (auto &op : operands) {
         if (op == old_op) {
             op = new_op;

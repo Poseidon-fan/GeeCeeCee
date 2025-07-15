@@ -112,12 +112,12 @@ public:
     const auto &get_operands() const { return operands; }
     virtual std::string to_string() const;  // 形如：add x3, x1, x2
 
-    std::shared_ptr<RVRegister> get_def() const;
+    std::shared_ptr<RVOperand> get_def() const;
     std::vector<std::shared_ptr<RVRegister>> get_uses() const;
 
-    void replace_def(std::shared_ptr<RVRegister> new_def);
+    void replace_def(std::shared_ptr<RVOperand> new_def);
     void replace_use(std::shared_ptr<RVRegister> old_use, std::shared_ptr<RVRegister> new_use);
-    virtual void replace_operand(const std::shared_ptr<RVOperand> &old_op, const std::shared_ptr<RVOperand> &new_op);
+    virtual void replace_operands(const std::shared_ptr<RVOperand> &old_op, const std::shared_ptr<RVOperand> &new_op);
 
 protected:
     RVInstruction(RVInstType t, std::vector<std::shared_ptr<RVOperand>> ops) : type(t), operands(std::move(ops)) {}

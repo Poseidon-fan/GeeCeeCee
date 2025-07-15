@@ -139,7 +139,7 @@ void RVRegAllocator::allocate_function(const std::shared_ptr<RVFunction> &func) 
                 }
                 // 执行替换
                 for (const auto &kv : replace_map) {
-                    inst->replace_operand(kv.first, kv.second);
+                    inst->replace_operands(kv.first, kv.second);
                 }
             }
         }
@@ -284,7 +284,7 @@ void RVRegAllocator::build_graph(const std::shared_ptr<RVFunction> &func) {
             // 处理定义寄存器
             auto def = inst->get_def();
             if (def) {
-                std::vector<std::shared_ptr<RVRegister>> def_regs = {def};
+                std::vector<std::shared_ptr<RVOperand>> def_regs = {def};
 
                 // 如果是调用指令，添加调用约定中的定义寄存器
                 if (auto call_inst = std::dynamic_pointer_cast<RVJal>(inst)) {
@@ -408,7 +408,7 @@ void RVRegAllocator::coalesce() {
     auto x = get_alias(m->get_def());
     auto y = get_alias(std::dynamic_pointer_cast<RVRegister>(m->get_operands()[1]));
 
-    std::shared_ptr<RVRegister> u, v;
+    std::shared_ptr<RVOperand> u, v;
     if (y->is_precolored()) {
         u = y;
         v = x;
@@ -428,7 +428,7 @@ void RVRegAllocator::coalesce() {
         bool flag = true;
         if (u->is_precolored()) {
             for (const auto &t : adjacent(v)) {
-                flag = flag && OK(std::dynamic_pointer_cast<RVRegister>(t), u);
+                flag = flag && OK(t, u);
             }
         } else {
             OperandSet computed_nodes;
@@ -542,9 +542,12 @@ void RVRegAllocator::rewrite_program(const std::shared_ptr<RVFunction> &func) {
                         store_inst = RVSd::create(new_def_reg, RVImmediate::create(-offset), reg_info::get_sp());
                     }
 
+                    // 维护 use-def 链
+                    new_def_reg->add_use(store_inst);
                     // 插入 store 指令
                     insert_instruction_after(user, store_inst);
-                    user->replace_operand(spilled_node, new_def_reg);
+                    update_use_def_chain(store_inst);
+                    user->replace_def(new_def_reg);
                     func->replace_virtual_register(new_def_reg, vir_reg);
                 } else {
                     // 需要辅助寄存器计算地址
@@ -563,12 +566,17 @@ void RVRegAllocator::rewrite_program(const std::shared_ptr<RVFunction> &func) {
                         store_inst = RVSd::create(new_def_reg, RVImmediate::create(0), assist_reg);
                     }
 
-                    // 插入指令
-                    insert_instruction_after(user, li_inst);
-                    insert_instruction_after(user, add_inst);
+                    // 插入指令并维护use-def链, 由于逐条插入, 要倒序插入
+                    assist_reg->add_use(add_inst);
+                    assist_reg->add_use(store_inst);
                     insert_instruction_after(user, store_inst);
+                    update_use_def_chain(store_inst);
+                    insert_instruction_after(user, add_inst);
+                    update_use_def_chain(add_inst);
+                    insert_instruction_after(user, li_inst);
+                    update_use_def_chain(li_inst);
 
-                    user->replace_operand(spilled_node, new_def_reg);
+                    user->replace_def(new_def_reg);
                     func->replace_virtual_register(new_def_reg, vir_reg);
                 }
             }
@@ -587,29 +595,38 @@ void RVRegAllocator::rewrite_program(const std::shared_ptr<RVFunction> &func) {
                             // 直接加载
                             auto load_inst =
                                 RVLd::create(RVImmediate::create(-offset), reg_info::get_sp(), new_use_reg);
+                            new_use_reg->add_use(load_inst);
                             insert_instruction_before(user, load_inst);
-                            user->replace_operand(spilled_node, new_use_reg);
+                            update_use_def_chain(load_inst);
+                            user->replace_operands(spilled_node, new_use_reg);
                         } else {
-                            // 需要辅助寄存器
+                            // 这里为什么不需要辅助寄存器, 而是直接使用new_use_reg
                             auto assist_reg = RVVirtualRegister::create(
                                 func->get_next_vreg_index(), RVVirtualRegister::RegType::INT_TYPE, func);
 
-                            auto li_inst = RVLi::create(RVImmediate::create(-offset), assist_reg);
-                            auto add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
-                            auto load_inst = RVLd::create(RVImmediate::create(0), assist_reg, new_use_reg);
+                            auto li_inst = RVLi::create(RVImmediate::create(-offset), new_use_reg);
+                            auto add_inst = RVAdd::create(new_use_reg, reg_info::get_sp(), new_use_reg);
+                            auto load_inst = RVLd::create(RVImmediate::create(0), new_use_reg, new_use_reg);
 
+                            new_use_reg->add_use(li_inst);
+                            new_use_reg->add_use(load_inst);
                             insert_instruction_before(user, li_inst);
+                            update_use_def_chain(li_inst);
                             insert_instruction_before(user, add_inst);
+                            update_use_def_chain(add_inst);
                             insert_instruction_before(user, load_inst);
-                            user->replace_operand(spilled_node, new_use_reg);
+                            update_use_def_chain(load_inst);
+                            user->replace_operands(spilled_node, new_use_reg);
                         }
                     } else {
                         if (offset > -2048 && offset <= 2048) {
                             // 直接加载浮点
                             auto load_inst =
                                 RVFld::create(RVImmediate::create(-offset), reg_info::get_sp(), new_use_reg);
+                            new_use_reg->add_use(load_inst);
                             insert_instruction_before(user, load_inst);
-                            user->replace_operand(spilled_node, new_use_reg);
+                            update_use_def_chain(load_inst);
+                            user->replace_operands(spilled_node, new_use_reg);
                         } else {
                             // 需要辅助寄存器
                             auto assist_reg = RVVirtualRegister::create(
@@ -619,15 +636,23 @@ void RVRegAllocator::rewrite_program(const std::shared_ptr<RVFunction> &func) {
                             auto add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
                             auto load_inst = RVFld::create(RVImmediate::create(0), assist_reg, new_use_reg);
 
+                            assist_reg->add_use(add_inst);
+                            assist_reg->add_use(load_inst);
                             insert_instruction_before(user, li_inst);
+                            update_use_def_chain(li_inst);
                             insert_instruction_before(user, add_inst);
+                            update_use_def_chain(add_inst);
                             insert_instruction_before(user, load_inst);
-                            user->replace_operand(spilled_node, new_use_reg);
+                            update_use_def_chain(load_inst);
+                            user->replace_operands(spilled_node, new_use_reg);
                         }
                     }
+                    user->replace_operands(spilled_node, new_use_reg); // 这里为什么还要再替换一次
                 }
             }
         }
+        // 清空溢出节点的use链，防止重复处理
+        spilled_node->clear_uses();
     }
 }
 
@@ -683,23 +708,23 @@ RVRegAllocator::OperandSet RVRegAllocator::adjacent(const std::shared_ptr<RVOper
     return result;
 }
 
-std::shared_ptr<RVRegister> RVRegAllocator::get_alias(const std::shared_ptr<RVRegister> &n) {
+std::shared_ptr<RVOperand> RVRegAllocator::get_alias(const std::shared_ptr<RVOperand> &n) {
     if (coalesced_nodes.find(n) != coalesced_nodes.end()) {
-        return get_alias(std::dynamic_pointer_cast<RVRegister>(alias[n]));
+        return get_alias(std::dynamic_pointer_cast<RVOperand>(alias[n]));
     } else {
         return n;
     }
 }
 
-void RVRegAllocator::add_worklist(const std::shared_ptr<RVRegister> &u) {
+void RVRegAllocator::add_worklist(const std::shared_ptr<RVOperand> &u) {
     if (!u->is_precolored() && !move_related(u) && (degree.find(u) != degree.end() && degree[u] < K)) {
         freeze_worklist.erase(u);
         simplify_worklist.insert(u);
     }
 }
 
-bool RVRegAllocator::OK(const std::shared_ptr<RVRegister> &t, const std::shared_ptr<RVRegister> &r) {
-    return (degree.find(t) != degree.end() && degree[t] < K) || t->is_precolored() ||
+bool RVRegAllocator::OK(const std::shared_ptr<RVOperand> &t, const std::shared_ptr<RVOperand> &r) {
+    return (degree.find(t) != degree.end() ? degree[t] : 0) < K || t->is_precolored() ||
            adj_set.find({t, r}) != adj_set.end();
 }
 
@@ -716,7 +741,7 @@ bool RVRegAllocator::conservative(const OperandSet &nodes) {
     return true;
 }
 
-void RVRegAllocator::combine(const std::shared_ptr<RVRegister> &u, const std::shared_ptr<RVRegister> &v) {
+void RVRegAllocator::combine(const std::shared_ptr<RVOperand> &u, const std::shared_ptr<RVOperand> &v) {
     if (freeze_worklist.find(v) != freeze_worklist.end()) {
         freeze_worklist.erase(v);
     } else {
@@ -733,9 +758,11 @@ void RVRegAllocator::combine(const std::shared_ptr<RVRegister> &u, const std::sh
     OperandSet v_nodes = {v};
     enable_moves(v_nodes);
 
-    for (const auto &t : adj_list[v]) {
-        add_edge(std::dynamic_pointer_cast<RVRegister>(t), u);
-        decrement_degree(t);
+    if (adj_list.find(v) != adj_list.end()) {
+        for (const auto &t : adj_list[v]) {
+            add_edge(std::dynamic_pointer_cast<RVRegister>(t), u);
+            decrement_degree(t);
+        }
     }
 
     if (degree.find(u) != degree.end() && degree[u] >= K && freeze_worklist.find(u) != freeze_worklist.end()) {
@@ -749,7 +776,7 @@ void RVRegAllocator::freeze_moves(const std::shared_ptr<RVRegister> &u) {
     for (const auto &m : moves) {
         auto x = m->get_def();
         auto y = std::dynamic_pointer_cast<RVRegister>(m->get_operands()[1]);
-        std::shared_ptr<RVRegister> v;
+        std::shared_ptr<RVOperand> v;
 
         if (get_alias(y) == get_alias(u)) {
             v = get_alias(x);
@@ -760,7 +787,7 @@ void RVRegAllocator::freeze_moves(const std::shared_ptr<RVRegister> &u) {
         active_moves.erase(m);
         frozen_moves.insert(m);
 
-        if (node_moves(v).empty() && (degree.find(v) != degree.end() && degree[v] < K)) {
+        if (node_moves(v).empty() && (degree.find(v) != degree.end() ? degree[v] : 0) < K) {
             freeze_worklist.erase(v);
             simplify_worklist.insert(v);
         }
@@ -800,10 +827,23 @@ void RVRegAllocator::enable_moves(const OperandSet &nodes) {
     }
 }
 
-void RVRegAllocator::add_edge(const std::shared_ptr<RVRegister> &u, const std::shared_ptr<RVRegister> &v) {
+void RVRegAllocator::add_edge(const std::shared_ptr<RVOperand> &u, const std::shared_ptr<RVOperand> &v) {
     // 确保u v是同一类型的寄存器（float或者int）
-    bool u_is_int_type = (u->get_type() == RVRegister::Type::INT);
-    bool v_is_int_type = (v->get_type() == RVRegister::Type::INT);
+    bool u_is_int_type = false, v_is_int_type = false;
+
+    // u
+    if (auto u_reg = std::dynamic_pointer_cast<RVRegister>(u)) {
+        u_is_int_type = (u_reg->get_type() == RVRegister::Type::INT);
+    } else if (auto u_vreg = std::dynamic_pointer_cast<RVVirtualRegister>(u)) {
+        u_is_int_type = (u_vreg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE);
+    }
+    // v
+    if (auto v_reg = std::dynamic_pointer_cast<RVRegister>(v)) {
+        v_is_int_type = (v_reg->get_type() == RVRegister::Type::INT);
+    } else if (auto v_vreg = std::dynamic_pointer_cast<RVVirtualRegister>(v)) {
+        v_is_int_type = (v_vreg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE);
+    }
+
     bool is_same_type = u_is_int_type == v_is_int_type;
 
     if (is_same_type && adj_set.find({u, v}) == adj_set.end() && u != v) {
@@ -841,68 +881,6 @@ void RVRegAllocator::add_edge(const std::shared_ptr<RVRegister> &u, const std::s
     }
 }
 
-void RVRegAllocator::replace_virtual_registers(const std::shared_ptr<RVFunction> &func) {
-    for (const auto &block : func->get_blocks()) {
-        auto &insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(block->get_insts());
-        for (auto &inst : insts) {
-            // 替换定义寄存器
-            auto def = inst->get_def();
-            if (def && !def->is_precolored() && color.find(def) != color.end()) {
-                auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(def);
-                if (vir_reg) {
-                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE &&
-                        current_type == RVRegister::Type::INT) {
-                        auto phy_reg = reg_info::get_cpu_reg(color[def]);
-                        inst->replace_def(phy_reg);
-                    } else if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE &&
-                               current_type == RVRegister::Type::FLOAT) {
-                        auto phy_reg = reg_info::get_fpu_reg(color[def]);
-                        inst->replace_def(phy_reg);
-                    }
-                }
-            }
-
-            // 替换操作数
-            std::unordered_map<std::shared_ptr<RVOperand>, std::shared_ptr<RVOperand>> replace_map;
-            for (const auto &operand : inst->get_operands()) {
-                if (!operand->is_precolored()) {
-                    auto vir_reg = std::dynamic_pointer_cast<RVVirtualRegister>(operand);
-                    if (vir_reg) {
-                        bool is_current_type = false;
-                        if (current_type == RVRegister::Type::INT &&
-                            vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
-                            is_current_type = true;
-                        } else if (current_type == RVRegister::Type::FLOAT &&
-                                   vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
-                            is_current_type = true;
-                        }
-
-                        if (is_current_type) {
-                            auto reg_operand = std::dynamic_pointer_cast<RVRegister>(operand);
-                            if (reg_operand && color.find(reg_operand) != color.end()) {
-                                if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE &&
-                                    current_type == RVRegister::Type::INT) {
-                                    auto phy_reg = reg_info::get_cpu_reg(color[reg_operand]);
-                                    replace_map[operand] = phy_reg;
-                                } else if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE &&
-                                           current_type == RVRegister::Type::FLOAT) {
-                                    auto phy_reg = reg_info::get_fpu_reg(color[reg_operand]);
-                                    replace_map[operand] = phy_reg;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 执行替换
-            for (const auto &kv : replace_map) {
-                inst->replace_operand(kv.first, kv.second);
-            }
-        }
-    }
-}
-
 std::vector<std::shared_ptr<RVRegister>> RVRegAllocator::get_call_defs() const {
     std::vector<std::shared_ptr<RVRegister>> result;
 
@@ -932,7 +910,7 @@ std::vector<std::shared_ptr<RVRegister>> RVRegAllocator::get_call_defs() const {
 
 void RVRegAllocator::insert_instruction_before(const std::shared_ptr<RVInstruction> &target,
                                                const std::shared_ptr<RVInstruction> &new_inst) {
-    // 遍历所有函数的所有基本块，找到包含 target 的基本块
+    // 遍历找到包含 target 的基本块
     for (const auto &block : current_function->get_blocks()) {
         auto &insts = const_cast<std::vector<std::shared_ptr<RVInstruction>> &>(block->get_insts());
         auto it = std::find(insts.begin(), insts.end(), target);

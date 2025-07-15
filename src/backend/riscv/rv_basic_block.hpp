@@ -16,10 +16,10 @@ class RVFunction;  // Forward declaration
 
 // 活跃信息结构体
 struct BlockLiveInfo {
-    std::unordered_set<std::shared_ptr<RVRegister>> live_use;
-    std::unordered_set<std::shared_ptr<RVRegister>> live_def;
-    std::unordered_set<std::shared_ptr<RVRegister>> live_in;
-    std::unordered_set<std::shared_ptr<RVRegister>> live_out;
+    std::unordered_set<std::shared_ptr<RVOperand>> live_use;
+    std::unordered_set<std::shared_ptr<RVOperand>> live_def;
+    std::unordered_set<std::shared_ptr<RVOperand>> live_in;
+    std::unordered_set<std::shared_ptr<RVOperand>> live_out;
 };
 
 class RVBasicBlock : public std::enable_shared_from_this<RVBasicBlock> {
