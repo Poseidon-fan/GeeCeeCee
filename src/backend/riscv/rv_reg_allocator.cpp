@@ -25,7 +25,11 @@ RVRegAllocator::~RVRegAllocator() {
 
 // 工具函数：补全 use-def 链
 static void update_use_def_chain(RVInstruction* inst) {
-    for (auto *operand : inst->get_operands()) operand->add_use(inst);
+    const auto& ops = inst->get_operands();
+    logger::INFO("update_use_def_chain: operands size = ", ops.size());
+    for (auto *operand : ops) {
+        if (operand) operand->add_use(inst);
+    }
     if (auto *def = inst->get_def()) def->add_use(inst);
 }
 
@@ -57,7 +61,8 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
         }
 
         // ---- 插入保护指令逻辑 ----
-        if (func->get_name() != "main") {
+        if (func->get_name() != "@main") {
+            // logger:INFO(func->get_name());
             // 获取第一个基本块的指令 vector
             auto first_block = func->get_blocks().front();
             auto &first_insts = const_cast<std::vector<RVInstruction*> &>(first_block->get_insts());
@@ -223,29 +228,29 @@ void RVRegAllocator::gen_protection_move(
     for (int index : protected_regs) {
         if (current_type == RVRegister::Type::INT) {
             // 整数寄存器保护
-            auto phy_reg = reg_info::get_cpu_reg(index);
-            auto vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::INT_TYPE, func);
+            auto *phy_reg = reg_info::get_cpu_reg(index);
+            auto *vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::INT_TYPE, func);
             // 在函数开头插入 mv phy_reg, vir_reg
-            auto mv_in = RVMv::create(phy_reg, vir_reg);
+            auto *mv_in = RVMv::create(phy_reg, vir_reg);
             head_insts.insert(head_insert, mv_in);
             update_use_def_chain(mv_in);
             // 在每个返回块前插入 mv vir_reg, phy_reg
             for (const auto &tail : tail_nodes) {
-                auto mv_out = RVMv::create(vir_reg, phy_reg);
+                auto *mv_out = RVMv::create(vir_reg, phy_reg);
                 tail.first->insert(tail.second, mv_out);
                 update_use_def_chain(mv_out);
             }
         } else {
             // 浮点寄存器保护
-            auto phy_reg = reg_info::get_fpu_reg(index);
-            auto vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::FLOAT_TYPE, func);
+            auto *phy_reg = reg_info::get_fpu_reg(index);
+            auto *vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::FLOAT_TYPE, func);
             // 在函数开头插入 fmv phy_reg, vir_reg
-            auto fmv_in = RVFmv_s::create(phy_reg, vir_reg);
+            auto *fmv_in = RVFmv_s::create(phy_reg, vir_reg);
             head_insts.insert(head_insert, fmv_in);
             update_use_def_chain(fmv_in);
             // 在每个返回块前插入 fmv vir_reg, phy_reg
             for (const auto &tail : tail_nodes) {
-                auto fmv_out = RVFmv_s::create(vir_reg, phy_reg);
+                auto *fmv_out = RVFmv_s::create(vir_reg, phy_reg);
                 tail.first->insert(tail.second, fmv_out);
                 update_use_def_chain(fmv_out);
             }

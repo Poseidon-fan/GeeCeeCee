@@ -129,11 +129,13 @@ public:
     template <typename... Ops>
     static RVInstImpl* create(Ops&&... ops) {
         static_assert(sizeof...(Ops) == N, "operand number mismatch with riscv instruction spec");
-        return new RVInstImpl({std::forward<Ops>(ops)...});
+        return new RVInstImpl(std::forward<Ops>(ops)...);
     }
 
 private:
-    explicit RVInstImpl(std::vector<RVOperand*> ops) : RVInstruction(Ty, std::move(ops)) {}
+    template<typename... Ops>
+    explicit RVInstImpl(Ops&&... ops)
+        : RVInstruction(Ty, std::vector<RVOperand*>{std::forward<Ops>(ops)...}) {}
 };
 
 // R-type (3 operands: rd, rs1, rs2)
