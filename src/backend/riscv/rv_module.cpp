@@ -4,7 +4,28 @@
 
 namespace backend::riscv {
 
-RVFunction::Ptr RVModule::new_function(const std::string &name) {
+RVModule::RVModule() = default;
+
+RVModule::~RVModule() {
+    for (auto& kv : float_constants) {
+        delete kv.second;
+    }
+    float_constants.clear();
+    for (auto& kv : functions) {
+        delete kv.second;
+    }
+    functions.clear();
+    for (auto* var : data_variables) {
+        delete var;
+    }
+    data_variables.clear();
+    for (auto* var : bss_variables) {
+        delete var;
+    }
+    bss_variables.clear();
+}
+
+RVFunction* RVModule::new_function(const std::string &name) {
     auto func = RVFunction::create(name);
     functions[name] = func;
     return func;
@@ -70,7 +91,7 @@ std::string RVModule::emit() const {
     return output;
 }
 
-RVFunction::Ptr RVModule::get_function(const std::string &name) const {
+RVFunction* RVModule::get_function(const std::string &name) const {
     auto it = functions.find(name);
     if (it != functions.end()) {
         return it->second;
@@ -78,9 +99,9 @@ RVFunction::Ptr RVModule::get_function(const std::string &name) const {
     return nullptr;
 }
 
-const std::unordered_map<std::string, RVFunction::Ptr> &RVModule::get_functions() const { return functions; }
+const std::unordered_map<std::string, RVFunction*>& RVModule::get_functions() const { return functions; }
 
-void RVModule::add_global_variable(const RVGlobalVar::Ptr &var) {
+void RVModule::add_global_variable(RVGlobalVar* var) {
     if (var->is_zero_initialized()) {
         bss_variables.push_back(var);
     } else {
@@ -88,6 +109,6 @@ void RVModule::add_global_variable(const RVGlobalVar::Ptr &var) {
     }
 }
 
-void RVModule::add_bss_variable(const RVGlobalVar::Ptr &var) { bss_variables.push_back(var); }
+void RVModule::add_bss_variable(RVGlobalVar* var) { bss_variables.push_back(var); }
 
 }  // namespace backend::riscv

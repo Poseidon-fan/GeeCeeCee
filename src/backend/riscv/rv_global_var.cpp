@@ -23,9 +23,12 @@ void print_constant(ir::Constant *constant, std::string &out) {
 
 namespace backend::riscv {
 
-RVGlobalVar::Ptr RVGlobalVar::create(ir::GlobalVariable *gv) { return Ptr(new RVGlobalVar(gv)); }
-
 RVGlobalVar::RVGlobalVar(ir::GlobalVariable *gv) : gv(gv) {}
+
+RVGlobalVar::~RVGlobalVar() {
+    // 假设gv的生命周期由外部管理，这里不delete
+    // 如果需要delete，请将此处改为 delete gv;
+}
 
 std::string RVGlobalVar::printAsm() const {
     std::string ret;

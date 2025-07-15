@@ -2,7 +2,6 @@
 #define GEECEECEE_RV_INSTRUCTION_HPP
 
 #pragma once
-#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -12,7 +11,6 @@
 namespace backend::riscv {
 
 class RVInstruction;
-using RVInstPtr = std::shared_ptr<RVInstruction>;
 
 /* --- 指令枚举，与字符串映射 --- */
 enum class RVInstType {
@@ -105,24 +103,23 @@ enum class RVInstType {
 extern const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR;
 
 /* --- 指令基类 --- */
-class RVInstruction : public std::enable_shared_from_this<RVInstruction> {
+class RVInstruction {
 public:
-    virtual ~RVInstruction() = default;
+    virtual ~RVInstruction();
     RVInstType get_type() const { return type; }
     const auto &get_operands() const { return operands; }
     virtual std::string to_string() const;  // 形如：add x3, x1, x2
 
-    std::shared_ptr<RVOperand> get_def() const;
-    std::vector<std::shared_ptr<RVRegister>> get_uses() const;
+    RVOperand* get_def() const;
 
-    void replace_def(std::shared_ptr<RVOperand> new_def);
-    void replace_use(std::shared_ptr<RVRegister> old_use, std::shared_ptr<RVRegister> new_use);
-    virtual void replace_operands(const std::shared_ptr<RVOperand> &old_op, const std::shared_ptr<RVOperand> &new_op);
+    void replace_def(RVOperand* new_def);
+    void replace_use(RVRegister* old_use, RVRegister* new_use);
+    virtual void replace_operands(RVOperand* old_op, RVOperand* new_op);
 
 protected:
-    RVInstruction(RVInstType t, std::vector<std::shared_ptr<RVOperand>> ops) : type(t), operands(std::move(ops)) {}
+    RVInstruction(RVInstType t, std::vector<RVOperand*> ops) : type(t), operands(std::move(ops)) {}
     RVInstType type;
-    std::vector<std::shared_ptr<RVOperand>> operands;
+    std::vector<RVOperand*> operands;
 };
 
 /* --- 带 create 的具体指令模板 --- */
@@ -130,13 +127,13 @@ template <RVInstType Ty, size_t N>
 class RVInstImpl final : public RVInstruction {
 public:
     template <typename... Ops>
-    static std::shared_ptr<RVInstImpl> create(Ops &&...ops) {
+    static RVInstImpl* create(Ops&&... ops) {
         static_assert(sizeof...(Ops) == N, "operand number mismatch with riscv instruction spec");
-        return std::shared_ptr<RVInstImpl>(new RVInstImpl({std::forward<Ops>(ops)...}));
+        return new RVInstImpl({std::forward<Ops>(ops)...});
     }
 
 private:
-    explicit RVInstImpl(std::vector<std::shared_ptr<RVOperand>> ops) : RVInstruction(Ty, std::move(ops)) {}
+    explicit RVInstImpl(std::vector<RVOperand*> ops) : RVInstruction(Ty, std::move(ops)) {}
 };
 
 // R-type (3 operands: rd, rs1, rs2)

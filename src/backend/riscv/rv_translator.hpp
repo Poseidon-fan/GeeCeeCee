@@ -14,25 +14,25 @@ namespace backend::riscv {
 
 class RVTranslator {
 public:
-    static RVModule::Ptr translate(ir::Module *ir_module);
+    static RVModule* translate(ir::Module *ir_module);
 
 private:
     explicit RVTranslator(ir::Module *ir_mod) : ir_module(ir_mod) {}
 
-    RVModule::Ptr run();
+    RVModule* run();
     void translate_function(std::shared_ptr<ir::Function> ir_func);
     void translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVBasicBlock::Ptr rv_bb);
     void translate_instruction(std::shared_ptr<ir::Instruction> ir_inst, RVBasicBlock::Ptr rv_bb);
 
     // 操作数获取和寄存器分配
-    std::shared_ptr<RVOperand> get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
-    std::shared_ptr<RVOperand> get_reg_only_from_value(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
-    std::shared_ptr<RVOperand> get_reg_or_imm_from_value(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value, bool _2048_flag);
-    std::shared_ptr<RVVirtualRegister> get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirtualRegister::RegType reg_type);
-    std::shared_ptr<RVVirtualRegister> get_new_vir_reg(RVVirtualRegister::RegType reg_type);
-    std::shared_ptr<RVOperand> allocate_register();
-    std::shared_ptr<RVOperand> allocate_fregister();
-    std::shared_ptr<RVVirtualRegister> allocate_virtual_register(RVVirtualRegister::RegType reg_type);
+    RVOperand* get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
+    RVOperand* get_reg_only_from_value(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
+    RVOperand* get_reg_or_imm_from_value(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value, bool _2048_flag);
+    RVVirtualRegister* get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirtualRegister::RegType reg_type);
+    RVVirtualRegister* get_new_vir_reg(RVVirtualRegister::RegType reg_type);
+    RVOperand* allocate_register();
+    RVOperand* allocate_fregister();
+    RVVirtualRegister* allocate_virtual_register(RVVirtualRegister::RegType reg_type);
     std::string get_label_name(std::shared_ptr<ir::BasicBlock> bb);
 
     // 二元操作翻译方法
@@ -65,18 +65,18 @@ private:
     // 辅助方法
     int calculate_array_size(std::shared_ptr<ir::ArrayType> arr_ty);
     bool pre_process(std::shared_ptr<ir::Instruction> instruction, bool predefine);
-    void add_instruction(std::shared_ptr<RVInstruction> inst, RVBasicBlock::Ptr bb, bool predefine);
+    void add_instruction(RVInstruction* inst, RVBasicBlock::Ptr bb, bool predefine);
 
 private:
     ir::Module *ir_module;
-    RVModule::Ptr rv_module;
+    RVModule* rv_module;
     RVFunction::Ptr current_function;
     RVBasicBlock::Ptr current_basic_block;
 
     // 映射表
-    std::unordered_map<ir::Value *, std::shared_ptr<RVOperand>> value_to_operand;
+    std::unordered_map<ir::Value *, RVOperand*> value_to_operand;
     std::unordered_map<ir::BasicBlock *, std::string> bb_to_label;
-    std::unordered_map<ir::Instruction *, std::vector<std::shared_ptr<RVInstruction>>> predefines;
+    std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
 
     // 寄存器分配
     int next_temp_reg = 5;           // 从 t0(x5) 开始分配临时寄存器

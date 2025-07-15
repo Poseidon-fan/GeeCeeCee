@@ -11,16 +11,16 @@ namespace backend::riscv {
 class LiveInfo {
 public:
     // 活跃使用集合
-    std::unordered_set<std::shared_ptr<RVOperand>> live_use;
+    std::unordered_set<RVOperand*> live_use;
 
     // 活跃定义集合
-    std::unordered_set<std::shared_ptr<RVOperand>> live_def;
+    std::unordered_set<RVOperand*> live_def;
 
     // 入口活跃集合
-    std::unordered_set<std::shared_ptr<RVOperand>> live_in;
+    std::unordered_set<RVOperand*> live_in;
 
     // 出口活跃集合
-    std::unordered_set<std::shared_ptr<RVOperand>> live_out;
+    std::unordered_set<RVOperand*> live_out;
 
     LiveInfo() = default;
 

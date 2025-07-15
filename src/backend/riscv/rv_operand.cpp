@@ -17,50 +17,25 @@ const char *const REGISTER_NAMES[] = {"zero", "ra", "sp", "gp", "tp",  "t0",  "t
                                       "s6",   "s7", "s8", "s9", "s10", "s11", "t3", "t4", "t5", "t6"};
 
 /* -------- Base RVOperand Def-Use Management -------- */
-void RVOperand::add_use(const std::shared_ptr<RVInstruction> &inst) { uses.emplace_back(inst); }
+void RVOperand::add_use(RVInstruction *inst) { uses.emplace_back(inst); }
 
-void RVOperand::remove_use(const std::shared_ptr<RVInstruction> &inst) {
-    uses.erase(std::remove_if(uses.begin(),
-                              uses.end(),
-                              [&inst](const std::weak_ptr<RVInstruction> &weak_inst) {
-                                  auto locked = weak_inst.lock();
-                                  return !locked || locked == inst;
-                              }),
-               uses.end());
+void RVOperand::remove_use(RVInstruction *inst) {
+    uses.erase(std::remove(uses.begin(), uses.end(), inst), uses.end());
 }
 
-const std::vector<std::weak_ptr<RVInstruction>> &RVOperand::get_uses() const { return uses; }
+const std::vector<RVInstruction *> &RVOperand::get_uses() const { return uses; }
 
-void RVOperand::replace_all_uses(const std::shared_ptr<RVOperand> &new_operand) {
-    // Create a copy of the uses vector to avoid iterator invalidation
-    auto uses_copy = uses;
-
-    for (auto &weak_inst : uses_copy) {
-        if (auto inst = weak_inst.lock()) {
-            // For now, we only support replacing registers in instructions
-            // This is a limitation of the current instruction interface
-            if (auto old_reg = std::dynamic_pointer_cast<RVRegister>(shared_from_this())) {
-                if (auto new_reg = std::dynamic_pointer_cast<RVRegister>(new_operand)) {
-                    inst->replace_use(old_reg, new_reg);
-                }
-            }
-            // 新增：通用 operand 替换
-            // 避免使用 shared_from_this() 来防止循环引用
-            // inst->replace_operands(std::static_pointer_cast<RVOperand>(shared_from_this()), new_operand);
-        }
-    }
-
-    // Clear the uses since they all should have been transferred
+RVOperand::~RVOperand() {
     uses.clear();
 }
 
 /* -------- Register -------- */
-RVRegister::Ptr RVRegister::create(int phys_id, const std::string &name) {
-    return std::shared_ptr<RVRegister>(new RVRegister(phys_id, name));
+RVRegister *RVRegister::create(int phys_id, const std::string &name) {
+    return new RVRegister(phys_id, name);
 }
 
-RVRegister::Ptr RVRegister::create(int phys_id, const std::string &name, RVRegister::Type type) {
-    return std::shared_ptr<RVRegister>(new RVRegister(phys_id, name, type));
+RVRegister *RVRegister::create(int phys_id, const std::string &name, RVRegister::Type type) {
+    return new RVRegister(phys_id, name, type);
 }
 
 std::string RVRegister::to_string() const {
@@ -73,37 +48,45 @@ std::string RVRegister::to_string() const {
     return "x" + std::to_string(_phys_id);
 }
 
-void RVRegister::add_use(const std::shared_ptr<RVInstruction> &inst) { RVOperand::add_use(inst); }
+void RVRegister::add_use(RVInstruction *inst) { RVOperand::add_use(inst); }
 
-void RVRegister::remove_use(const std::shared_ptr<RVInstruction> &inst) { RVOperand::remove_use(inst); }
+void RVRegister::remove_use(RVInstruction *inst) { RVOperand::remove_use(inst); }
+
+RVRegister::~RVRegister() {}
 
 /* -------- Immediate -------- */
-RVImmediate::Ptr RVImmediate::create(long long val) { return std::shared_ptr<RVImmediate>(new RVImmediate(val)); }
+RVImmediate *RVImmediate::create(long long val) { return new RVImmediate(val); }
 
-RVImmediate::Ptr RVImmediate::create() { return std::shared_ptr<RVImmediate>(new RVImmediate(1)); }
+RVImmediate *RVImmediate::create() { return new RVImmediate(1); }
 
 RVImmediate::RVImmediate(long long val) : val(val) {}
 
 std::string RVImmediate::to_string() const { return std::to_string(val); }
 
+RVImmediate::~RVImmediate() {}
+
 /* -------- Label / Symbol -------- */
-RVLabel::Ptr RVLabel::create(std::string name) { return std::shared_ptr<RVLabel>(new RVLabel(std::move(name))); }
+RVLabel *RVLabel::create(std::string name) { return new RVLabel(std::move(name)); }
+
+RVLabel::~RVLabel() {}
 
 /* -------- Stack Location -------- */
-RVStk::Ptr RVStk::create(int offset) { return std::shared_ptr<RVStk>(new RVStk(offset)); }
+RVStk *RVStk::create(int offset) { return new RVStk(offset); }
 
 std::string RVStk::to_string() const { return std::to_string(_offset) + "(sp)"; }
 
+RVStk::~RVStk() {}
+
 /* -------- Stack Fixer -------- */
-RVStackFixer::Ptr RVStackFixer::create(std::shared_ptr<RVFunction> function, int extra_offset) {
-    return std::shared_ptr<RVStackFixer>(new RVStackFixer(std::move(function), extra_offset));
+RVStackFixer *RVStackFixer::create(RVFunction *function, int extra_offset) {
+    return new RVStackFixer(function, extra_offset);
 }
 
-RVStackFixer::RVStackFixer(std::shared_ptr<RVFunction> function, int extra_offset)
+RVStackFixer::RVStackFixer(RVFunction *function, int extra_offset)
     : _function(function), _extra_offset(extra_offset) {}
 
 std::string RVStackFixer::to_string() const {
-    auto function = _function.lock();
+    auto function = _function;
     if (!function) {
         // Fallback if function is no longer available
         return std::to_string(_extra_offset) + "(sp)";
@@ -123,28 +106,34 @@ std::string RVStackFixer::to_string() const {
     }
 }
 
-/* -------- Symbol Address Parts -------- */
-RVHi::Ptr RVHi::create(RVLabel::Ptr label) { return std::shared_ptr<RVHi>(new RVHi(std::move(label))); }
+RVStackFixer::~RVStackFixer() {}
 
-RVHi::RVHi(RVLabel::Ptr label) : _label(std::move(label)) {}
+/* -------- Symbol Address Parts -------- */
+RVHi *RVHi::create(RVLabel *label) { return new RVHi(label); }
+
+RVHi::RVHi(RVLabel *label) : _label(label) {}
 
 std::string RVHi::to_string() const { return "%hi(" + _label->name() + ")"; }
 
-RVLabel::Ptr RVHi::get_label() const { return _label; }
+RVLabel *RVHi::get_label() const { return _label; }
 
-RVLo::Ptr RVLo::create(RVLabel::Ptr label) { return std::shared_ptr<RVLo>(new RVLo(std::move(label))); }
+RVHi::~RVHi() {}
 
-RVLo::RVLo(RVLabel::Ptr label) : _label(std::move(label)) {}
+RVLo *RVLo::create(RVLabel *label) { return new RVLo(label); }
+
+RVLo::RVLo(RVLabel *label) : _label(label) {}
 
 std::string RVLo::to_string() const { return "%lo(" + _label->name() + ")"; }
 
-RVLabel::Ptr RVLo::get_label() const { return _label; }
+RVLabel *RVLo::get_label() const { return _label; }
+
+RVLo::~RVLo() {}
 
 /* -------- Virtual Register -------- */
-RVVirtualRegister::Ptr RVVirtualRegister::create(int index,
+RVVirtualRegister *RVVirtualRegister::create(int index,
                                                  RVVirtualRegister::RegType reg_type,
-                                                 std::shared_ptr<RVFunction> function) {
-    auto vir_reg = std::shared_ptr<RVVirtualRegister>(new RVVirtualRegister(index, reg_type, function));
+                                                 RVFunction *function) {
+    auto vir_reg = new RVVirtualRegister(index, reg_type, function);
 
     // Register the virtual register with the function after construction
     if (function) {
@@ -154,7 +143,7 @@ RVVirtualRegister::Ptr RVVirtualRegister::create(int index,
     return vir_reg;
 }
 
-RVVirtualRegister::RVVirtualRegister(int index, RegType reg_type, std::shared_ptr<RVFunction> function)
+RVVirtualRegister::RVVirtualRegister(int index, RegType reg_type, RVFunction *function)
     : _index(index), _reg_type(reg_type), _function(function) {
     // Generate name based on type and index, mimicking Java logic
     if (reg_type == RegType::INT_TYPE) {
@@ -170,5 +159,7 @@ RVVirtualRegister::RVVirtualRegister(int index, RegType reg_type, std::shared_pt
         // from the create() method after construction.
     }
 }
+
+RVVirtualRegister::~RVVirtualRegister() {}
 
 }  // namespace backend::riscv

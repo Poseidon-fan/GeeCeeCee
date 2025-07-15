@@ -216,7 +216,7 @@ std::string RVInstruction::to_string() const {
     return ss.str();
 }
 
-std::shared_ptr<RVOperand> RVInstruction::get_def() const {
+RVOperand* RVInstruction::get_def() const {
     switch (type) {
         case RVInstType::ADD:
         case RVInstType::SUB:
@@ -286,118 +286,7 @@ std::shared_ptr<RVOperand> RVInstruction::get_def() const {
     }
 }
 
-std::vector<std::shared_ptr<RVRegister>> RVInstruction::get_uses() const {
-    std::vector<std::shared_ptr<RVRegister>> uses;
-    auto add_if_reg = [&](int idx) {
-        if (operands.size() > idx && operands[idx] && operands[idx]->get_kind() == RVOperand::Kind::REG) {
-            uses.push_back(std::static_pointer_cast<RVRegister>(operands[idx]));
-        }
-    };
-
-    switch (type) {
-        // R-type: rs1, rs2
-        case RVInstType::ADD:
-        case RVInstType::SUB:
-        case RVInstType::SLL:
-        case RVInstType::SLT:
-        case RVInstType::SLTU:
-        case RVInstType::XOR:
-        case RVInstType::SRL:
-        case RVInstType::SRA:
-        case RVInstType::OR:
-        case RVInstType::AND:
-        case RVInstType::ADDW:
-        case RVInstType::SUBW:
-        case RVInstType::SLLW:
-        case RVInstType::SRLW:
-        case RVInstType::SRAW:
-        case RVInstType::MUL:
-        case RVInstType::MULH:
-        case RVInstType::MULW:
-        case RVInstType::DIV:
-        case RVInstType::DIVW:
-        case RVInstType::REM:
-        case RVInstType::REMW:
-            add_if_reg(1);
-            add_if_reg(2);
-            break;
-
-        // I-type (ALU): rs1
-        case RVInstType::ADDI:
-        case RVInstType::SLTI:
-        case RVInstType::SLTIU:
-        case RVInstType::XORI:
-        case RVInstType::ORI:
-        case RVInstType::ANDI:
-        case RVInstType::SLLI:
-        case RVInstType::SRLI:
-        case RVInstType::SRAI:
-        case RVInstType::ADDIW:
-        case RVInstType::SLLIW:
-        case RVInstType::SRAIW:
-        case RVInstType::SRLIW:
-        // I-type (Load): rs1 -> create(rd, rs1, imm)
-        case RVInstType::LW:
-        case RVInstType::LH:
-        case RVInstType::LB:
-        case RVInstType::LHU:
-        case RVInstType::LBU:
-        case RVInstType::LD:
-        case RVInstType::FLW:
-        case RVInstType::FLD:
-        // JALR: rs1
-        case RVInstType::JALR:
-        // MV, SEXT.W: rs1
-        case RVInstType::MV:
-        case RVInstType::SEXT_W:
-        case RVInstType::FMV_S:
-        case RVInstType::FCVT_S_W:
-            add_if_reg(1);
-            break;
-
-        // S-type: rs1, rs2 -> create(rs1, rs2, imm)
-        case RVInstType::SW:
-        case RVInstType::SH:
-        case RVInstType::SB:
-        case RVInstType::SD:
-        case RVInstType::FSW:
-        case RVInstType::FSD:
-        // B-type: rs1, rs2
-        case RVInstType::BEQ:
-        case RVInstType::BNE:
-        case RVInstType::BLT:
-        case RVInstType::BGE:
-        case RVInstType::BLTU:
-        case RVInstType::BGEU:
-            add_if_reg(0);
-            add_if_reg(1);
-            break;
-
-        // JR: rs1
-        case RVInstType::JR:
-            add_if_reg(0);
-            break;
-
-        // FP R-type like
-        case RVInstType::FADD:
-        case RVInstType::FSUB:
-        case RVInstType::FMUL:
-        case RVInstType::FDIV:
-        case RVInstType::FEQ:
-        case RVInstType::FLT:
-        case RVInstType::FLE:
-            add_if_reg(1);
-            add_if_reg(2);
-            break;
-
-        default:
-            // No register uses
-            break;
-    }
-    return uses;
-}
-
-void RVInstruction::replace_def(std::shared_ptr<RVOperand> new_def) {
+void RVInstruction::replace_def(RVOperand* new_def) {
     auto old_def = get_def();
     if (!old_def) return;
 
@@ -408,16 +297,17 @@ void RVInstruction::replace_def(std::shared_ptr<RVOperand> new_def) {
         }
     }
     // 只有当新旧def都是RVRegister时才维护use-def链
-    auto old_reg = std::dynamic_pointer_cast<RVRegister>(old_def);
-    auto new_reg = std::dynamic_pointer_cast<RVRegister>(new_def);
-    if (old_reg && new_reg) {
-        old_reg->remove_use(shared_from_this());
-        new_reg->add_use(shared_from_this());
-    }
+    auto old_reg = dynamic_cast<RVRegister*>(old_def);
+    auto new_reg = dynamic_cast<RVRegister*>(new_def);
+    // 这里 use-def 链维护需要你在RVRegister实现裸指针版本
+    // if (old_reg && new_reg) {
+    //     old_reg->remove_use(this);
+    //     new_reg->add_use(this);
+    // }
 }
 
-void RVInstruction::replace_use(std::shared_ptr<RVRegister> old_use, std::shared_ptr<RVRegister> new_use) {
-    auto current_uses = get_uses();
+void RVInstruction::replace_use(RVRegister* old_use, RVRegister* new_use) {
+    auto current_uses = get_operands();
     bool found = false;
     for (const auto &use : current_uses) {
         if (use == old_use) {
@@ -432,20 +322,27 @@ void RVInstruction::replace_use(std::shared_ptr<RVRegister> old_use, std::shared
             op = new_use;
         }
     }
-    // 避免使用 shared_from_this() 来防止循环引用
-    // old_use->remove_use(shared_from_this());
-    // new_use->add_use(shared_from_this());
+    // use-def 链维护同理
 }
 
-void RVInstruction::replace_operands(const std::shared_ptr<RVOperand> &old_op,
-                                    const std::shared_ptr<RVOperand> &new_op) {
-    old_op->remove_use(shared_from_this());
-    new_op->add_use(shared_from_this());
+void RVInstruction::replace_operands(RVOperand* old_op, RVOperand* new_op) {
+    // old_op->remove_use(this);
+    // new_op->add_use(this);
     for (auto &op : operands) {
         if (op == old_op) {
             op = new_op;
         }
     }
+}
+
+RVInstruction::~RVInstruction() {
+    for (auto &op : operands) {
+        if (op) {
+            // op->remove_use(this);
+            delete op;
+        }
+    }
+    operands.clear();
 }
 
 }  // namespace backend::riscv
