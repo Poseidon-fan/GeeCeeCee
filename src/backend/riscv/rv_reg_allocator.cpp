@@ -107,18 +107,19 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
         for (auto block : func->get_blocks()) {
             auto &insts = const_cast<std::vector<RVInstruction*> &>(block->get_insts());
             for (auto inst : insts) {
+                // logger::INFO(inst->to_string());
                 // 替换定义寄存器
                 auto def = inst->get_def();
                 auto vir_reg = dynamic_cast<RVVirtualRegister*>(def);
-                auto def_reg = dynamic_cast<RVRegister*>(def);
-                if (vir_reg && def_reg && color.find(def_reg) != color.end()) {
+                if (vir_reg && color.find(vir_reg) != color.end()) {
                     if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE &&
                         current_type == RVRegister::Type::INT) {
-                        auto phy_reg = reg_info::get_cpu_reg(color[def_reg]);
+                        logger:INFO("ok0");
+                        auto phy_reg = reg_info::get_cpu_reg(color[vir_reg]);
                         inst->replace_def(phy_reg);
                     } else if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE &&
                                current_type == RVRegister::Type::FLOAT) {
-                        auto phy_reg = reg_info::get_fpu_reg(color[def_reg]);
+                        auto phy_reg = reg_info::get_fpu_reg(color[vir_reg]);
                         inst->replace_def(phy_reg);
                     }
                 }
@@ -127,8 +128,7 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
                 std::unordered_map<RVOperand*, RVOperand*> replace_map;
                 for (auto operand : inst->get_operands()) {
                     auto vir_op = dynamic_cast<RVVirtualRegister*>(operand);
-                    auto reg_operand = dynamic_cast<RVRegister*>(operand);
-                    if (vir_op && reg_operand && color.find(reg_operand) != color.end()) {
+                    if (vir_op && color.find(vir_op) != color.end()) {
                         bool is_current_type = false;
                         if (current_type == RVRegister::Type::INT &&
                             vir_op->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
@@ -140,11 +140,12 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
                         if (is_current_type) {
                             if (vir_op->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE &&
                                 current_type == RVRegister::Type::INT) {
-                                auto phy_reg = reg_info::get_cpu_reg(color[reg_operand]);
+                                logger::INFO("ok1");
+                                auto phy_reg = reg_info::get_cpu_reg(color[vir_op]);
                                 replace_map[operand] = phy_reg;
                             } else if (vir_op->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE &&
                                        current_type == RVRegister::Type::FLOAT) {
-                                auto phy_reg = reg_info::get_fpu_reg(color[reg_operand]);
+                                auto phy_reg = reg_info::get_fpu_reg(color[vir_op]);
                                 replace_map[operand] = phy_reg;
                             }
                         }
