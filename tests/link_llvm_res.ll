@@ -28,6 +28,7 @@ target triple = "x86_64-pc-linux-gnu"
 @.str.8 = private unnamed_addr constant [25 x i8] c"TOTAL: %dH-%dM-%dS-%dus\0A\00", align 1
 @_sysy_start = common dso_local global %struct.timeval zeroinitializer, align 8
 @_sysy_end = common dso_local global %struct.timeval zeroinitializer, align 8
+@global_var_0 = global i32 10
 
 ; Function Attrs: noinline nounwind optnone uwtable
 define dso_local void @before_main() #0 {
@@ -497,28 +498,11 @@ define dso_local void @_sysy_stoptime(i32 %0) #0 {
 
 define i32 @main() {
 block_0:
-  %var_0 = srem i32 6, 3
-  %var_1 = icmp ne i32 %var_0, 0
-  br i1 %var_1, label %block_4, label %block_2
-
-block_1:                                          ; preds = %block_4
-  ret i32 10
-
-0:                                                ; No predecessors!
-  br label %block_3
-
-block_2:                                          ; preds = %block_4, %block_0
-  ret i32 5
-
-1:                                                ; No predecessors!
-  br label %block_3
-
-block_3:                                          ; preds = %1, %0
-  ret i32 0
-
-block_4:                                          ; preds = %block_0
-  %var_3 = icmp ne i32 5, 0
-  br i1 %var_3, label %block_1, label %block_2
+  %var_0 = alloca i32, align 4
+  store i32 2, ptr %var_0, align 4
+  %var_2 = load i32, ptr %var_0, align 4
+  %var_3 = sub i32 %var_2, 10
+  ret i32 %var_3
 }
 
 attributes #0 = { noinline nounwind optnone uwtable "correctly-rounded-divide-sqrt-fp-math"="false" "disable-tail-calls"="false" "frame-pointer"="all" "less-precise-fpmad"="false" "min-legal-vector-width"="0" "no-infs-fp-math"="false" "no-jump-tables"="false" "no-nans-fp-math"="false" "no-signed-zeros-fp-math"="false" "no-trapping-math"="false" "stack-protector-buffer-size"="8" "target-cpu"="x86-64" "target-features"="+cx8,+fxsr,+mmx,+sse,+sse2,+x87" "unsafe-fp-math"="false" "use-soft-float"="false" }
