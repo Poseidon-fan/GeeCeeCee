@@ -29,6 +29,9 @@ COMMON_PASS(GepSplitting);  // This optimization is deprecated, as it interferes
 COMMON_PASS(ConstArrayFold);
 COMMON_PASS(SparseConditionalConstantPropagation);
 COMMON_PASS(TailRecursionElimination);
+COMMON_PASS(CallGraphAnalyzation);
+COMMON_PASS(PureFunctionAnalysis);
+COMMON_PASS(LocalArrayLift);
 
 }  // namespace opt::pass
 
