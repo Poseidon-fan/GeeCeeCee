@@ -79,15 +79,15 @@ private:
     bool conservative(const OperandSet &nodes);
     void combine(RVOperand *u, RVOperand *v);
     void freeze_moves(RVRegister *u);
-    static double get_prio_for_spill(RVRegister *r);
+    double get_prio_for_spill(RVRegister *r);
     std::unordered_set<int> init_ok_colors() const;
     void enable_moves(const OperandSet &nodes);
     std::vector<RVRegister*> get_call_defs() const;
 
     // 指令插入辅助函数
-    static void insert_instruction_before(const RVInstruction *target,
+    void insert_instruction_before(RVInstruction *target,
                                    RVInstruction *new_inst);
-    static void insert_instruction_after(RVInstruction *target,
+    void insert_instruction_after(RVInstruction *target,
                                   RVInstruction *new_inst);
 
     OperandSet simplify_worklist, freeze_worklist, spill_worklist;
