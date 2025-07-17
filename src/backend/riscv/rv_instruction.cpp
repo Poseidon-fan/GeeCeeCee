@@ -279,7 +279,7 @@ RVReg* RVInstruction::get_def() const {
         case RVInstType::FCVT_S_W:
             if (!operands.empty() && operands[0]) {
                 if (auto* rv_reg = dynamic_cast<RVReg*>(operands[0])) {
-                    return rv_reg;  // 是 RVReg*，返回它
+                    return rv_reg;
                 }
             }
             return nullptr;
@@ -288,51 +288,22 @@ RVReg* RVInstruction::get_def() const {
     }
 }
 
-void RVInstruction::replace_def(RVOperand* new_def) {
-    auto old_def = get_def();
+void RVInstruction::replace_def(RVReg* new_def) {
+    auto *old_def = get_def();
     if (!old_def) return;
 
-    for (auto &op : operands) {
-        if (op == old_def) {
-            op = new_def;
-            break;
-        }
-    }
-    // 只有当新旧def都是RVRegister时才维护use-def链
-    auto old_reg = dynamic_cast<RVPhyReg*>(old_def);
-    auto new_reg = dynamic_cast<RVPhyReg*>(new_def);
-    // 这里 use-def 链维护需要你在RVRegister实现裸指针版本
-    // if (old_reg && new_reg) {
-    //     old_reg->remove_use(this);
-    //     new_reg->add_use(this);
-    // }
+    old_def->remove_use(this);
+    new_def->add_use(this);
+
+    operands[0] = new_def;
 }
 
-void RVInstruction::replace_use(RVPhyReg* old_use, RVPhyReg* new_use) {
-    auto current_uses = get_operands();
-    bool found = false;
-    for (const auto &use : current_uses) {
-        if (use == old_use) {
-            found = true;
-            break;
-        }
-    }
-    if (!found) return;
-
+void RVInstruction::replace_regs(RVReg* old_reg, RVReg* new_reg) {
+    old_reg->remove_use(this);
+    new_reg->add_use(this);
     for (auto &op : operands) {
-        if (op == old_use) {
-            op = new_use;
-        }
-    }
-    // use-def 链维护同理
-}
-
-void RVInstruction::replace_operands(RVOperand* old_op, RVOperand* new_op) {
-    // old_op->remove_use(this);
-    // new_op->add_use(this);
-    for (auto &op : operands) {
-        if (op == old_op) {
-            op = new_op;
+        if (op == old_reg) {
+            op = new_reg;
         }
     }
 }

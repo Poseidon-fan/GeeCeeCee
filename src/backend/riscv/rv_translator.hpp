@@ -31,8 +31,8 @@ private:
     RVOperand* get_reg_or_imm_from_value(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value, bool _2048_flag);
     RVVirReg* get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirReg::RegType reg_type);
     RVVirReg* get_new_vir_reg(RVVirReg::RegType reg_type);
-    RVOperand* allocate_register();
-    RVOperand* allocate_fregister();
+    RVVirReg* allocate_register();
+    RVVirReg* allocate_fregister();
     RVVirReg* allocate_virtual_register(RVVirReg::RegType reg_type);
     std::string get_label_name(std::shared_ptr<ir::BasicBlock> bb);
 

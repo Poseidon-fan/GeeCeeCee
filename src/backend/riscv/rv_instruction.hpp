@@ -112,9 +112,8 @@ public:
 
     RVReg* get_def() const;
 
-    void replace_def(RVOperand* new_def);
-    void replace_use(RVPhyReg* old_use, RVPhyReg* new_use);
-    virtual void replace_operands(RVOperand* old_op, RVOperand* new_op);
+    void replace_def(RVReg* new_def);
+    virtual void replace_regs(RVReg* old_reg, RVReg* new_reg);
 
 protected:
     RVInstruction(RVInstType t, std::vector<RVOperand*> ops) : type(t), operands(std::move(ops)) {}

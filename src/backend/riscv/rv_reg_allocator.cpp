@@ -62,7 +62,7 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
 
         // ---- 插入保护指令逻辑 ----
         if (func->get_name() != "@main") {
-            // logger:INFO(func->get_name());
+            logger:INFO(func->get_name());
             // 获取第一个基本块的指令 vector
             auto first_block = func->get_blocks().front();
             auto &first_insts = const_cast<std::vector<RVInstruction*> &>(first_block->get_insts());
@@ -97,39 +97,45 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
             assign_color();
 
             if (!spilled_nodes.empty()) {
+                logger::INFO("Spilling ", spilled_nodes.size(), " nodes, rewriting program");
                 rewrite_program(func);
                 has_tail_call = true;
+            } else {
+                logger::INFO("no Spilling");
             }
         }
 
         // 替换虚拟寄存器为物理寄存器
         // 只对虚拟寄存器分配和替换颜色，物理寄存器直接跳过
-        for (auto block : func->get_blocks()) {
+        for (auto *block : func->get_blocks()) {
             auto &insts = const_cast<std::vector<RVInstruction*> &>(block->get_insts());
-            for (auto inst : insts) {
-                // logger::INFO(inst->to_string());
+            for (auto *inst : insts) {
+                logger::INFO(inst->to_string());
                 // 替换定义寄存器
-                auto def = inst->get_def();
-                auto vir_reg = dynamic_cast<RVVirReg*>(def);
-                if (vir_reg && color.find(vir_reg) != color.end()) {
-                    if (vir_reg->get_reg_type() == RVVirReg::RegType::INT_TYPE &&
+                auto *def = inst->get_def();
+                auto *vir_def = dynamic_cast<RVVirReg*>(def);
+                if (vir_def && color.find(vir_def) != color.end()) {
+                    // logger::INFO("ok2");
+                    if (vir_def->get_reg_type() == RVVirReg::RegType::INT_TYPE &&
                         current_type == RVPhyReg::Type::INT) {
-                        // logger:INFO("ok0");
-                        auto phy_reg = reg_info::get_cpu_reg(color[vir_reg]);
+                        // logger::INFO("ok0");
+                        auto *phy_reg = reg_info::get_cpu_reg(color[vir_def]);
                         inst->replace_def(phy_reg);
-                    } else if (vir_reg->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE &&
+                    } else if (vir_def->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE &&
                                current_type == RVPhyReg::Type::FLOAT) {
-                        auto phy_reg = reg_info::get_fpu_reg(color[vir_reg]);
+                        // logger::INFO("ok3");
+                        auto *phy_reg = reg_info::get_fpu_reg(color[vir_def]);
                         inst->replace_def(phy_reg);
                     }
                 }
 
                 // 替换操作数
-                std::unordered_map<RVOperand*, RVOperand*> replace_map;
-                for (auto operand : inst->get_operands()) {
-                    auto vir_op = dynamic_cast<RVVirReg*>(operand);
+                std::unordered_map<RVReg*, RVReg*> replace_map;
+                for (auto *operand : inst->get_operands()) {
+                    auto *vir_op = dynamic_cast<RVVirReg*>(operand);
                     if (vir_op && color.find(vir_op) != color.end()) {
                         bool is_current_type = false;
+                        // logger::INFO("ok4");
                         if (current_type == RVPhyReg::Type::INT &&
                             vir_op->get_reg_type() == RVVirReg::RegType::INT_TYPE) {
                             is_current_type = true;
@@ -141,22 +147,26 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
                             if (vir_op->get_reg_type() == RVVirReg::RegType::INT_TYPE &&
                                 current_type == RVPhyReg::Type::INT) {
                                 // logger::INFO("ok1");
-                                auto phy_reg = reg_info::get_cpu_reg(color[vir_op]);
-                                replace_map[operand] = phy_reg;
+                                auto *phy_reg = reg_info::get_cpu_reg(color[vir_op]);
+                                replace_map[vir_op] = phy_reg;
                             } else if (vir_op->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE &&
                                        current_type == RVPhyReg::Type::FLOAT) {
-                                auto phy_reg = reg_info::get_fpu_reg(color[vir_op]);
-                                replace_map[operand] = phy_reg;
+                                // logger::INFO("ok5");
+                                auto *phy_reg = reg_info::get_fpu_reg(color[vir_op]);
+                                replace_map[vir_op] = phy_reg;
                             }
                         }
                     }
                 }
                 // 执行替换
                 for (const auto &kv : replace_map) {
-                    inst->replace_operands(kv.first, kv.second);
+                    logger::INFO("ok6");
+                    inst->replace_regs(kv.first, kv.second);
                 }
             }
+
         }
+        logger::INFO("888");
     }
 }
 
@@ -393,12 +403,16 @@ void RVRegAllocator::main_loop() {
     while (!simplify_worklist.empty() || !worklist_moves.empty() || !freeze_worklist.empty() ||
            !spill_worklist.empty()) {
         if (!simplify_worklist.empty()) {
+            logger::INFO("simplify_worklist");
             simplify();
         } else if (!worklist_moves.empty()) {
+            logger::INFO("worklist_moves");
             coalesce();
         } else if (!freeze_worklist.empty()) {
+            logger::INFO("freeze_worklist");
             freeze();
         } else if (!spill_worklist.empty()) {
+            logger::INFO("spill_worklist");
             select_spill();
         }
     }
@@ -565,7 +579,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                         func->get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, func);
 
                     // 计算地址：assist_reg = sp + offset
-                    auto li_inst = RVLi::create(RVImmediate::create(-offset), assist_reg);
+                    auto li_inst = RVLi::create(assist_reg, RVImmediate::create(-offset));
                     auto add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
 
                     // 存储：store new_def_reg, 0(assist_reg)
@@ -603,18 +617,18 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                     if (vir_reg->get_reg_type() == RVVirReg::RegType::INT_TYPE) {
                         if (offset > -2048 && offset <= 2048) {
                             // 直接加载
-                            auto load_inst =
+                            auto *load_inst =
                                 RVLd::create(RVImmediate::create(-offset), reg_info::get_sp(), new_use_reg);
                             new_use_reg->add_use(load_inst);
                             insert_instruction_before(user, load_inst);
                             update_use_def_chain(load_inst);
-                            user->replace_operands(spilled_node, new_use_reg);
+                            user->replace_regs(spilled_node, new_use_reg);
                         } else {
                             // 这里为什么不需要辅助寄存器, 而是直接使用new_use_reg
                             auto assist_reg = RVVirReg::create(
                                 func->get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, func);
 
-                            auto li_inst = RVLi::create(RVImmediate::create(-offset), new_use_reg);
+                            auto li_inst = RVLi::create(new_use_reg, RVImmediate::create(-offset));
                             auto add_inst = RVAdd::create(new_use_reg, reg_info::get_sp(), new_use_reg);
                             auto load_inst = RVLd::create(RVImmediate::create(0), new_use_reg, new_use_reg);
 
@@ -626,7 +640,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                             update_use_def_chain(add_inst);
                             insert_instruction_before(user, load_inst);
                             update_use_def_chain(load_inst);
-                            user->replace_operands(spilled_node, new_use_reg);
+                            user->replace_regs(spilled_node, new_use_reg);
                         }
                     } else {
                         if (offset > -2048 && offset <= 2048) {
@@ -636,13 +650,13 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                             new_use_reg->add_use(load_inst);
                             insert_instruction_before(user, load_inst);
                             update_use_def_chain(load_inst);
-                            user->replace_operands(spilled_node, new_use_reg);
+                            user->replace_regs(spilled_node, new_use_reg);
                         } else {
                             // 需要辅助寄存器
                             auto assist_reg = RVVirReg::create(
                                 func->get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, func);
 
-                            auto li_inst = RVLi::create(RVImmediate::create(-offset), assist_reg);
+                            auto li_inst = RVLi::create(assist_reg, RVImmediate::create(-offset));
                             auto add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
                             auto load_inst = RVFld::create(RVImmediate::create(0), assist_reg, new_use_reg);
 
@@ -654,10 +668,10 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                             update_use_def_chain(add_inst);
                             insert_instruction_before(user, load_inst);
                             update_use_def_chain(load_inst);
-                            user->replace_operands(spilled_node, new_use_reg);
+                            user->replace_regs(spilled_node, new_use_reg);
                         }
                     }
-                    user->replace_operands(spilled_node, new_use_reg); // 这里为什么还要再替换一次
+                    user->replace_regs(spilled_node, new_use_reg); // 这里为什么还要再替换一次
                 }
             }
         }

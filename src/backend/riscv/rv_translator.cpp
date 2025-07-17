@@ -1063,11 +1063,11 @@ RVOperand* RVTranslator::get_reg_or_imm_from_value(RVBasicBlock::Ptr bb, std::sh
     return get_reg_only_from_value(bb, ir_value);
 }
 
-RVOperand* RVTranslator::allocate_register() {
+RVVirReg* RVTranslator::allocate_register() {
     return allocate_virtual_register(RVVirReg::RegType::INT_TYPE);
 }
 
-RVOperand* RVTranslator::allocate_fregister() {
+RVVirReg* RVTranslator::allocate_fregister() {
     return allocate_virtual_register(RVVirReg::RegType::FLOAT_TYPE);
 }
 
