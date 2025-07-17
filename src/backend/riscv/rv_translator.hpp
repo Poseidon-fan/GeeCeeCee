@@ -3,12 +3,13 @@
 
 #pragma once
 #include <memory>
-#include <unordered_map>
+#include <map>
 
 #include "../../ir/mod.hpp"
 #include "rv_module.hpp"
 #include "rv_operand.hpp"
 #include "rv_basic_block.hpp"
+#include "linked_hash_map.hpp"
 
 namespace backend::riscv {
 
@@ -74,9 +75,9 @@ private:
     RVBasicBlock::Ptr current_basic_block;
 
     // 映射表
-    std::unordered_map<ir::Value *, RVOperand*> value_to_operand;
-    std::unordered_map<ir::BasicBlock *, std::string> bb_to_label;
-    std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
+    LinkedHashMap<ir::Value *, RVOperand*> value_to_operand;
+    LinkedHashMap<ir::BasicBlock *, std::string> bb_to_label;
+    LinkedHashMap<ir::Instruction *, std::vector<RVInstruction*>> predefines;
 
     // 寄存器分配
     int next_temp_reg = 5;           // 从 t0(x5) 开始分配临时寄存器

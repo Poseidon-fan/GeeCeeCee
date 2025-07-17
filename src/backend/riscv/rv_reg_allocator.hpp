@@ -79,15 +79,15 @@ private:
     bool conservative(const OperandSet &nodes);
     void combine(RVOperand *u, RVOperand *v);
     void freeze_moves(RVRegister *u);
-    double get_prio_for_spill(RVRegister *r);
+    static double get_prio_for_spill(RVRegister *r);
     std::unordered_set<int> init_ok_colors() const;
     void enable_moves(const OperandSet &nodes);
     std::vector<RVRegister*> get_call_defs() const;
 
     // 指令插入辅助函数
-    void insert_instruction_before(RVInstruction *target,
+    static void insert_instruction_before(const RVInstruction *target,
                                    RVInstruction *new_inst);
-    void insert_instruction_after(RVInstruction *target,
+    static void insert_instruction_after(RVInstruction *target,
                                   RVInstruction *new_inst);
 
     OperandSet simplify_worklist, freeze_worklist, spill_worklist;
@@ -109,7 +109,7 @@ private:
     std::unordered_map<RVOperand*, int> color;
 
     // 当前处理的寄存器类型
-    RVRegister::Type current_type;
+    RVRegister::RegType current_type;
 
     // 常量定义
     static constexpr int K = 27;  // 可用寄存器数量（跳过zero,ra,sp,gp,tp）

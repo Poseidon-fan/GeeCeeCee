@@ -3,6 +3,8 @@
 #include "../../ir/instruction.hpp"
 #include "rv_instruction.hpp"
 #include "rv_reg_info.hpp"
+#include <map>
+#include "linked_hash_map.hpp"
 
 namespace backend::riscv {
 
@@ -70,7 +72,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     }
 
     // 记录 IR BasicBlock* 到 RVBasicBlock::Ptr 的映射
-    std::unordered_map<ir::BasicBlock*, RVBasicBlock::Ptr> bb_to_rvbb;
+    LinkedHashMap<ir::BasicBlock*, RVBasicBlock::Ptr> bb_to_rvbb;
     // 先创建所有 RVBasicBlock 并记录映射
     for (auto &ir_bb : ir_func->get_basic_blocks()) {
         auto label = get_label_name(ir_bb);
@@ -351,7 +353,7 @@ void RVTranslator::translate_add(std::shared_ptr<ir::Instruction> inst, RVBasicB
         std::swap(left_val, right_val);
     }
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT);
     auto *left = get_reg_only_from_value(bb, left_val);
     auto *right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -379,7 +381,7 @@ void RVTranslator::translate_sub(std::shared_ptr<ir::Instruction> inst, RVBasicB
     auto left_val = operands[0];
     auto right_val = operands[1];
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT);
     auto left = get_reg_only_from_value(bb, left_val);
 
     // 如果右操作数是常量，将其转换为负数
@@ -419,7 +421,7 @@ void RVTranslator::translate_and(std::shared_ptr<ir::Instruction> inst, RVBasicB
         std::swap(left_val, right_val);
     }
 
-    auto *res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto *res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT);
     auto *left = get_reg_only_from_value(bb, left_val);
     auto *right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -452,7 +454,7 @@ void RVTranslator::translate_or(std::shared_ptr<ir::Instruction> inst, RVBasicBl
         std::swap(left_val, right_val);
     }
 
-    auto *res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto *res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT);
     auto *left = get_reg_only_from_value(bb, left_val);
     auto *right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -485,7 +487,7 @@ void RVTranslator::translate_xor(std::shared_ptr<ir::Instruction> inst, RVBasicB
         std::swap(left_val, right_val);
     }
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT);
     auto left = get_reg_only_from_value(bb, left_val);
     auto right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -518,7 +520,7 @@ void RVTranslator::translate_mul(std::shared_ptr<ir::Instruction> inst, RVBasicB
         std::swap(left_val, right_val);
     }
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT);
     auto left = get_reg_only_from_value(bb, left_val);
     auto right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -552,7 +554,7 @@ void RVTranslator::translate_div(std::shared_ptr<ir::Instruction> inst, RVBasicB
     auto left_val = operands[0];
     auto right_val = operands[1];
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT);
     auto left = get_reg_only_from_value(bb, left_val);
     auto right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -584,7 +586,7 @@ void RVTranslator::translate_mod(std::shared_ptr<ir::Instruction> inst, RVBasicB
     auto left_val = operands[0];
     auto right_val = operands[1];
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT);
     auto left = get_reg_only_from_value(bb, left_val);
     auto right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -616,7 +618,7 @@ void RVTranslator::translate_fbin(std::shared_ptr<ir::Instruction> inst, RVBasic
     auto left_val = operands[0];
     auto right_val = operands[1];
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::FLOAT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::FLOAT);
     auto left = get_reg_only_from_value(bb, left_val);
     auto right = get_reg_only_from_value(bb, right_val);
 
@@ -1062,16 +1064,16 @@ RVOperand* RVTranslator::get_reg_or_imm_from_value(RVBasicBlock::Ptr bb, std::sh
 }
 
 RVOperand* RVTranslator::allocate_register() {
-    return allocate_virtual_register(RVVirtualRegister::RegType::INT_TYPE);
+    return allocate_virtual_register(RVVirtualRegister::RegType::INT);
 }
 
 RVOperand* RVTranslator::allocate_fregister() {
-    return allocate_virtual_register(RVVirtualRegister::RegType::FLOAT_TYPE);
+    return allocate_virtual_register(RVVirtualRegister::RegType::FLOAT);
 }
 
 RVVirtualRegister* RVTranslator::allocate_virtual_register(RVVirtualRegister::RegType reg_type) {
     int index;
-    if (reg_type == RVVirtualRegister::RegType::INT_TYPE) {
+    if (reg_type == RVVirtualRegister::RegType::INT) {
         index = next_virtual_int_reg++;
     } else {
         index = next_virtual_float_reg++;

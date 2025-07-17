@@ -34,7 +34,7 @@ RVRegister *RVRegister::create(int phys_id, const std::string &name) {
     return new RVRegister(phys_id, name);
 }
 
-RVRegister *RVRegister::create(int phys_id, const std::string &name, RVRegister::Type type) {
+RVRegister *RVRegister::create(int phys_id, const std::string &name, RVRegister::RegType type) {
     return new RVRegister(phys_id, name, type);
 }
 
@@ -146,7 +146,7 @@ RVVirtualRegister *RVVirtualRegister::create(int index,
 RVVirtualRegister::RVVirtualRegister(int index, RegType reg_type, RVFunction *function)
     : _index(index), _reg_type(reg_type), _function(function) {
     // Generate name based on type and index, mimicking Java logic
-    if (reg_type == RegType::INT_TYPE) {
+    if (reg_type == RegType::INT) {
         _name = "%int" + std::to_string(index);
     } else {
         _name = "%float" + std::to_string(index);

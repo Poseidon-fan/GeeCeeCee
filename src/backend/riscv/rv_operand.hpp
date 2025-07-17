@@ -36,19 +36,19 @@ protected:
 /* -------- Register -------- */
 class RVRegister : public RVOperand {
 public:
-    enum class Type { INT, FLOAT };
+    enum class RegType { INT, FLOAT };
 
     static RVRegister *create(int phys_id, const std::string &name = "");
-    static RVRegister *create(int phys_id, const std::string &name, Type type);
+    static RVRegister *create(int phys_id, const std::string &name, RegType type);
     Kind get_kind() const override { return Kind::REG; }
     int get_phys_id() const { return _phys_id; }
     std::string to_string() const override;
 
     // 判断是否为预着色寄存器（物理寄存器）
-    virtual bool is_precolored() const override { return true; }
+    bool is_precolored() const override { return true; }
 
     // 获取寄存器类型（整数或浮点）
-    virtual Type get_type() const { return _type; }
+    virtual RegType get_type() const { return _type; }
 
     // Enhanced Def-Use chain management for registers
     void add_use(RVInstruction *inst) override;
@@ -56,17 +56,17 @@ public:
     virtual ~RVRegister() override;
 
 private:
-    RVRegister(int phys_id, std::string name, Type type = Type::INT)
+    RVRegister(int phys_id, std::string name, RegType type = RegType::INT)
         : _phys_id(phys_id), _name(std::move(name)), _type(type) {}
     int _phys_id;
     std::string _name;  // e.g. fa0, ra
-    Type _type;         // 寄存器类型
+    RegType _type;         // 寄存器类型
 };
 
 /* -------- Virtual Register -------- */
 class RVVirtualRegister : public RVOperand {
 public:
-    enum class RegType { INT_TYPE, FLOAT_TYPE };
+    enum class RegType { INT, FLOAT };
 
     static RVVirtualRegister *create(int index, RegType reg_type, RVFunction *function);
     Kind get_kind() const override { return Kind::VIRTUAL_REG; }
@@ -80,8 +80,8 @@ public:
     bool is_precolored() const override { return false; }
 
     // 获取寄存器类型（整数或浮点）
-    RVRegister::Type get_type() const {
-        return (_reg_type == RegType::INT_TYPE) ? RVRegister::Type::INT : RVRegister::Type::FLOAT;
+    RVRegister::RegType get_type() const {
+        return (_reg_type == RegType::INT) ? RVRegister::RegType::INT : RVRegister::RegType::FLOAT;
     }
     virtual ~RVVirtualRegister() override;
 
