@@ -34,7 +34,7 @@ RVRegister *RVRegister::create(int phys_id, const std::string &name) {
     return new RVRegister(phys_id, name);
 }
 
-RVRegister *RVRegister::create(int phys_id, const std::string &name, RVRegister::RegType type) {
+RVRegister *RVRegister::create(int phys_id, const std::string &name, RVRegister::Type type) {
     return new RVRegister(phys_id, name, type);
 }
 

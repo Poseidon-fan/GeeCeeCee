@@ -16,7 +16,7 @@ static std::vector<RVRegister*> cpu_reg_group = [] {
 static std::vector<RVRegister*> fpu_reg_group = [] {
     std::vector<RVRegister*> regs(32);
     for (int i = 0; i < 32; ++i) {
-        regs[i] = RVRegister::create(i, "f" + std::to_string(i), RVRegister::RegType::FLOAT);
+        regs[i] = RVRegister::create(i, "f" + std::to_string(i), RVRegister::Type::FLOAT);
     }
     return regs;
 }();

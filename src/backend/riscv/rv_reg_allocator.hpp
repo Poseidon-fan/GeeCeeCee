@@ -109,7 +109,7 @@ private:
     std::unordered_map<RVOperand*, int> color;
 
     // 当前处理的寄存器类型
-    RVRegister::RegType current_type;
+    RVRegister::Type current_type;
 
     // 常量定义
     static constexpr int K = 27;  // 可用寄存器数量（跳过zero,ra,sp,gp,tp）
