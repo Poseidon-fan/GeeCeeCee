@@ -161,7 +161,7 @@ void RVFunction::remap_virtual_register(RVVirReg *new_reg, RVVirReg *old_reg) {
     auto it = vir_reg2stack_offset.find(old_reg);
     if (it != vir_reg2stack_offset.end()) {
         vir_reg2stack_offset[new_reg] = it->second;
-        vir_reg2stack_offset.erase(it);
+        // vir_reg2stack_offset.erase(it);
     }
     // 同步溢出寄存器映射
     // auto spill_it = spilled_registers.find(old_reg);

@@ -110,7 +110,8 @@ private:
     LinkedHashMap<RVOperand*, int> color;
 
     // 当前处理的寄存器类型
-    RVPhyReg::Type current_type;
+    enum class Phase { NONE, FLOAT, INT };
+    Phase phase;
 
     // 常量定义
     static constexpr int K = 27;  // 可用寄存器数量（跳过zero,ra,sp,gp,tp）
