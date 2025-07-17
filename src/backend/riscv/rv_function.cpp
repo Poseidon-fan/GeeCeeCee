@@ -86,7 +86,9 @@ void RVFunction::liveness_analysis() {
                 info.live_def.insert(def);
             }
         }
-        info.live_in = info.live_use;
+        for (auto *reg : info.live_use) {
+            info.live_in.insert(reg);
+        }
     }
     // 2. 迭代计算 live_in/live_out
     bool changed = true;
@@ -94,28 +96,29 @@ void RVFunction::liveness_analysis() {
         changed = false;
         for (auto it = blocks.rbegin(); it != blocks.rend(); ++it) {
             auto &block = *it;
-            auto &info = block->get_live_info();
-            std::unordered_set<RVReg*> new_live_out;
+            auto &old_info = block->get_live_info();
+            LinkedHashSet<RVReg*> new_live_out;
             for (const auto &succ : block->get_succs()) {
                 for (const auto &reg : succ->get_live_info().live_in) {
                     new_live_out.insert(reg);
                 }
             }
-            std::unordered_set<RVReg*> new_live_in = new_live_out;
-            for (const auto &reg : info.live_def) {
-                new_live_in.erase(reg);
-            }
-            for (const auto &reg : info.live_use) {
+
+            LinkedHashSet<RVReg*> new_live_in;
+            for (auto *reg : new_live_out) {
                 new_live_in.insert(reg);
             }
-            if (info.live_out != new_live_out) {
-                info.live_out = new_live_out;
+            for (const auto &reg : old_info.live_def) {
+                new_live_in.erase(reg);
+            }
+            for (const auto &reg : old_info.live_use) {
+                new_live_in.insert(reg);
+            }
+            if (old_info.live_out != new_live_out) {
+                old_info.live_out = new_live_out;
                 changed = true;
             }
-            if (info.live_in != new_live_in) {
-                info.live_in = new_live_in;
-                changed = true;
-            }
+            old_info.live_in = new_live_in;
         }
     }
 }

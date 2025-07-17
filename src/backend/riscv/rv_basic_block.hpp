@@ -6,6 +6,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "linked_hash_map.hpp"
 #include "rv_instruction.hpp"
 #include "rv_operand.hpp"
 
@@ -15,10 +16,10 @@ class RVFunction;  // Forward declaration
 
 // 活跃信息结构体
 struct BlockLiveInfo {
-    std::unordered_set<RVReg*> live_use;
-    std::unordered_set<RVReg*> live_def;
-    std::unordered_set<RVReg*> live_in;
-    std::unordered_set<RVReg*> live_out;
+    LinkedHashSet<RVReg*> live_use;
+    LinkedHashSet<RVReg*> live_def;
+    LinkedHashSet<RVReg*> live_in;
+    LinkedHashSet<RVReg*> live_out;
 };
 
 class RVBasicBlock {

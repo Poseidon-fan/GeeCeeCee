@@ -17,13 +17,13 @@ const char *const REGISTER_NAMES[] = {"zero", "ra", "sp", "gp", "tp",  "t0",  "t
                                       "s6",   "s7", "s8", "s9", "s10", "s11", "t3", "t4", "t5", "t6"};
 
 /* -------- Base RVOperand Def-Use Management -------- */
-void RVOperand::add_use(RVInstruction *inst) { uses.emplace_back(inst); }
+void RVOperand::add_use(RVInstruction *inst) { uses.insert(inst); }
 
 void RVOperand::remove_use(RVInstruction *inst) {
-    uses.erase(std::remove(uses.begin(), uses.end(), inst), uses.end());
+    uses.erase(inst);
 }
 
-const std::vector<RVInstruction *> &RVOperand::get_uses() const { return uses; }
+const LinkedHashSet<RVInstruction *> &RVOperand::get_uses() const { return uses; }
 
 RVOperand::~RVOperand() {
     uses.clear();
@@ -94,10 +94,6 @@ std::string RVStackFixer::to_string() const {
 
     int stack_position = function->get_stack_size();
 
-    // Mimic the Java logic:
-    // if (function.getStackPosition() == 0) return Integer.toString(offset);
-    // else return Integer.toString(function.getStackPosition() - 1 -
-    //             (function.getStackPosition() - 1) % 16 + 16 + offset);
     if (stack_position == 0) {
         return std::to_string(_extra_offset) + "(sp)";
     } else {

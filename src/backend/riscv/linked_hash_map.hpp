@@ -4,16 +4,16 @@
 #include <unordered_map>
 #include <list>
 #include <utility>
-#include "rv_reg_info.hpp"
+#include "rv_operand.hpp"
 
-namespace std {
+namespace backend { namespace riscv { class RVReg; } }
+
 template <>
-struct hash<std::pair<backend::riscv::RVReg*, backend::riscv::RVReg*>> {
-    std::size_t operator()(const std::pair<backend::riscv::RVReg*, backend::riscv::RVReg*>& p) const noexcept {
-        return std::hash<backend::riscv::RVReg*>()(p.first) ^ (std::hash<backend::riscv::RVReg*>()(p.second) << 1);
+struct std::hash<std::pair<backend::riscv::RVReg *, backend::riscv::RVReg *>> {
+    std::size_t operator()(const std::pair<backend::riscv::RVReg *, backend::riscv::RVReg *> &p) const noexcept {
+        return std::hash<backend::riscv::RVReg *>()(p.first) ^ (std::hash<backend::riscv::RVReg *>()(p.second) << 1);
     }
 };
-}
 
 template<typename Key, typename Value>
 class LinkedHashMap {
@@ -176,6 +176,28 @@ public:
     iterator end() { return order.end(); }
     const_iterator begin() const { return order.begin(); }
     const_iterator end() const { return order.end(); }
+
+    bool operator==(const LinkedHashSet& other) const {
+        if (this->size() != other.size()) return false;
+        // 顺序敏感
+        auto it1 = this->begin();
+        auto it2 = other.begin();
+        for (; it1 != this->end(); ++it1, ++it2) {
+            if (!(*it1 == *it2)) return false;
+        }
+        return true;
+    }
+
+    bool operator!=(const LinkedHashSet& other) const {
+        return !(*this == other);
+    }
+
+    template<typename InputIt>
+    void insert(InputIt first, InputIt last) {
+        for (; first != last; ++first) {
+            insert(*first);
+        }
+    }
 };
 
 #endif // GEECEECEE_LINKED_HASH_SET_HPP

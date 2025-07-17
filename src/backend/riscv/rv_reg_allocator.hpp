@@ -11,7 +11,6 @@
 #include <unordered_set>
 #include <vector>
 
-#include "live_info.hpp"
 #include "rv_module.hpp"
 #include "rv_reg_info.hpp"
 #include "rv_basic_block.hpp"
@@ -111,7 +110,7 @@ private:
 
     // 当前处理的寄存器类型
     enum class Phase { NONE, FLOAT, INT };
-    Phase phase;
+    Phase phase = Phase::NONE;
 
     // 常量定义
     static constexpr int K = 27;  // 可用寄存器数量（跳过zero,ra,sp,gp,tp）
@@ -123,7 +122,7 @@ private:
     LinkedHashMap<RVReg*, RVReg*> alias;
 
     // 活跃信息映射
-    LinkedHashMap<RVBasicBlock*, LiveInfo*> live_info_map;
+    LinkedHashMap<RVBasicBlock*, BlockLiveInfo*> live_info_map;
     // ... 其它辅助成员 ...
 };
 

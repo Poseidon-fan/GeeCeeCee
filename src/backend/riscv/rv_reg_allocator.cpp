@@ -28,9 +28,8 @@ static void update_use_def_chain(RVInstruction* inst) {
     const auto& ops = inst->get_operands();
     // logger::INFO("update_use_def_chain: operands size = ", ops.size());
     for (auto *operand : ops) {
-        if (operand) operand->add_use(inst);
+        operand->add_use(inst);
     }
-    if (auto *def = inst->get_def()) def->add_use(inst);
 }
 
 RVFunction* current_function;
@@ -47,7 +46,6 @@ void RVRegAllocator::allocate(RVModule &module) {
 
 void RVRegAllocator::allocate_function(RVFunction* func) {
     current_function = func;
-    phase = Phase::NONE;
     while (true) {
         if (phase == Phase::NONE) {
             phase = Phase::FLOAT;
@@ -174,8 +172,8 @@ void RVRegAllocator::initialize(RVFunction* func) {
         delete kv.second;
     }
     live_info_map.clear();
-    for (auto block : func->get_blocks()) {
-        LiveInfo *info = new LiveInfo();
+    for (auto *block : func->get_blocks()) {
+        auto *info = new BlockLiveInfo();
         // 拷贝BlockLiveInfo到LiveInfo
         const auto &blk_info = block->get_live_info();
         info->live_use.insert(blk_info.live_use.begin(), blk_info.live_use.end());
@@ -213,13 +211,13 @@ void RVRegAllocator::initialize(RVFunction* func) {
     auto cpu_regs = reg_info::get_all_cpu_regs();
     auto fpu_regs = reg_info::get_all_fpu_regs();
 
-    for (auto reg : cpu_regs) {
+    for (auto *reg : cpu_regs) {
         colored_nodes.insert(reg);
         color[reg] = reg->get_phys_id();
         degree[reg] = 0x7fffffff;  // INF
     }
 
-    for (auto reg : fpu_regs) {
+    for (auto *reg : fpu_regs) {
         colored_nodes.insert(reg);
         color[reg] = reg->get_phys_id();
         degree[reg] = 0x7fffffff;  // INF
@@ -275,7 +273,7 @@ void RVRegAllocator::build_graph(RVFunction* func) {
     worklist_moves.clear();
 
     // 遍历所有基本块
-    for (auto block : func->get_blocks()) {
+    for (auto *block : func->get_blocks()) {
         // 获取该块的 live_out
         auto live_out = block->get_live_info().live_out;
 
@@ -306,7 +304,7 @@ void RVRegAllocator::build_graph(RVFunction* func) {
             }
 
             // 处理定义寄存器
-            if (const auto def = inst->get_def()) {
+            if (auto *const def = inst->get_def()) {
                 std::vector<RVReg*> def_regs = {def};
 
                 // 如果是调用指令，添加调用约定中的定义寄存器
@@ -316,34 +314,34 @@ void RVRegAllocator::build_graph(RVFunction* func) {
                 }
 
                 // 添加所有定义寄存器到 live_out
-                for (auto def_reg : def_regs) {
+                for (auto *def_reg : def_regs) {
                     live_out.insert(def_reg);
                 }
 
                 // 为每个定义寄存器添加冲突边
-                for (auto def_reg : def_regs) {
-                    for (auto live_reg : live_out) {
+                for (auto *def_reg : def_regs) {
+                    for (auto *live_reg : live_out) {
                         add_edge(live_reg, def_reg);
                     }
                 }
 
                 // 从 live_out 中移除定义寄存器
-                for (auto def_reg : def_regs) {
+                for (auto *def_reg : def_regs) {
                     live_out.erase(def_reg);
                 }
             }
 
             // 处理使用寄存器
-            for (auto operand : inst->get_operands()) {
-                if (auto reg = dynamic_cast<RVReg*>(operand)) {
+            for (auto *operand : inst->get_operands()) {
+                if (auto *reg = dynamic_cast<RVReg*>(operand)) {
                     live_out.insert(reg);
                 }
             }
 
             // 如果是调用指令，添加调用约定中的使用寄存器
-            if (auto call_inst = dynamic_cast<RVJal*>(inst)) {
+            if (auto *call_inst = dynamic_cast<RVJal*>(inst)) {
                 auto call_uses = call_inst->get_operands();
-                for (auto reg : call_uses) {
+                for (auto *reg : call_uses) {
                     live_out.insert(dynamic_cast<RVReg*>(reg));
                 }
             }
@@ -353,13 +351,13 @@ void RVRegAllocator::build_graph(RVFunction* func) {
 
 void RVRegAllocator::make_worklist(const RVFunction * func) {
     // 首先处理 move 指令，检查源和目标是否冲突
-    for (const auto block : func->get_blocks()) {
+    for (auto *const block : func->get_blocks()) {
         const auto &insts = block->get_insts();
         for (auto it = insts.rbegin(); it != insts.rend(); ++it) {
             const auto &inst = *it;
-            if (const auto move_inst = dynamic_cast<RVMv*>(inst)) {
-                const auto def = move_inst->get_def();
-                auto src = dynamic_cast<RVReg*>(move_inst->get_operands()[1]);
+            if (auto *const move_inst = dynamic_cast<RVMv*>(inst)) {
+                auto *const def = move_inst->get_def();
+                auto *src = dynamic_cast<RVReg*>(move_inst->get_operands()[1]);
 
                 if (def && src) {
                     if (adj_list.find(def) == adj_list.end()) {
@@ -375,7 +373,7 @@ void RVRegAllocator::make_worklist(const RVFunction * func) {
     }
 
     // 分类所有虚拟寄存器，直接遍历集合
-    for (auto vir_reg : func->get_all_vir_reg_used()) {
+    for (auto *vir_reg : func->get_all_vir_reg_used()) {
         bool is_current_type = false;
         if (phase == Phase::INT &&
             vir_reg->get_reg_type() == RVVirReg::RegType::INT_TYPE) {
@@ -428,6 +426,7 @@ void RVRegAllocator::simplify() {
 
 void RVRegAllocator::coalesce() {
     auto *m = *worklist_moves.begin();
+    logger::INFO(m->to_string());
     worklist_moves.erase(m);
 
     auto *x = get_alias(m->get_def());
@@ -500,6 +499,7 @@ void RVRegAllocator::select_spill() {
 }
 
 void RVRegAllocator::assign_color() {
+    logger::INFO("assign_color");
     while (!select_stack.empty()) {
         auto *n = select_stack.top();
         select_stack.pop();
@@ -694,14 +694,19 @@ bool RVRegAllocator::move_related(RVReg* n) { return !node_moves(n).empty(); }
 LinkedHashSet<RVInstruction*> RVRegAllocator::node_moves(RVReg* n) {
     LinkedHashSet<RVInstruction*> result;
     if (move_list.find(n) != move_list.end()) {
-        result = move_list[n];
+        for (auto *x : move_list[n]) {
+            result.insert(x);
+        }
     }
 
-    LinkedHashSet<RVInstruction*> tmp_set = active_moves;
-    for (auto it = worklist_moves.begin(); it != worklist_moves.end(); ++it) tmp_set.insert(*it);
+    LinkedHashSet<RVInstruction*> tmp_set;
+    for (auto *x : active_moves) {
+        tmp_set.insert(x);
+    }
+    for (auto & worklist_move : worklist_moves) tmp_set.insert(worklist_move);
 
     LinkedHashSet<RVInstruction*> intersection;
-    for (auto m : result) {
+    for (auto *m : result) {
         if (tmp_set.find(m) != tmp_set.end()) {
             intersection.insert(m);
         }
@@ -712,14 +717,14 @@ LinkedHashSet<RVInstruction*> RVRegAllocator::node_moves(RVReg* n) {
 RVRegAllocator::OperandSet RVRegAllocator::adjacent(RVReg* n) {
     OperandSet result;
     if (adj_list.find(n) != adj_list.end()) {
-        for (auto *m : adj_list[n]) {
-            result.insert(m);
+        for (auto *x : adj_list[n]) {
+            result.insert(x);
         }
     }
 
-    // select_stack 不能直接范围for，需拷贝遍历
     std::stack<RVReg*> tmp_stack = select_stack;
     while (!tmp_stack.empty()) {
+        // logger::INFO(select_stack.size());
         result.erase(tmp_stack.top());
         tmp_stack.pop();
     }
@@ -739,7 +744,7 @@ RVReg* RVRegAllocator::get_alias(RVReg* n) {
 }
 
 void RVRegAllocator::add_worklist(RVReg* u) {
-    if (!u->is_precolored() && !move_related(u) && (degree.find(u) != degree.end() && degree[u] < K)) {
+    if (!u->is_precolored() && !move_related(u) && (degree.find(u) != degree.end() ? degree[u] : 0) < K) {
         freeze_worklist.erase(u);
         simplify_worklist.insert(u);
     }
@@ -752,7 +757,7 @@ bool RVRegAllocator::OK(RVReg* t, RVReg* r) {
 
 bool RVRegAllocator::conservative(const OperandSet &nodes) {
     int k = 0;
-    for (auto n : nodes) {
+    for (auto *n : nodes) {
         if (degree.find(n) != degree.end() && degree[n] >= K) {
             k++;
         }
@@ -782,7 +787,7 @@ void RVRegAllocator::combine(RVReg* u, RVReg* v) {
     enable_moves(v_nodes);
 
     if (adj_list.find(v) != adj_list.end()) {
-        for (auto t : adj_list[v]) {
+        for (auto *t : adj_list[v]) {
             add_edge(t, u);
             decrement_degree(t);
         }
@@ -796,9 +801,9 @@ void RVRegAllocator::combine(RVReg* u, RVReg* v) {
 
 void RVRegAllocator::freeze_moves(RVReg* u) {
     auto moves = node_moves(u);
-    for (auto m : moves) {
-        auto x = m->get_def();
-        auto y = dynamic_cast<RVReg*>(m->get_operands()[1]);
+    for (auto *m : moves) {
+        auto *x = m->get_def();
+        auto *y = dynamic_cast<RVReg*>(m->get_operands()[1]);
         RVReg* v;
 
         if (get_alias(y) == get_alias(u)) {
