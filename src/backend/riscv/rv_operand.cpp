@@ -30,15 +30,15 @@ RVOperand::~RVOperand() {
 }
 
 /* -------- Register -------- */
-RVRegister *RVRegister::create(int phys_id, const std::string &name) {
-    return new RVRegister(phys_id, name);
+RVPhyReg *RVPhyReg::create(int phys_id, const std::string &name) {
+    return new RVPhyReg(phys_id, name);
 }
 
-RVRegister *RVRegister::create(int phys_id, const std::string &name, RVRegister::Type type) {
-    return new RVRegister(phys_id, name, type);
+RVPhyReg *RVPhyReg::create(int phys_id, const std::string &name, RVPhyReg::Type type) {
+    return new RVPhyReg(phys_id, name, type);
 }
 
-std::string RVRegister::to_string() const {
+std::string RVPhyReg::to_string() const {
     if (!_name.empty()) {
         return _name;  // Use alias like "fa0" if it exists
     }
@@ -48,11 +48,11 @@ std::string RVRegister::to_string() const {
     return "x" + std::to_string(_phys_id);
 }
 
-void RVRegister::add_use(RVInstruction *inst) { RVOperand::add_use(inst); }
+void RVPhyReg::add_use(RVInstruction *inst) { RVOperand::add_use(inst); }
 
-void RVRegister::remove_use(RVInstruction *inst) { RVOperand::remove_use(inst); }
+void RVPhyReg::remove_use(RVInstruction *inst) { RVOperand::remove_use(inst); }
 
-RVRegister::~RVRegister() {}
+RVPhyReg::~RVPhyReg() {}
 
 /* -------- Immediate -------- */
 RVImmediate *RVImmediate::create(long long val) { return new RVImmediate(val); }
@@ -130,10 +130,10 @@ RVLabel *RVLo::get_label() const { return _label; }
 RVLo::~RVLo() {}
 
 /* -------- Virtual Register -------- */
-RVVirtualRegister *RVVirtualRegister::create(int index,
-                                                 RVVirtualRegister::RegType reg_type,
+RVVirReg *RVVirReg::create(int index,
+                                                 RVVirReg::RegType reg_type,
                                                  RVFunction *function) {
-    auto vir_reg = new RVVirtualRegister(index, reg_type, function);
+    const auto vir_reg = new RVVirReg(index, reg_type, function);
 
     // Register the virtual register with the function after construction
     if (function) {
@@ -143,7 +143,7 @@ RVVirtualRegister *RVVirtualRegister::create(int index,
     return vir_reg;
 }
 
-RVVirtualRegister::RVVirtualRegister(int index, RegType reg_type, RVFunction *function)
+RVVirReg::RVVirReg(int index, RegType reg_type, RVFunction *function)
     : _index(index), _reg_type(reg_type), _function(function) {
     // Generate name based on type and index, mimicking Java logic
     if (reg_type == RegType::INT_TYPE) {
@@ -160,6 +160,6 @@ RVVirtualRegister::RVVirtualRegister(int index, RegType reg_type, RVFunction *fu
     }
 }
 
-RVVirtualRegister::~RVVirtualRegister() {}
+RVVirReg::~RVVirReg() {}
 
 }  // namespace backend::riscv

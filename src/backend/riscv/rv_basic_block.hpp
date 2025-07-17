@@ -15,10 +15,10 @@ class RVFunction;  // Forward declaration
 
 // 活跃信息结构体
 struct BlockLiveInfo {
-    std::unordered_set<RVOperand*> live_use;
-    std::unordered_set<RVOperand*> live_def;
-    std::unordered_set<RVOperand*> live_in;
-    std::unordered_set<RVOperand*> live_out;
+    std::unordered_set<RVReg*> live_use;
+    std::unordered_set<RVReg*> live_def;
+    std::unordered_set<RVReg*> live_in;
+    std::unordered_set<RVReg*> live_out;
 };
 
 class RVBasicBlock {

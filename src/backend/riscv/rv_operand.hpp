@@ -33,13 +33,22 @@ protected:
     std::vector<RVInstruction *> uses;  // Track which instructions use this operand
 };
 
+class RVReg : public RVOperand {
+public:
+    // 保持接口与RVOperand一致，便于多态使用
+    Kind get_kind() const override = 0;
+    virtual std::string to_string() const override = 0;
+    virtual bool is_precolored() const override { return false; }
+    virtual ~RVReg() override = default;
+};
+
 /* -------- Register -------- */
-class RVRegister : public RVOperand {
+class RVPhyReg : public RVReg {
 public:
     enum class Type { INT, FLOAT };
 
-    static RVRegister *create(int phys_id, const std::string &name = "");
-    static RVRegister *create(int phys_id, const std::string &name, Type type);
+    static RVPhyReg *create(int phys_id, const std::string &name = "");
+    static RVPhyReg *create(int phys_id, const std::string &name, Type type);
     Kind get_kind() const override { return Kind::REG; }
     int get_phys_id() const { return _phys_id; }
     std::string to_string() const override;
@@ -53,10 +62,10 @@ public:
     // Enhanced Def-Use chain management for registers
     void add_use(RVInstruction *inst) override;
     void remove_use(RVInstruction *inst) override;
-    virtual ~RVRegister() override;
+    virtual ~RVPhyReg() override;
 
 private:
-    RVRegister(int phys_id, std::string name, Type type = Type::INT)
+    RVPhyReg(int phys_id, std::string name, Type type = Type::INT)
         : _phys_id(phys_id), _name(std::move(name)), _type(type) {}
     int _phys_id;
     std::string _name;  // e.g. fa0, ra
@@ -64,11 +73,11 @@ private:
 };
 
 /* -------- Virtual Register -------- */
-class RVVirtualRegister : public RVOperand {
+class RVVirReg : public RVReg {
 public:
     enum class RegType { INT_TYPE, FLOAT_TYPE };
 
-    static RVVirtualRegister *create(int index, RegType reg_type, RVFunction *function);
+    static RVVirReg *create(int index, RegType reg_type, RVFunction *function);
     Kind get_kind() const override { return Kind::VIRTUAL_REG; }
     std::string to_string() const override { return _name; }
 
@@ -80,13 +89,13 @@ public:
     bool is_precolored() const override { return false; }
 
     // 获取寄存器类型（整数或浮点）
-    RVRegister::Type get_type() const {
-        return (_reg_type == RegType::INT_TYPE) ? RVRegister::Type::INT : RVRegister::Type::FLOAT;
+    RVPhyReg::Type get_type() const {
+        return (_reg_type == RegType::INT_TYPE) ? RVPhyReg::Type::INT : RVPhyReg::Type::FLOAT;
     }
-    virtual ~RVVirtualRegister() override;
+    virtual ~RVVirReg() override;
 
 private:
-    RVVirtualRegister(int index, RegType reg_type, RVFunction *function);
+    RVVirReg(int index, RegType reg_type, RVFunction *function);
     int _index;
     RegType _reg_type;
     std::string _name;

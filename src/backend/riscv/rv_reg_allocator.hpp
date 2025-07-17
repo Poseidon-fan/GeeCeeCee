@@ -27,10 +27,10 @@ public:
     ~RVRegAllocator();
 
     // 关键数据结构
-    using OperandSet = std::unordered_set<RVOperand*>;
-    using OperandMap = std::unordered_map<RVOperand*, OperandSet>;
-    using RegSet = std::unordered_set<RVRegister*>;
-    using RegMap = std::unordered_map<RVRegister*, RegSet>;
+    using OperandSet = std::unordered_set<RVReg*>;
+    using OperandMap = std::unordered_map<RVReg*, OperandSet>;
+    using RegSet = std::unordered_set<RVPhyReg*>;
+    using RegMap = std::unordered_map<RVPhyReg*, RegSet>;
 
 private:
     // 单个函数的分配主流程
@@ -47,12 +47,12 @@ private:
         RVFunction *func) const;
 
     // 图构建和工作表初始化
-    void add_edge(RVOperand *u, RVOperand *v);
+    void add_edge(RVReg *u, RVReg *v);
     void build_graph(RVFunction *func);
-    void make_worklist(RVFunction *func);
+    void make_worklist(const RVFunction *func);
 
     // 主循环
-    void main_loop(RVFunction *func);
+    void main_loop();
 
     // 主循环核心操作
     void simplify();
@@ -67,22 +67,22 @@ private:
     void rewrite_program(RVFunction *func);
 
     // 辅助函数声明
-    void decrement_degree(RVOperand *m);
-    bool move_related(RVOperand *n);
-    std::unordered_set<RVInstruction*> node_moves(RVOperand *n);
-    OperandSet adjacent(RVOperand *n);
+    void decrement_degree(RVReg *m);
+    bool move_related(RVReg *n);
+    std::unordered_set<RVInstruction*> node_moves(RVReg *n);
+    OperandSet adjacent(RVReg *n);
 
     // 新增辅助函数声明
-    RVOperand* get_alias(RVOperand *n);
-    void add_worklist(RVOperand *u);
-    bool OK(RVOperand *t, RVOperand *r);
+    RVReg* get_alias(RVReg *n);
+    void add_worklist(RVReg *u);
+    bool OK(RVReg *t, RVReg *r);
     bool conservative(const OperandSet &nodes);
-    void combine(RVOperand *u, RVOperand *v);
-    void freeze_moves(RVRegister *u);
-    double get_prio_for_spill(RVRegister *r);
+    void combine(RVReg *u, RVReg *v);
+    void freeze_moves(RVReg *u);
+    double get_prio_for_spill(RVReg *r);
     std::unordered_set<int> init_ok_colors() const;
     void enable_moves(const OperandSet &nodes);
-    std::vector<RVRegister*> get_call_defs() const;
+    std::vector<RVPhyReg*> get_call_defs() const;
 
     // 指令插入辅助函数
     void insert_instruction_before(RVInstruction *target,
@@ -92,7 +92,7 @@ private:
 
     OperandSet simplify_worklist, freeze_worklist, spill_worklist;
     OperandSet spilled_nodes, coalesced_nodes, colored_nodes;
-    std::stack<RVOperand*> select_stack;
+    std::stack<RVReg*> select_stack;
 
     std::unordered_set<RVInstruction*> coalesced_moves, constrained_moves, frozen_moves, worklist_moves,
         active_moves;
@@ -103,22 +103,22 @@ private:
             return std::hash<T1>()(p.first) ^ (std::hash<T2>()(p.second) << 1);
         }
     };
-    std::unordered_set<std::pair<RVOperand*, RVOperand*>, PairHash> adj_set;
+    std::unordered_set<std::pair<RVReg*, RVReg*>, PairHash> adj_set;
     OperandMap adj_list;
     std::unordered_map<RVOperand*, int> degree;
     std::unordered_map<RVOperand*, int> color;
 
     // 当前处理的寄存器类型
-    RVRegister::Type current_type;
+    RVPhyReg::Type current_type;
 
     // 常量定义
     static constexpr int K = 27;  // 可用寄存器数量（跳过zero,ra,sp,gp,tp）
 
     // 修正 move_list 类型定义
-    std::unordered_map<RVOperand*, std::unordered_set<RVInstruction*>> move_list;
+    std::unordered_map<RVReg*, std::unordered_set<RVInstruction*>> move_list;
 
     // 别名映射
-    std::unordered_map<RVOperand*, RVOperand*> alias;
+    std::unordered_map<RVReg*, RVReg*> alias;
 
     // 活跃信息映射
     std::unordered_map<RVBasicBlock*, LiveInfo*> live_info_map;

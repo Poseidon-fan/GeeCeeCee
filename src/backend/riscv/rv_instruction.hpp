@@ -110,10 +110,10 @@ public:
     const auto &get_operands() const { return operands; }
     virtual std::string to_string() const;  // 形如：add x3, x1, x2
 
-    RVOperand* get_def() const;
+    RVReg* get_def() const;
 
     void replace_def(RVOperand* new_def);
-    void replace_use(RVRegister* old_use, RVRegister* new_use);
+    void replace_use(RVPhyReg* old_use, RVPhyReg* new_use);
     virtual void replace_operands(RVOperand* old_op, RVOperand* new_op);
 
 protected:

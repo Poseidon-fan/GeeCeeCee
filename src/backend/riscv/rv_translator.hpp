@@ -29,11 +29,11 @@ private:
     RVOperand* get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
     RVOperand* get_reg_only_from_value(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
     RVOperand* get_reg_or_imm_from_value(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value, bool _2048_flag);
-    RVVirtualRegister* get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirtualRegister::RegType reg_type);
-    RVVirtualRegister* get_new_vir_reg(RVVirtualRegister::RegType reg_type);
+    RVVirReg* get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirReg::RegType reg_type);
+    RVVirReg* get_new_vir_reg(RVVirReg::RegType reg_type);
     RVOperand* allocate_register();
     RVOperand* allocate_fregister();
-    RVVirtualRegister* allocate_virtual_register(RVVirtualRegister::RegType reg_type);
+    RVVirReg* allocate_virtual_register(RVVirReg::RegType reg_type);
     std::string get_label_name(std::shared_ptr<ir::BasicBlock> bb);
 
     // 二元操作翻译方法

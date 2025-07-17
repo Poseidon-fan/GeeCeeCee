@@ -62,7 +62,7 @@ int RVFunction::alloc_stack(int size) {
     return old_size;
 }
 
-void RVFunction::add_virtual_register(RVVirtualRegister *vir_reg) {
+void RVFunction::add_virtual_register(RVVirReg *vir_reg) {
     all_vir_reg_used.insert(vir_reg);
 }
 
@@ -75,12 +75,14 @@ void RVFunction::liveness_analysis() {
         info.live_in.clear();
         info.live_out.clear();
         for (const auto &inst : block->get_insts()) {
-            for (const auto &reg : inst->get_operands()) {
-                if (info.live_def.find(reg) == info.live_def.end()) {
-                    info.live_use.insert(reg);
+            for (const auto &operand : inst->get_operands()) {
+                if (auto* rv_reg = dynamic_cast<RVReg*>(operand)) {
+                    if (info.live_def.find(rv_reg) == info.live_def.end()) {
+                        info.live_use.insert(rv_reg);
+                    }
                 }
             }
-            if (auto def = inst->get_def()) {
+            if (auto *def = inst->get_def()) {
                 info.live_def.insert(def);
             }
         }
@@ -93,13 +95,13 @@ void RVFunction::liveness_analysis() {
         for (auto it = blocks.rbegin(); it != blocks.rend(); ++it) {
             auto &block = *it;
             auto &info = block->get_live_info();
-            std::unordered_set<RVOperand*> new_live_out;
+            std::unordered_set<RVReg*> new_live_out;
             for (const auto &succ : block->get_succs()) {
                 for (const auto &reg : succ->get_live_info().live_in) {
                     new_live_out.insert(reg);
                 }
             }
-            std::unordered_set<RVOperand*> new_live_in = new_live_out;
+            std::unordered_set<RVReg*> new_live_in = new_live_out;
             for (const auto &reg : info.live_def) {
                 new_live_in.erase(reg);
             }
@@ -118,13 +120,13 @@ void RVFunction::liveness_analysis() {
     }
 }
 
-void RVFunction::allocate_stack_space(RVVirtualRegister *vir_reg) {
+void RVFunction::allocate_stack_space(RVVirReg *vir_reg) {
     // 为每个虚拟寄存器分配唯一的栈空间
     stack_size += 8; // 每个寄存器占用8字节
     vir_reg2stack_offset[vir_reg] = stack_size;
 }
 
-int RVFunction::get_stack_offset(RVVirtualRegister *vir_reg) {
+int RVFunction::get_stack_offset(RVVirReg *vir_reg) {
     auto it = vir_reg2stack_offset.find(vir_reg);
     if (it == vir_reg2stack_offset.end()) {
         std::cerr << "Error: stack offset not found for given virtual register!" << std::endl;
@@ -133,7 +135,7 @@ int RVFunction::get_stack_offset(RVVirtualRegister *vir_reg) {
     return it->second;
 }
 
-void RVFunction::add_spilled_register(RVVirtualRegister *vir_reg, int offset) {
+void RVFunction::add_spilled_register(RVVirReg *vir_reg, int offset) {
     spilled_registers[vir_reg] = offset;
     // 更新溢出栈空间大小
     int max_offset = offset + 4;  // 假设每个寄存器占用4字节
@@ -142,7 +144,7 @@ void RVFunction::add_spilled_register(RVVirtualRegister *vir_reg, int offset) {
     }
 }
 
-int RVFunction::get_spilled_offset(RVVirtualRegister *vir_reg) const {
+int RVFunction::get_spilled_offset(RVVirReg *vir_reg) const {
     auto it = spilled_registers.find(vir_reg);
     if (it != spilled_registers.end()) {
         return it->second;
@@ -150,11 +152,11 @@ int RVFunction::get_spilled_offset(RVVirtualRegister *vir_reg) const {
     return -1;  // 未找到
 }
 
-bool RVFunction::is_spilled(RVVirtualRegister *vir_reg) const {
+bool RVFunction::is_spilled(RVVirReg *vir_reg) const {
     return spilled_registers.find(vir_reg) != spilled_registers.end();
 }
 
-void RVFunction::remap_virtual_register(RVVirtualRegister *new_reg, RVVirtualRegister *old_reg) {
+void RVFunction::remap_virtual_register(RVVirReg *new_reg, RVVirReg *old_reg) {
     // 同步 vir_reg2stack_offset
     auto it = vir_reg2stack_offset.find(old_reg);
     if (it != vir_reg2stack_offset.end()) {
@@ -172,7 +174,7 @@ void RVFunction::remap_virtual_register(RVVirtualRegister *new_reg, RVVirtualReg
     all_vir_reg_used.insert(new_reg);
 }
 
-void RVFunction::replace_virtual_register(RVVirtualRegister *new_reg, RVVirtualRegister *old_reg) {
+void RVFunction::replace_virtual_register(RVVirReg *new_reg, RVVirReg *old_reg) {
     // 替换集合中的 old_reg 为 new_reg
     all_vir_reg_used.erase(old_reg);
     all_vir_reg_used.insert(new_reg);

@@ -353,7 +353,7 @@ void RVTranslator::translate_add(std::shared_ptr<ir::Instruction> inst, RVBasicB
         std::swap(left_val, right_val);
     }
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirReg::RegType::INT_TYPE);
     auto *left = get_reg_only_from_value(bb, left_val);
     auto *right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -381,7 +381,7 @@ void RVTranslator::translate_sub(std::shared_ptr<ir::Instruction> inst, RVBasicB
     auto left_val = operands[0];
     auto right_val = operands[1];
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirReg::RegType::INT_TYPE);
     auto left = get_reg_only_from_value(bb, left_val);
 
     // 如果右操作数是常量，将其转换为负数
@@ -421,7 +421,7 @@ void RVTranslator::translate_and(std::shared_ptr<ir::Instruction> inst, RVBasicB
         std::swap(left_val, right_val);
     }
 
-    auto *res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto *res_reg = get_res_reg(inst, RVVirReg::RegType::INT_TYPE);
     auto *left = get_reg_only_from_value(bb, left_val);
     auto *right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -454,7 +454,7 @@ void RVTranslator::translate_or(std::shared_ptr<ir::Instruction> inst, RVBasicBl
         std::swap(left_val, right_val);
     }
 
-    auto *res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto *res_reg = get_res_reg(inst, RVVirReg::RegType::INT_TYPE);
     auto *left = get_reg_only_from_value(bb, left_val);
     auto *right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -487,7 +487,7 @@ void RVTranslator::translate_xor(std::shared_ptr<ir::Instruction> inst, RVBasicB
         std::swap(left_val, right_val);
     }
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirReg::RegType::INT_TYPE);
     auto left = get_reg_only_from_value(bb, left_val);
     auto right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -520,7 +520,7 @@ void RVTranslator::translate_mul(std::shared_ptr<ir::Instruction> inst, RVBasicB
         std::swap(left_val, right_val);
     }
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirReg::RegType::INT_TYPE);
     auto left = get_reg_only_from_value(bb, left_val);
     auto right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -554,7 +554,7 @@ void RVTranslator::translate_div(std::shared_ptr<ir::Instruction> inst, RVBasicB
     auto left_val = operands[0];
     auto right_val = operands[1];
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirReg::RegType::INT_TYPE);
     auto left = get_reg_only_from_value(bb, left_val);
     auto right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -586,7 +586,7 @@ void RVTranslator::translate_mod(std::shared_ptr<ir::Instruction> inst, RVBasicB
     auto left_val = operands[0];
     auto right_val = operands[1];
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::INT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirReg::RegType::INT_TYPE);
     auto left = get_reg_only_from_value(bb, left_val);
     auto right = get_reg_or_imm_from_value(bb, right_val, true);
 
@@ -618,7 +618,7 @@ void RVTranslator::translate_fbin(std::shared_ptr<ir::Instruction> inst, RVBasic
     auto left_val = operands[0];
     auto right_val = operands[1];
 
-    auto res_reg = get_res_reg(inst, RVVirtualRegister::RegType::FLOAT_TYPE);
+    auto res_reg = get_res_reg(inst, RVVirReg::RegType::FLOAT_TYPE);
     auto left = get_reg_only_from_value(bb, left_val);
     auto right = get_reg_only_from_value(bb, right_val);
 
@@ -774,7 +774,7 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
         if (ret->get_operands_ref().at(0)->get_type()->is_float_ty()) {
             // 只有当返回值不在fa0中时才需要复制
             if (return_val->get_kind() == RVOperand::Kind::REG) {
-                auto return_reg = dynamic_cast<RVRegister*>(return_val);
+                auto return_reg = dynamic_cast<RVPhyReg*>(return_val);
                 auto fa0_reg = reg_info::get_float_arg_reg(0);
                 if (return_reg->get_phys_id() != fa0_reg->get_phys_id()) {
                     bb->add_inst(RVFmv_s::create(reg_info::get_float_arg_reg(0), return_val));
@@ -785,7 +785,7 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
         } else if (ret->get_operands_ref().at(0)->get_type()->is_integer_ty()) {
             // 只有当返回值不在a0中时才需要复制
             if (return_val->get_kind() == RVOperand::Kind::REG) {
-                auto return_reg = dynamic_cast<RVRegister*>(return_val);
+                auto return_reg = dynamic_cast<RVPhyReg*>(return_val);
                 auto a0_reg = reg_info::get_arg_reg(0);
                 if (return_reg->get_phys_id() != a0_reg->get_phys_id()) {
                     bb->add_inst(RVMv::create(reg_info::get_arg_reg(0), return_val));
@@ -1064,27 +1064,27 @@ RVOperand* RVTranslator::get_reg_or_imm_from_value(RVBasicBlock::Ptr bb, std::sh
 }
 
 RVOperand* RVTranslator::allocate_register() {
-    return allocate_virtual_register(RVVirtualRegister::RegType::INT_TYPE);
+    return allocate_virtual_register(RVVirReg::RegType::INT_TYPE);
 }
 
 RVOperand* RVTranslator::allocate_fregister() {
-    return allocate_virtual_register(RVVirtualRegister::RegType::FLOAT_TYPE);
+    return allocate_virtual_register(RVVirReg::RegType::FLOAT_TYPE);
 }
 
-RVVirtualRegister* RVTranslator::allocate_virtual_register(RVVirtualRegister::RegType reg_type) {
+RVVirReg* RVTranslator::allocate_virtual_register(RVVirReg::RegType reg_type) {
     int index;
-    if (reg_type == RVVirtualRegister::RegType::INT_TYPE) {
+    if (reg_type == RVVirReg::RegType::INT_TYPE) {
         index = next_virtual_int_reg++;
     } else {
         index = next_virtual_float_reg++;
     }
-    return RVVirtualRegister::create(index, reg_type, current_function);
+    return RVVirReg::create(index, reg_type, current_function);
 }
 
-RVVirtualRegister* RVTranslator::get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirtualRegister::RegType reg_type) {
+RVVirReg* RVTranslator::get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirReg::RegType reg_type) {
     auto it = value_to_operand.find(inst.get());
     if (it != value_to_operand.end()) {
-        auto *vir_reg = dynamic_cast<RVVirtualRegister*>(it->second);
+        auto *vir_reg = dynamic_cast<RVVirReg*>(it->second);
         assert(vir_reg && vir_reg->get_reg_type() == reg_type);
         return vir_reg;
     } else {
@@ -1092,7 +1092,7 @@ RVVirtualRegister* RVTranslator::get_res_reg(std::shared_ptr<ir::Instruction> in
     }
 }
 
-RVVirtualRegister* RVTranslator::get_new_vir_reg(RVVirtualRegister::RegType reg_type) {
+RVVirReg* RVTranslator::get_new_vir_reg(RVVirReg::RegType reg_type) {
     return allocate_virtual_register(reg_type);
 }
 

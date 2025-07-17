@@ -216,7 +216,7 @@ std::string RVInstruction::to_string() const {
     return ss.str();
 }
 
-RVOperand* RVInstruction::get_def() const {
+RVReg* RVInstruction::get_def() const {
     switch (type) {
         case RVInstType::ADD:
         case RVInstType::SUB:
@@ -278,7 +278,9 @@ RVOperand* RVInstruction::get_def() const {
         case RVInstType::FMV_S:
         case RVInstType::FCVT_S_W:
             if (!operands.empty() && operands[0]) {
-                return operands[0];
+                if (auto* rv_reg = dynamic_cast<RVReg*>(operands[0])) {
+                    return rv_reg;  // 是 RVReg*，返回它
+                }
             }
             return nullptr;
         default:
@@ -297,8 +299,8 @@ void RVInstruction::replace_def(RVOperand* new_def) {
         }
     }
     // 只有当新旧def都是RVRegister时才维护use-def链
-    auto old_reg = dynamic_cast<RVRegister*>(old_def);
-    auto new_reg = dynamic_cast<RVRegister*>(new_def);
+    auto old_reg = dynamic_cast<RVPhyReg*>(old_def);
+    auto new_reg = dynamic_cast<RVPhyReg*>(new_def);
     // 这里 use-def 链维护需要你在RVRegister实现裸指针版本
     // if (old_reg && new_reg) {
     //     old_reg->remove_use(this);
@@ -306,7 +308,7 @@ void RVInstruction::replace_def(RVOperand* new_def) {
     // }
 }
 
-void RVInstruction::replace_use(RVRegister* old_use, RVRegister* new_use) {
+void RVInstruction::replace_use(RVPhyReg* old_use, RVPhyReg* new_use) {
     auto current_uses = get_operands();
     bool found = false;
     for (const auto &use : current_uses) {
