@@ -296,10 +296,10 @@ void RVRegAllocator::build_graph(RVFunction* func) {
                     live_out.erase(src);
 
                     if (move_list.find(src) == move_list.end()) {
-                        move_list[src] = std::unordered_set<RVInstruction*>();
+                        move_list[src] = LinkedHashSet<RVInstruction*>();
                     }
                     if (move_list.find(dst) == move_list.end()) {
-                        move_list[dst] = std::unordered_set<RVInstruction*>();
+                        move_list[dst] = LinkedHashSet<RVInstruction*>();
                     }
 
                     move_list[src].insert(move_inst);
@@ -462,8 +462,8 @@ void RVRegAllocator::coalesce() {
             OperandSet computed_nodes;
             auto adj_u = adjacent(u);
             auto adj_v = adjacent(v);
-            computed_nodes.insert(adj_u.begin(), adj_u.end());
-            computed_nodes.insert(adj_v.begin(), adj_v.end());
+            for (auto it = adj_u.begin(); it != adj_u.end(); ++it) computed_nodes.insert(*it);
+            for (auto it = adj_v.begin(); it != adj_v.end(); ++it) computed_nodes.insert(*it);
             flag = conservative(computed_nodes);
         }
 
@@ -695,16 +695,16 @@ void RVRegAllocator::decrement_degree(RVReg* m) {
 
 bool RVRegAllocator::move_related(RVReg* n) { return !node_moves(n).empty(); }
 
-std::unordered_set<RVInstruction*> RVRegAllocator::node_moves(RVReg* n) {
-    std::unordered_set<RVInstruction*> result;
+LinkedHashSet<RVInstruction*> RVRegAllocator::node_moves(RVReg* n) {
+    LinkedHashSet<RVInstruction*> result;
     if (move_list.find(n) != move_list.end()) {
         result = move_list[n];
     }
 
-    std::unordered_set<RVInstruction*> tmp_set = active_moves;
-    tmp_set.insert(worklist_moves.begin(), worklist_moves.end());
+    LinkedHashSet<RVInstruction*> tmp_set = active_moves;
+    for (auto it = worklist_moves.begin(); it != worklist_moves.end(); ++it) tmp_set.insert(*it);
 
-    std::unordered_set<RVInstruction*> intersection;
+    LinkedHashSet<RVInstruction*> intersection;
     for (auto m : result) {
         if (tmp_set.find(m) != tmp_set.end()) {
             intersection.insert(m);
@@ -776,10 +776,11 @@ void RVRegAllocator::combine(RVReg* u, RVReg* v) {
     alias[v] = u;
 
     if (move_list.find(u) != move_list.end() && move_list.find(v) != move_list.end()) {
-        move_list[u].insert(move_list[v].begin(), move_list[v].end());
+        for (auto it = move_list[v].begin(); it != move_list[v].end(); ++it) move_list[u].insert(*it);
     }
 
-    OperandSet v_nodes = {v};
+    OperandSet v_nodes;
+    v_nodes.insert(v);
     enable_moves(v_nodes);
 
     if (adj_list.find(v) != adj_list.end()) {
@@ -823,8 +824,8 @@ double RVRegAllocator::get_prio_for_spill(RVReg* r) {
     return 1.0;  // 简单实现，后续可优化
 }
 
-std::unordered_set<int> RVRegAllocator::init_ok_colors() const {
-    std::unordered_set<int> ok_colors;
+LinkedHashSet<int> RVRegAllocator::init_ok_colors() const {
+    LinkedHashSet<int> ok_colors;
     if (current_type == RVPhyReg::Type::INT) {
         // 整数寄存器: 5-31 (跳过zero,ra,sp,gp,tp)
         for (int i = 5; i <= 31; i++) {

@@ -3,6 +3,17 @@
 
 #include <unordered_map>
 #include <list>
+#include <utility>
+#include "rv_reg_info.hpp"
+
+namespace std {
+template <>
+struct hash<std::pair<backend::riscv::RVReg*, backend::riscv::RVReg*>> {
+    std::size_t operator()(const std::pair<backend::riscv::RVReg*, backend::riscv::RVReg*>& p) const noexcept {
+        return std::hash<backend::riscv::RVReg*>()(p.first) ^ (std::hash<backend::riscv::RVReg*>()(p.second) << 1);
+    }
+};
+}
 
 template<typename Key, typename Value>
 class LinkedHashMap {
@@ -94,3 +105,77 @@ public:
 };
 
 #endif // GEECEECEE_LINKED_HASH_MAP_HPP
+
+// ===== LinkedHashSet 实现 =====
+#ifndef GEECEECEE_LINKED_HASH_SET_HPP
+#define GEECEECEE_LINKED_HASH_SET_HPP
+
+#include <unordered_set>
+#include <list>
+
+template<typename Key>
+class LinkedHashSet {
+private:
+    std::list<Key> order;  // 维护插入顺序
+    std::unordered_map<Key, typename std::list<Key>::iterator> lookup;
+
+public:
+    using iterator = typename std::list<Key>::iterator;
+    using const_iterator = typename std::list<Key>::const_iterator;
+
+    // 插入元素，若已存在则不重复插入
+    void insert(const Key& key) {
+        if (lookup.find(key) == lookup.end()) {
+            order.push_back(key);
+            lookup[key] = --order.end();
+        }
+    }
+
+    // 查找元素，返回迭代器
+    iterator find(const Key& key) {
+        auto it = lookup.find(key);
+        return (it != lookup.end()) ? it->second : order.end();
+    }
+    const_iterator find(const Key& key) const {
+        auto it = lookup.find(key);
+        return (it != lookup.end()) ? it->second : order.end();
+    }
+
+    // 删除元素
+    void erase(const Key& key) {
+        auto it = lookup.find(key);
+        if (it != lookup.end()) {
+            order.erase(it->second);
+            lookup.erase(it);
+        }
+    }
+
+    // 检查是否包含某个key
+    bool contains(const Key& key) const {
+        return lookup.find(key) != lookup.end();
+    }
+
+    // 获取大小
+    size_t size() const {
+        return order.size();
+    }
+
+    // 清空
+    void clear() {
+        order.clear();
+        lookup.clear();
+    }
+
+    // 检查是否为空
+    bool empty() const {
+        return order.empty();
+    }
+
+    // 迭代器
+    iterator begin() { return order.begin(); }
+    iterator end() { return order.end(); }
+    const_iterator begin() const { return order.begin(); }
+    const_iterator end() const { return order.end(); }
+};
+
+#endif // GEECEECEE_LINKED_HASH_SET_HPP
