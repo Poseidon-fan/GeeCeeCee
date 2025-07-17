@@ -141,8 +141,6 @@ void RVRegAllocator::allocate_function(RVFunction *func) {
             } else {
                 has_tail_call = false;
                 logger::INFO("No spills needed, register allocation completed");
-
-<<<<<<< HEAD
         // 替换虚拟寄存器为物理寄存器
         // 只对虚拟寄存器分配和替换颜色，物理寄存器直接跳过
         for (auto block : func->get_blocks()) {
@@ -153,12 +151,12 @@ void RVRegAllocator::allocate_function(RVFunction *func) {
                 auto def = inst->get_def();
                 auto vir_reg = dynamic_cast<RVVirtualRegister*>(def);
                 if (vir_reg && color.find(vir_reg) != color.end()) {
-                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT &&
+                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE &&
                         current_type == RVRegister::Type::INT) {
                         logger:INFO("ok0");
                         auto phy_reg = reg_info::get_cpu_reg(color[vir_reg]);
                         inst->replace_def(phy_reg);
-                    } else if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT &&
+                    } else if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE &&
                                current_type == RVRegister::Type::FLOAT) {
                         auto phy_reg = reg_info::get_fpu_reg(color[vir_reg]);
                         inst->replace_def(phy_reg);
@@ -172,23 +170,22 @@ void RVRegAllocator::allocate_function(RVFunction *func) {
                     if (vir_op && color.find(vir_op) != color.end()) {
                         bool is_current_type = false;
                         if (current_type == RVRegister::Type::INT &&
-                            vir_op->get_reg_type() == RVVirtualRegister::RegType::INT) {
+                            vir_op->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
                             is_current_type = true;
                         } else if (current_type == RVRegister::Type::FLOAT &&
-                                   vir_op->get_reg_type() == RVVirtualRegister::RegType::FLOAT) {
+                                   vir_op->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
                             is_current_type = true;
                         }
                         if (is_current_type) {
-                            if (vir_op->get_reg_type() == RVVirtualRegister::RegType::INT &&
+                            if (vir_op->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE &&
                                 current_type == RVRegister::Type::INT) {
                                 logger::INFO("ok1");
                                 auto phy_reg = reg_info::get_cpu_reg(color[vir_op]);
                                 replace_map[operand] = phy_reg;
-                            } else if (vir_op->get_reg_type() == RVVirtualRegister::RegType::FLOAT &&
+                            } else if (vir_op->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE &&
                                        current_type == RVRegister::Type::FLOAT) {
                                 auto phy_reg = reg_info::get_fpu_reg(color[vir_op]);
                                 replace_map[operand] = phy_reg;
-=======
                 // 替换虚拟寄存器为物理寄存器 - 在颜色分配完成后立即进行
                 // 只对虚拟寄存器分配和替换颜色，物理寄存器直接跳过
                 logger::INFO("Replacing virtual registers with physical registers");
@@ -292,7 +289,6 @@ void RVRegAllocator::allocate_function(RVFunction *func) {
                                         }
                                     }
                                 }
->>>>>>> origin/backend_riscv_1_graph_noSharePtr
                             }
                         }
 
@@ -452,7 +448,7 @@ void RVRegAllocator::gen_protection_move(
             // 整数寄存器保护
             auto *phy_reg = reg_info::get_cpu_reg(index);
 <<<<<<< HEAD
-            auto *vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::INT, func);
+            auto *vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::INT_TYPE, func);
 =======
             auto *vir_reg =
                 RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::INT_TYPE, func);
@@ -471,7 +467,7 @@ void RVRegAllocator::gen_protection_move(
             // 浮点寄存器保护
             auto *phy_reg = reg_info::get_fpu_reg(index);
 <<<<<<< HEAD
-            auto *vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::FLOAT, func);
+            auto *vir_reg = RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::FLOAT_TYPE, func);
 =======
             auto *vir_reg =
                 RVVirtualRegister::create(func->get_next_vreg_index(), RVVirtualRegister::RegType::FLOAT_TYPE, func);
@@ -616,10 +612,10 @@ void RVRegAllocator::make_worklist(RVFunction *func) {
         if (!vir_reg->is_precolored()) {
             bool is_current_type = false;
             if (current_type == RVRegister::Type::INT &&
-                vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT) {
+                vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
                 is_current_type = true;
             } else if (current_type == RVRegister::Type::FLOAT &&
-                       vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT) {
+                       vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
                 is_current_type = true;
             }
             if (is_current_type) {
@@ -876,7 +872,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                     // 直接使用偏移量
 <<<<<<< HEAD
                     RVInstruction* store_inst;
-                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT) {
+                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
 =======
                     RVInstruction *store_inst;
                     if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
@@ -896,7 +892,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                 } else {
                     // 需要辅助寄存器计算地址
                     auto assist_reg = RVVirtualRegister::create(
-                        func->get_next_vreg_index(), RVVirtualRegister::RegType::INT, func);
+                        func->get_next_vreg_index(), RVVirtualRegister::RegType::INT_TYPE, func);
 
                     // 计算地址：assist_reg = sp + offset
                     auto li_inst = RVLi::create(RVImmediate::create(-offset), assist_reg);
@@ -905,7 +901,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                     // 存储：store new_def_reg, 0(assist_reg)
 <<<<<<< HEAD
                     RVInstruction* store_inst;
-                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT) {
+                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
 =======
                     RVInstruction *store_inst;
                     if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::FLOAT_TYPE) {
@@ -939,7 +935,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                     func->remap_virtual_register(new_use_reg, vir_reg);
                     int offset = func->get_stack_offset(new_use_reg);
 
-                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT) {
+                    if (vir_reg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE) {
                         if (offset > -2048 && offset <= 2048) {
                             // 直接加载
                             auto load_inst =
@@ -951,7 +947,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                         } else {
                             // 这里为什么不需要辅助寄存器, 而是直接使用new_use_reg
                             auto assist_reg = RVVirtualRegister::create(
-                                func->get_next_vreg_index(), RVVirtualRegister::RegType::INT, func);
+                                func->get_next_vreg_index(), RVVirtualRegister::RegType::INT_TYPE, func);
 
                             auto li_inst = RVLi::create(RVImmediate::create(-offset), new_use_reg);
                             auto add_inst = RVAdd::create(new_use_reg, reg_info::get_sp(), new_use_reg);
@@ -979,7 +975,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                         } else {
                             // 需要辅助寄存器
                             auto assist_reg = RVVirtualRegister::create(
-                                func->get_next_vreg_index(), RVVirtualRegister::RegType::INT, func);
+                                func->get_next_vreg_index(), RVVirtualRegister::RegType::INT_TYPE, func);
 
                             auto li_inst = RVLi::create(RVImmediate::create(-offset), assist_reg);
                             auto add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
@@ -1185,13 +1181,13 @@ void RVRegAllocator::add_edge(RVOperand *u, RVOperand *v) {
     if (auto *u_reg = dynamic_cast<RVRegister*>(u)) {
         u_is_int_type = (u_reg->get_type() == RVRegister::Type::INT);
     } else if (auto *u_vreg = dynamic_cast<RVVirtualRegister*>(u)) {
-        u_is_int_type = (u_vreg->get_reg_type() == RVVirtualRegister::RegType::INT);
+        u_is_int_type = (u_vreg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE);
     }
     // v
     if (auto *v_reg = dynamic_cast<RVRegister*>(v)) {
         v_is_int_type = (v_reg->get_type() == RVRegister::Type::INT);
     } else if (auto *v_vreg = dynamic_cast<RVVirtualRegister*>(v)) {
-        v_is_int_type = (v_vreg->get_reg_type() == RVVirtualRegister::RegType::INT);
+        v_is_int_type = (v_vreg->get_reg_type() == RVVirtualRegister::RegType::INT_TYPE);
 =======
     if (auto u_reg = dynamic_cast<RVRegister *>(u)) {
         u_is_int_type = (u_reg->get_type() == RVRegister::Type::INT);

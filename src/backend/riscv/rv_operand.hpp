@@ -66,7 +66,7 @@ private:
 /* -------- Virtual Register -------- */
 class RVVirtualRegister : public RVOperand {
 public:
-    enum class RegType { INT, FLOAT };
+    enum class RegType { INT_TYPE, FLOAT_TYPE };
 
     static RVVirtualRegister *create(int index, RegType reg_type, RVFunction *function);
     Kind get_kind() const override { return Kind::VIRTUAL_REG; }
@@ -81,7 +81,7 @@ public:
 
     // 获取寄存器类型（整数或浮点）
     RVRegister::Type get_type() const {
-        return (_reg_type == RegType::INT) ? RVRegister::Type::INT : RVRegister::Type::FLOAT;
+        return (_reg_type == RegType::INT_TYPE) ? RVRegister::Type::INT : RVRegister::Type::FLOAT;
     }
     virtual ~RVVirtualRegister() override;
 
