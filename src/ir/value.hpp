@@ -369,6 +369,7 @@ public:
 class ConstantInt : public Constant {
 public:
     ConstantInt(const std::shared_ptr<Type> &type, int val) : Constant(type, std::to_string(val)), val(val) {}
+    ConstantInt(const std::shared_ptr<ConstantInt> &other) : Constant(other->type, other->name), val(other->val) {}
     int get_val() const { return val; }
     std::string to_string() const override { return name; }
 
@@ -398,6 +399,7 @@ private:
 class ConstantFloat : public Constant {
 public:
     ConstantFloat(const std::shared_ptr<Type> &type, float val) : Constant(type, gen_name(val)), val(val) {}
+    ConstantFloat(const std::shared_ptr<ConstantFloat> &other) : Constant(other->type, other->name), val(other->val) {}
     float get_val() const { return val; }
     std::string to_string() const override { return name; }
 
