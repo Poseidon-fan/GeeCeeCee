@@ -129,7 +129,7 @@ RVLo::~RVLo() {}
 RVVirReg *RVVirReg::create(int index,
                                                  RVVirReg::RegType reg_type,
                                                  RVFunction *function) {
-    const auto vir_reg = new RVVirReg(index, reg_type, function);
+    auto *const vir_reg = new RVVirReg(index, reg_type, function);
 
     // Register the virtual register with the function after construction
     if (function) {

@@ -1313,8 +1313,8 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
 
         if (arg->get_type()->is_float_ty()) {
             if (float_arg_idx < 8) {
-                auto freg = reg_info::get_float_arg_reg(float_arg_idx);
-                auto src = get_operand(bb, arg);
+                auto *freg = reg_info::get_float_arg_reg(float_arg_idx);
+                auto *src = get_operand(bb, arg);
                 bb->add_inst(RVFmv_s::create(freg, src));
                 float_arg_idx++;
             } else {
@@ -1322,8 +1322,8 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
             }
         } else {
             if (int_arg_idx < 8) {
-                auto reg = reg_info::get_arg_reg(int_arg_idx);
-                auto src = get_operand(bb, arg);
+                auto *reg = reg_info::get_arg_reg(int_arg_idx);
+                auto *src = get_operand(bb, arg);
                 bb->add_inst(RVMv::create(reg, src));
                 int_arg_idx++;
             } else {

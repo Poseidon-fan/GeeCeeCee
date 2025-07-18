@@ -75,10 +75,13 @@ void RVFunction::liveness_analysis() {
         info.live_in.clear();
         info.live_out.clear();
         for (const auto &inst : block->get_insts()) {
-            for (const auto &operand : inst->get_operands()) {
-                if (auto* rv_reg = dynamic_cast<RVReg*>(operand)) {
-                    if (info.live_def.find(rv_reg) == info.live_def.end()) {
-                        info.live_use.insert(rv_reg);
+            auto &operands = inst->get_operands();
+            if (operands.size() > 1) {
+                for (auto it = std::next(operands.begin()); it != operands.end(); ++it) {
+                    if (auto* rv_reg = dynamic_cast<RVReg*>(*it)) {
+                        if (info.live_def.find(rv_reg) == info.live_def.end()) {
+                            info.live_use.insert(rv_reg);
+                        }
                     }
                 }
             }

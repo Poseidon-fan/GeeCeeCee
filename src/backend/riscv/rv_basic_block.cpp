@@ -23,10 +23,6 @@ void RVBasicBlock::add_inst(RVInstruction* inst) {
     for (auto* use : inst->get_operands()) {
         use->add_use(inst);
     }
-    // 新增：处理def信息
-    if (auto* def = inst->get_def()) {
-        def->add_use(inst);
-    }
 }
 
 void RVBasicBlock::add_pred(RVBasicBlock* block) { preds.push_back(block); }
