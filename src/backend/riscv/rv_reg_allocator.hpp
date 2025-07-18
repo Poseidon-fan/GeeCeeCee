@@ -40,11 +40,7 @@ private:
     void initialize(RVFunction *func);
 
     // 生成保护移动指令
-    void gen_protection_move(
-        std::vector<RVInstruction*> &head_insts,
-        std::vector<RVInstruction*>::iterator head_insert,
-        const std::vector<std::pair<std::vector<RVInstruction*>*, std::vector<RVInstruction*>::iterator>> &tail_nodes,
-        RVFunction *func) const;
+    void gen_protection_move(RVInstruction* head_inst, const std::vector<RVInstruction*> &tail_nodes, RVFunction* func);
 
     // 图构建和工作表初始化
     void add_edge(RVReg *u, RVReg *v);

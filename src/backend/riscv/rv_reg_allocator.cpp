@@ -23,8 +23,8 @@ RVRegAllocator::~RVRegAllocator() {
     live_info_map.clear();
 }
 
-// 工具函数：补全 use-def 链
 static void update_graph_use(RVInstruction* inst) {
+    // logger::INFO(inst->to_string() + "888888");
     const auto& ops = inst->get_operands();
     // logger::INFO("update_use_def_chain: operands size = ", ops.size());
     for (auto *operand : ops) {
@@ -46,6 +46,7 @@ void RVRegAllocator::allocate(RVModule &module) {
 
 void RVRegAllocator::allocate_function(RVFunction* func) {
     current_function = func;
+    phase = Phase::NONE;
     while (true) {
         if (phase == Phase::NONE) {
             phase = Phase::FLOAT;
@@ -57,28 +58,28 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
 
         // ---- 插入保护指令逻辑 ----
         if (func->get_name() != "@main") {
-            // logger:INFO(func->get_name());
+            logger::INFO(func->get_name());
             // 获取第一个基本块的指令 vector
-            auto first_block = func->get_blocks().front();
+            auto *first_block = func->get_blocks().front();
             auto &first_insts = const_cast<std::vector<RVInstruction*> &>(first_block->get_insts());
-            auto first_insert = first_insts.begin();
+            RVInstruction* head_inst = first_insts.front();
             // 收集所有返回块的 RVJr 指令插入点
-            std::vector<std::pair<std::vector<RVInstruction*>*, std::vector<RVInstruction*>::iterator>> tail_nodes;
-            for (auto block : func->get_blocks()) {
+            std::vector<RVInstruction*> tail_nodes;
+            for (auto *block : func->get_blocks()) {
                 auto &insts = const_cast<std::vector<RVInstruction*> &>(block->get_insts());
                 if (!insts.empty()) {
                     // 逆序查找 RVJr
                     for (auto it = insts.rbegin(); it != insts.rend(); ++it) {
+                        // logger::INFO((*it)->to_string());
                         if (dynamic_cast<RVJr*>(*it)) {
-                            // 记录插入点（RVJr 之前）
-                            tail_nodes.emplace_back(&insts, std::next(it).base());
-                            break;
+                            // 记录 RVJr 指令本身
+                            tail_nodes.push_back(*it);
                         }
                     }
                 }
             }
-            // 生成保护指令
-            gen_protection_move(first_insts, first_insert, tail_nodes, func);
+            
+            gen_protection_move(head_inst, tail_nodes, func);
         }
 
         bool has_tail_call = true;
@@ -205,11 +206,7 @@ void RVRegAllocator::initialize(RVFunction* func) {
     }
 }
 
-void RVRegAllocator::gen_protection_move(
-    std::vector<RVInstruction*> &head_insts,
-    std::vector<RVInstruction*>::iterator head_insert,
-    const std::vector<std::pair<std::vector<RVInstruction*>*, std::vector<RVInstruction*>::iterator>> &tail_nodes,
-    RVFunction* func) const {
+void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::vector<RVInstruction*> &tail_nodes, RVFunction* func) {
     // 需要保护的寄存器列表：s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11
     std::vector<int> protected_regs = {8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27};
     for (int index : protected_regs) {
@@ -218,28 +215,24 @@ void RVRegAllocator::gen_protection_move(
             auto *phy_reg = reg_info::get_cpu_reg(index);
             auto *vir_reg = RVVirReg::create(func->get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, func);
             // 在函数开头插入 mv phy_reg, vir_reg
-            auto *mv_in = RVMv::create(phy_reg, vir_reg);
-            head_insts.insert(head_insert, mv_in);
-            update_graph_use(mv_in);
+            insert_instruction_before(head_inst, RVMv::create(phy_reg, vir_reg));
+            update_graph_use(head_inst);
             // 在每个返回块前插入 mv vir_reg, phy_reg
-            for (const auto &tail : tail_nodes) {
-                auto *mv_out = RVMv::create(vir_reg, phy_reg);
-                tail.first->insert(tail.second, mv_out);
-                update_graph_use(mv_out);
+            for (auto *jr_inst : tail_nodes) {
+                insert_instruction_before(jr_inst, RVMv::create(vir_reg, phy_reg));
+                update_graph_use(jr_inst);
             }
         } else {
             // 浮点寄存器保护
             auto *phy_reg = reg_info::get_fpu_reg(index);
             auto *vir_reg = RVVirReg::create(func->get_next_vreg_index(), RVVirReg::RegType::FLOAT_TYPE, func);
             // 在函数开头插入 fmv phy_reg, vir_reg
-            auto *fmv_in = RVFmv_s::create(phy_reg, vir_reg);
-            head_insts.insert(head_insert, fmv_in);
-            update_graph_use(fmv_in);
+            insert_instruction_before(head_inst, RVFmv_s::create(phy_reg, vir_reg));
+            update_graph_use(head_inst);
             // 在每个返回块前插入 fmv vir_reg, phy_reg
-            for (const auto &tail : tail_nodes) {
-                auto *fmv_out = RVFmv_s::create(vir_reg, phy_reg);
-                tail.first->insert(tail.second, fmv_out);
-                update_graph_use(fmv_out);
+            for (auto *jr_inst : tail_nodes) {
+                insert_instruction_before(jr_inst, RVFmv_s::create(vir_reg, phy_reg));
+                update_graph_use(jr_inst);
             }
         }
     }
@@ -378,16 +371,16 @@ void RVRegAllocator::main_loop() {
     while (!simplify_worklist.empty() || !worklist_moves.empty() || !freeze_worklist.empty() ||
            !spill_worklist.empty()) {
         if (!simplify_worklist.empty()) {
-            logger::INFO("simplify_worklist");
+            // logger::INFO("simplify_worklist");
             simplify();
         } else if (!worklist_moves.empty()) {
-            logger::INFO("worklist_moves");
+            // logger::INFO("worklist_moves");
             coalesce();
         } else if (!freeze_worklist.empty()) {
-            logger::INFO("freeze_worklist");
+            // logger::INFO("freeze_worklist");
             freeze();
         } else if (!spill_worklist.empty()) {
-            logger::INFO("spill_worklist");
+            // logger::INFO("spill_worklist");
             select_spill();
         }
     }
