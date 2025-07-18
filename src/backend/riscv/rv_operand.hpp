@@ -26,13 +26,13 @@ public:
     virtual bool is_precolored() const { return false; }
 
     // Def-Use chain management
-    virtual void add_use(RVInstruction *inst);
-    virtual void remove_use(RVInstruction *inst);
-    virtual const LinkedHashSet<RVInstruction *> &get_uses() const;
-    virtual void clear_uses() { uses.clear(); }
+    virtual void add_graph_use(RVInstruction *inst);
+    virtual void remove_graph_use(RVInstruction *inst);
+    virtual const LinkedHashSet<RVInstruction *> &get_graph_uses() const;
+    virtual void clear_uses() { graph_uses.clear(); }
 
 protected:
-    LinkedHashSet<RVInstruction *> uses;  // Track which instructions use this operand
+    LinkedHashSet<RVInstruction *> graph_uses;  // Track which instructions use this operand
 };
 
 class RVReg : public RVOperand {
@@ -62,8 +62,8 @@ public:
     virtual Type get_type() const { return _type; }
 
     // Enhanced Def-Use chain management for registers
-    void add_use(RVInstruction *inst) override;
-    void remove_use(RVInstruction *inst) override;
+    void add_graph_use(RVInstruction *inst) override;
+    void remove_graph_use(RVInstruction *inst) override;
     virtual ~RVPhyReg() override;
 
 private:

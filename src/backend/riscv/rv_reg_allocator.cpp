@@ -24,11 +24,11 @@ RVRegAllocator::~RVRegAllocator() {
 }
 
 // 工具函数：补全 use-def 链
-static void update_use_def_chain(RVInstruction* inst) {
+static void update_graph_use(RVInstruction* inst) {
     const auto& ops = inst->get_operands();
     // logger::INFO("update_use_def_chain: operands size = ", ops.size());
     for (auto *operand : ops) {
-        operand->add_use(inst);
+        operand->add_graph_use(inst);
     }
 }
 
@@ -106,7 +106,6 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
             auto &insts = const_cast<std::vector<RVInstruction*> &>(block->get_insts());
             for (auto *inst : insts) {
                 // logger::INFO(inst->to_string());
-
                 std::unordered_map<RVReg*, RVReg*> replace_map;
                 for (auto *operand : inst->get_operands()) {
                     auto *vir_op = dynamic_cast<RVVirReg*>(operand);
@@ -221,12 +220,12 @@ void RVRegAllocator::gen_protection_move(
             // 在函数开头插入 mv phy_reg, vir_reg
             auto *mv_in = RVMv::create(phy_reg, vir_reg);
             head_insts.insert(head_insert, mv_in);
-            update_use_def_chain(mv_in);
+            update_graph_use(mv_in);
             // 在每个返回块前插入 mv vir_reg, phy_reg
             for (const auto &tail : tail_nodes) {
                 auto *mv_out = RVMv::create(vir_reg, phy_reg);
                 tail.first->insert(tail.second, mv_out);
-                update_use_def_chain(mv_out);
+                update_graph_use(mv_out);
             }
         } else {
             // 浮点寄存器保护
@@ -235,25 +234,18 @@ void RVRegAllocator::gen_protection_move(
             // 在函数开头插入 fmv phy_reg, vir_reg
             auto *fmv_in = RVFmv_s::create(phy_reg, vir_reg);
             head_insts.insert(head_insert, fmv_in);
-            update_use_def_chain(fmv_in);
+            update_graph_use(fmv_in);
             // 在每个返回块前插入 fmv vir_reg, phy_reg
             for (const auto &tail : tail_nodes) {
                 auto *fmv_out = RVFmv_s::create(vir_reg, phy_reg);
                 tail.first->insert(tail.second, fmv_out);
-                update_use_def_chain(fmv_out);
+                update_graph_use(fmv_out);
             }
         }
     }
 }
 
 void RVRegAllocator::build_graph(RVFunction* func) {
-    // 清空冲突图相关结构
-    adj_set.clear();
-    adj_list.clear();
-    degree.clear();
-    move_list.clear();
-    worklist_moves.clear();
-
     // 遍历所有基本块
     for (auto *block : func->get_blocks()) {
         // 获取该块的 live_out
@@ -267,7 +259,7 @@ void RVRegAllocator::build_graph(RVFunction* func) {
             // 处理 move 指令
             if (auto *move_inst = dynamic_cast<RVMv*>(inst)) {
                 auto *dst = move_inst->get_def();
-                auto *src = dynamic_cast<RVReg*>(move_inst->get_operands()[1]);
+                auto *src = move_inst->get_uses()[0];
 
                 if (src && dst) {
                     live_out.erase(src);
@@ -287,6 +279,7 @@ void RVRegAllocator::build_graph(RVFunction* func) {
 
             // 处理定义寄存器
             if (auto *const def = inst->get_def()) {
+
                 std::vector<RVReg*> def_regs = {def};
 
                 // 如果是调用指令，添加调用约定中的定义寄存器
@@ -314,13 +307,8 @@ void RVRegAllocator::build_graph(RVFunction* func) {
             }
 
             // 处理使用寄存器
-            auto &operands = inst->get_operands();
-            if (operands.size() > 1) {  // 确保至少有一个元素可跳过
-                for (auto it = operands.begin() + 1; it != operands.end(); ++it) {
-                    if (auto *reg = dynamic_cast<RVReg*>(*it)) {
-                        live_out.insert(reg);
-                    }
-                }
+            for (auto *use : inst->get_uses()) {
+                live_out.insert(use);
             }
 
             // 如果是调用指令，添加调用约定中的使用寄存器
@@ -332,6 +320,13 @@ void RVRegAllocator::build_graph(RVFunction* func) {
             }
         }
     }
+
+    // for (auto& kv : adj_list) {
+    //     logger::INFO("build_grapg start print");
+    //     std::string s = kv.first->to_string() + ": ";
+    //     for (auto* n : kv.second) s += n->to_string() + " ";
+    //     logger::INFO("adj_list[" + s + "]");
+    // }
 }
 
 void RVRegAllocator::make_worklist(const RVFunction * func) {
@@ -342,7 +337,7 @@ void RVRegAllocator::make_worklist(const RVFunction * func) {
             const auto &inst = *it;
             if (auto *const move_inst = dynamic_cast<RVMv*>(inst)) {
                 auto *const def = move_inst->get_def();
-                auto *src = dynamic_cast<RVReg*>(move_inst->get_operands()[1]);
+                auto *src = move_inst->get_uses()[0];
 
                 if (def && src) {
                     if (adj_list.find(def) == adj_list.end()) {
@@ -383,16 +378,16 @@ void RVRegAllocator::main_loop() {
     while (!simplify_worklist.empty() || !worklist_moves.empty() || !freeze_worklist.empty() ||
            !spill_worklist.empty()) {
         if (!simplify_worklist.empty()) {
-            // logger::INFO("simplify_worklist");
+            logger::INFO("simplify_worklist");
             simplify();
         } else if (!worklist_moves.empty()) {
-            // logger::INFO("worklist_moves");
+            logger::INFO("worklist_moves");
             coalesce();
         } else if (!freeze_worklist.empty()) {
-            // logger::INFO("freeze_worklist");
+            logger::INFO("freeze_worklist");
             freeze();
         } else if (!spill_worklist.empty()) {
-            // logger::INFO("spill_worklist");
+            logger::INFO("spill_worklist");
             select_spill();
         }
     }
@@ -415,7 +410,7 @@ void RVRegAllocator::coalesce() {
     worklist_moves.erase(m);
 
     auto *x = get_alias(m->get_def());
-    auto *y = get_alias(dynamic_cast<RVReg*>(m->get_operands()[1]));
+    auto *y = get_alias(m->get_uses()[0]);
 
     RVReg *u, *v;
     if (y->is_precolored()) {
@@ -532,64 +527,64 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
         func->allocate_stack_space(vir_reg);
 
         // 获取所有使用该寄存器的指令
-        auto users = spilled_node->get_uses();
+        auto users = spilled_node->get_graph_uses();
 
         for (auto *user : users) {
             // 处理定义寄存器
-            // if (user->get_def() && user->get_def() == spilled_node) {
-            //     auto *new_def_reg =
-            //         RVVirReg::create(func->get_next_vreg_index(), vir_reg->get_reg_type(), func);
-            //
-            //     func->remap_virtual_register(new_def_reg, vir_reg);
-            //     int offset = func->get_stack_offset(new_def_reg);
-            //
-            //     if (offset > -2048 && offset <= 2048) {
-            //         // 直接使用偏移量
-            //         RVInstruction* store_inst;
-            //         if (vir_reg->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE) {
-            //             store_inst = RVFsd::create(new_def_reg, RVImmediate::create(-offset), reg_info::get_sp());
-            //         } else {
-            //             store_inst = RVSd::create(new_def_reg, RVImmediate::create(-offset), reg_info::get_sp());
-            //         }
-            //
-            //         // 维护 use-def 链
-            //         new_def_reg->add_use(store_inst);
-            //         // 插入 store 指令
-            //         insert_instruction_after(user, store_inst);
-            //         update_use_def_chain(store_inst);
-            //         user->replace_def(new_def_reg);
-            //         func->replace_virtual_register(new_def_reg, vir_reg);
-            //     } else {
-            //         // 需要辅助寄存器计算地址
-            //         auto *assist_reg = RVVirReg::create(
-            //             func->get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, func);
-            //
-            //         // 计算地址：assist_reg = sp + offset
-            //         auto *li_inst = RVLi::create(assist_reg, RVImmediate::create(-offset));
-            //         auto *add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
-            //
-            //         // 存储：store new_def_reg, 0(assist_reg)
-            //         RVInstruction* store_inst;
-            //         if (vir_reg->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE) {
-            //             store_inst = RVFsd::create(new_def_reg, RVImmediate::create(0), assist_reg);
-            //         } else {
-            //             store_inst = RVSd::create(new_def_reg, RVImmediate::create(0), assist_reg);
-            //         }
-            //
-            //         // 插入指令并维护use-def链, 由于逐条插入, 要倒序插入
-            //         assist_reg->add_use(add_inst);
-            //         assist_reg->add_use(store_inst);
-            //         insert_instruction_after(user, store_inst);
-            //         update_use_def_chain(store_inst);
-            //         insert_instruction_after(user, add_inst);
-            //         update_use_def_chain(add_inst);
-            //         insert_instruction_after(user, li_inst);
-            //         update_use_def_chain(li_inst);
-            //
-            //         user->replace_def(new_def_reg);
-            //         func->replace_virtual_register(new_def_reg, vir_reg);
-            //     }
-            // }
+            if (user->get_def() && user->get_def() == spilled_node) {
+                auto *new_def_reg =
+                    RVVirReg::create(func->get_next_vreg_index(), vir_reg->get_reg_type(), func);
+
+                func->remap_virtual_register(new_def_reg, vir_reg);
+                int offset = func->get_stack_offset(new_def_reg);
+
+                if (offset > -2048 && offset <= 2048) {
+                    // 直接使用偏移量
+                    RVInstruction* store_inst;
+                    if (vir_reg->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE) {
+                        store_inst = RVFsd::create(new_def_reg, RVImmediate::create(-offset), reg_info::get_sp());
+                    } else {
+                        store_inst = RVSd::create(new_def_reg, RVImmediate::create(-offset), reg_info::get_sp());
+                    }
+
+                    // 维护 use-def 链
+                    new_def_reg->add_graph_use(store_inst);
+                    // 插入 store 指令
+                    insert_instruction_after(user, store_inst);
+                    update_graph_use(store_inst);
+                    user->replace_def(new_def_reg);
+                    func->replace_virtual_register(new_def_reg, vir_reg);
+                } else {
+                    // 需要辅助寄存器计算地址
+                    auto *assist_reg = RVVirReg::create(
+                        func->get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, func);
+
+                    // 计算地址：assist_reg = sp + offset
+                    auto *li_inst = RVLi::create(assist_reg, RVImmediate::create(-offset));
+                    auto *add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
+
+                    // 存储：store new_def_reg, 0(assist_reg)
+                    RVInstruction* store_inst;
+                    if (vir_reg->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE) {
+                        store_inst = RVFsd::create(new_def_reg, RVImmediate::create(0), assist_reg);
+                    } else {
+                        store_inst = RVSd::create(new_def_reg, RVImmediate::create(0), assist_reg);
+                    }
+
+                    // 插入指令并维护use-def链, 由于逐条插入, 要倒序插入
+                    assist_reg->add_graph_use(add_inst);
+                    assist_reg->add_graph_use(store_inst);
+                    insert_instruction_after(user, store_inst);
+                    update_graph_use(store_inst);
+                    insert_instruction_after(user, add_inst);
+                    update_graph_use(add_inst);
+                    insert_instruction_after(user, li_inst);
+                    update_graph_use(li_inst);
+
+                    user->replace_def(new_def_reg);
+                    func->replace_virtual_register(new_def_reg, vir_reg);
+                }
+            }
 
             for (auto *operand : user->get_operands()) {
                 if (operand == spilled_node) {
@@ -603,34 +598,34 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                         if (offset > -2048 && offset <= 2048) {
                             // 直接加载
                             auto *load_inst =
-                                RVLd::create(RVImmediate::create(-offset), reg_info::get_sp(), new_use_reg);
-                            new_use_reg->add_use(load_inst);
+                                RVLd::create(new_use_reg, reg_info::get_sp(), RVImmediate::create(-offset));
+                            new_use_reg->add_graph_use(load_inst);
                             insert_instruction_before(user, load_inst);
-                            update_use_def_chain(load_inst);
+                            update_graph_use(load_inst);
                             user->replace_regs(spilled_node, new_use_reg);
                         } else {
                             auto *li_inst = RVLi::create(new_use_reg, RVImmediate::create(-offset));
                             auto *add_inst = RVAdd::create(new_use_reg, reg_info::get_sp(), new_use_reg);
-                            auto *load_inst = RVLd::create(RVImmediate::create(0), new_use_reg, new_use_reg);
+                            auto *load_inst = RVLd::create(new_use_reg, new_use_reg, RVImmediate::create(0));
 
-                            new_use_reg->add_use(li_inst);
-                            new_use_reg->add_use(load_inst);
+                            new_use_reg->add_graph_use(li_inst);
+                            new_use_reg->add_graph_use(load_inst);
                             insert_instruction_before(user, li_inst);
-                            update_use_def_chain(li_inst);
+                            update_graph_use(li_inst);
                             insert_instruction_before(user, add_inst);
-                            update_use_def_chain(add_inst);
+                            update_graph_use(add_inst);
                             insert_instruction_before(user, load_inst);
-                            update_use_def_chain(load_inst);
+                            update_graph_use(load_inst);
                             user->replace_regs(spilled_node, new_use_reg);
                         }
                     } else {
                         if (offset > -2048 && offset <= 2048) {
                             // 直接加载浮点
-                            auto load_inst =
-                                RVFld::create(RVImmediate::create(-offset), reg_info::get_sp(), new_use_reg);
-                            new_use_reg->add_use(load_inst);
+                            auto *load_inst =
+                                RVFld::create(new_use_reg, reg_info::get_sp(), RVImmediate::create(-offset));
+                            new_use_reg->add_graph_use(load_inst);
                             insert_instruction_before(user, load_inst);
-                            update_use_def_chain(load_inst);
+                            update_graph_use(load_inst);
                             user->replace_regs(spilled_node, new_use_reg);
                         } else {
                             // 需要辅助寄存器
@@ -639,16 +634,16 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
 
                             auto *li_inst = RVLi::create(assist_reg, RVImmediate::create(-offset));
                             auto *add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
-                            auto *load_inst = RVFld::create(RVImmediate::create(0), assist_reg, new_use_reg);
+                            auto *load_inst = RVFld::create(new_use_reg, assist_reg, RVImmediate::create(0));
 
-                            assist_reg->add_use(add_inst);
-                            assist_reg->add_use(load_inst);
+                            assist_reg->add_graph_use(add_inst);
+                            assist_reg->add_graph_use(load_inst);
                             insert_instruction_before(user, li_inst);
-                            update_use_def_chain(li_inst);
+                            update_graph_use(li_inst);
                             insert_instruction_before(user, add_inst);
-                            update_use_def_chain(add_inst);
+                            update_graph_use(add_inst);
                             insert_instruction_before(user, load_inst);
-                            update_use_def_chain(load_inst);
+                            update_graph_use(load_inst);
                             user->replace_regs(spilled_node, new_use_reg);
                         }
                     }

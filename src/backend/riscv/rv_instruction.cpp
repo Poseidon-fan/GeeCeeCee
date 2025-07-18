@@ -210,6 +210,7 @@ std::string RVInstruction::to_string() const {
             break;
         case RVInstType::FMV_S:
         case RVInstType::FCVT_S_W:
+        case RVInstType::FCVT_W_S:
             ss << op_str(0) << ", " << op_str(1);
             break;
     }
@@ -277,30 +278,107 @@ RVReg* RVInstruction::get_def() const {
         case RVInstType::FLE:
         case RVInstType::FMV_S:
         case RVInstType::FCVT_S_W:
+        case RVInstType::FCVT_W_S:
             if (!operands.empty() && operands[0]) {
                 if (auto* rv_reg = dynamic_cast<RVReg*>(operands[0])) {
                     return rv_reg;
                 }
             }
             return nullptr;
+        case RVInstType::SW:
+        case RVInstType::SH:
+        case RVInstType::SB:
+        case RVInstType::SD:
+        case RVInstType::FSW:
+        case RVInstType::FSD:
+        case RVInstType::BEQ:
+        case RVInstType::BNE:
+        case RVInstType::BLT:
+        case RVInstType::BGE:
+        case RVInstType::BLTU:
+        case RVInstType::BGEU:
+        case RVInstType::J:
+        case RVInstType::JR:
+        case RVInstType::RET:
+        case RVInstType::EPILOGUE:
         default:
             return nullptr;
     }
+}
+
+std::vector<RVReg*> RVInstruction::get_uses() const {
+    std::vector<RVReg*> uses;
+    switch (type) {
+        // S-type: sw, sh, sb, sd, fsw, fsd
+        case RVInstType::SW:
+        case RVInstType::SH:
+        case RVInstType::SB:
+        case RVInstType::SD:
+        case RVInstType::FSW:
+        case RVInstType::FSD:
+            for (auto* op : operands) {
+                if (auto* reg = dynamic_cast<RVReg*>(op)) {
+                    uses.push_back(reg);
+                }
+            }
+            break;
+        // B-type: beq, bne, blt, bge, bltu, bgeu
+        case RVInstType::BEQ:
+        case RVInstType::BNE:
+        case RVInstType::BLT:
+        case RVInstType::BGE:
+        case RVInstType::BLTU:
+        case RVInstType::BGEU:
+            for (auto* op : operands) {
+                if (auto* reg = dynamic_cast<RVReg*>(op)) {
+                    uses.push_back(reg);
+                }
+            }
+            break;
+        // JALR: rd, rs1, imm，rs1为use
+        case RVInstType::JALR:
+            if (operands.size() > 1) {
+                if (auto* reg = dynamic_cast<RVReg*>(operands[1])) {
+                    uses.push_back(reg);
+                }
+            }
+            break;
+        // JAL: rd, offset，只有偏移量无use
+        case RVInstType::JAL:
+            // 通常无use
+            break;
+        // J, JR, RET, EPILOGUE: 伪指令，可能有特殊use
+        case RVInstType::J:
+        case RVInstType::JR:
+        case RVInstType::RET:
+        case RVInstType::EPILOGUE:
+            // 通常无use
+            break;
+        // 其它类型，默认第一个为def，其余为use
+        default:
+            for (size_t i = 1; i < operands.size(); ++i) {
+                if (auto* reg = dynamic_cast<RVReg*>(operands[i])) {
+                    uses.push_back(reg);
+                }
+            }
+            break;
+    }
+    return uses;
 }
 
 void RVInstruction::replace_def(RVReg* new_def) {
     auto *old_def = get_def();
     if (!old_def) return;
 
-    old_def->remove_use(this);
-    new_def->add_use(this);
+    old_def->remove_graph_use(this);
+    new_def->add_graph_use(this);
 
     operands[0] = new_def;
 }
 
 void RVInstruction::replace_regs(RVReg* old_reg, RVReg* new_reg) {
-    old_reg->remove_use(this);
-    new_reg->add_use(this);
+    old_reg->remove_graph_use(this);
+    new_reg->add_graph_use(this);
     for (auto &op : operands) {
         if (op == old_reg) {
             op = new_reg;

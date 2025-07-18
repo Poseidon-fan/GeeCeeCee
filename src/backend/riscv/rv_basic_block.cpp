@@ -18,11 +18,11 @@ RVBasicBlock::~RVBasicBlock() {
 }
 
 void RVBasicBlock::add_inst(RVInstruction* inst) {
-    instructions.push_back(inst);
-    // 更新use-def信息
-    for (auto* use : inst->get_operands()) {
-        use->add_use(inst);
+    // ???
+    for (auto *operand : inst->get_operands()) {
+        operand->add_graph_use(inst);
     }
+    instructions.push_back(inst);
 }
 
 void RVBasicBlock::add_pred(RVBasicBlock* block) { preds.push_back(block); }

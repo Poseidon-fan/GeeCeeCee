@@ -68,8 +68,14 @@ inline int run(const Config &config) {
     if (config.assembly) {
         logger::INFO("Starting RISC-V backend translation...");
         // Translate IR to RISC-V
-        auto rv_module = backend::riscv::RVTranslator::translate(module);
+        auto *rv_module = backend::riscv::RVTranslator::translate(module);
         logger::INFO("RISC-V translation completed");
+
+        logger::INFO("Generating assembly output(not allocated)...");
+        std::ofstream asm_not_allocated_file(config.asm_not_allocated_path());
+        asm_not_allocated_file << rv_module->emit();
+        asm_not_allocated_file.close();
+        logger::INFO("Assembly output(not allocated) written to ", config.asm_not_allocated_path());
 
         // Perform register allocation (use simple allocator for now)
         logger::INFO("Starting register allocation...");

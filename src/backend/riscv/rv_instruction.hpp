@@ -111,9 +111,10 @@ public:
     virtual std::string to_string() const;  // 形如：add x3, x1, x2
 
     RVReg* get_def() const;
+    std::vector<RVReg*> get_uses() const;
 
     void replace_def(RVReg* new_def);
-    virtual void replace_regs(RVReg* old_reg, RVReg* new_reg);
+    void replace_regs(RVReg* old_reg, RVReg* new_reg);
 
 protected:
     RVInstruction(RVInstType t, std::vector<RVOperand*> ops) : type(t), operands(std::move(ops)) {}

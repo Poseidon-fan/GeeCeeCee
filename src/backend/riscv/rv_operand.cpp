@@ -17,16 +17,16 @@ const char *const REGISTER_NAMES[] = {"zero", "ra", "sp", "gp", "tp",  "t0",  "t
                                       "s6",   "s7", "s8", "s9", "s10", "s11", "t3", "t4", "t5", "t6"};
 
 /* -------- Base RVOperand Def-Use Management -------- */
-void RVOperand::add_use(RVInstruction *inst) { uses.insert(inst); }
+void RVOperand::add_graph_use(RVInstruction *inst) { graph_uses.insert(inst); }
 
-void RVOperand::remove_use(RVInstruction *inst) {
-    uses.erase(inst);
+void RVOperand::remove_graph_use(RVInstruction *inst) {
+    graph_uses.erase(inst);
 }
 
-const LinkedHashSet<RVInstruction *> &RVOperand::get_uses() const { return uses; }
+const LinkedHashSet<RVInstruction *> &RVOperand::get_graph_uses() const { return graph_uses; }
 
 RVOperand::~RVOperand() {
-    uses.clear();
+    graph_uses.clear();
 }
 
 /* -------- Register -------- */
@@ -48,9 +48,9 @@ std::string RVPhyReg::to_string() const {
     return "x" + std::to_string(_phys_id);
 }
 
-void RVPhyReg::add_use(RVInstruction *inst) { RVOperand::add_use(inst); }
+void RVPhyReg::add_graph_use(RVInstruction *inst) { RVOperand::add_graph_use(inst); }
 
-void RVPhyReg::remove_use(RVInstruction *inst) { RVOperand::remove_use(inst); }
+void RVPhyReg::remove_graph_use(RVInstruction *inst) { RVOperand::remove_graph_use(inst); }
 
 RVPhyReg::~RVPhyReg() {}
 
