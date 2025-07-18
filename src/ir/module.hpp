@@ -20,12 +20,13 @@ public:
         global_variables.insert(global_variables.end(), gvs.begin(), gvs.end());
     }
 
-    std::vector<std::shared_ptr<GlobalVariable>>& get_global_variables_ref() {
-        return global_variables;
-    }
+    std::vector<std::shared_ptr<GlobalVariable>> &get_global_variables_ref() { return global_variables; }
 
-    const std::vector<std::shared_ptr<GlobalVariable>>& get_global_variables() const {
-        return global_variables;
+    const std::vector<std::shared_ptr<GlobalVariable>> &get_global_variables() const { return global_variables; }
+
+    void erase(const std::shared_ptr<GlobalVariable> &global_var) {
+        global_variables.erase(std::remove(global_variables.begin(), global_variables.end(), global_var),
+                               global_variables.end());
     }
 
     template <typename Func>

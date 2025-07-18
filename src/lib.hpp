@@ -51,6 +51,7 @@ inline int run(const Config &config) {
     opt::pass::RemoveUnreachableBasicBlocks().run(module);
     opt::pass::DominanceAnalyzation().run(module);
     opt::pass::ConstFold().run(module);
+    opt::pass::GlobalScalarLocalization().run(module);
     opt::pass::Mem2Reg().run(module);
     opt::pass::FunctionInlining().run(module);
     opt::pass::ConstArrayFold().run(module);
