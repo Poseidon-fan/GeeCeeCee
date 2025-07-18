@@ -69,7 +69,7 @@ bool has_side_effect(const std::shared_ptr<ir::Instruction> &instruction) {
     if (instruction_type == ir::Instruction::InstructionType::CALL) {
         auto call_inst = std::dynamic_pointer_cast<ir::Call>(instruction);
         auto function = call_inst->get_function();
-        return function->has_side_effect();
+        return function->has_side_effect;
     }
     return instruction_type == ir::Instruction::InstructionType::RET ||
            instruction_type == ir::Instruction::InstructionType::BR ||

@@ -15,6 +15,7 @@
 #include <string>
 #include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -119,11 +120,6 @@ public:
         }
     }
 
-    bool has_side_effect() {
-        // TODO: side-effect analysis
-        return true;
-    }
-
     std::string to_string() const override;
 
     static std::shared_ptr<Function> getint;
@@ -154,6 +150,18 @@ public:
         auto lib_funcs = get_lib_funcs();
         return std::find(lib_funcs.begin(), lib_funcs.end(), func) != lib_funcs.end();
     }
+
+public:
+    // marked by PureFunctionAnalysis
+    bool is_pure = false;
+    // marked by PureFunctionAnalysis, the global vars that this function affects
+    std::unordered_set<std::shared_ptr<Value>> effected_global_vars;
+    // marked by SideEffectAnalyzation
+    bool has_side_effect = true;
+    // the functions that this function calls
+    std::unordered_set<std::shared_ptr<Function>> callees;
+    // the functions that call this function
+    std::unordered_set<std::shared_ptr<Function>> callers;
 
 private:
     std::vector<std::shared_ptr<Argument>> arguments;
