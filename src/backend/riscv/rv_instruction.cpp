@@ -343,13 +343,23 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
                 }
             }
             break;
-        // JAL: rd, offset，只有偏移量无use
-        case RVInstType::JAL:
-            // 通常无use
-            break;
-        // J, JR, RET, EPILOGUE: 伪指令，可能有特殊use
-        case RVInstType::J:
         case RVInstType::JR:
+            if (!operands.empty() && operands[0]) {
+                if (auto* reg = dynamic_cast<RVReg*>(operands[0])) {
+                    uses.push_back(reg);
+                }
+            }
+            break;
+        // JAL: rd, offset，是广义的 use，是用 add_call_used_reg 维护的 use
+        case RVInstType::JAL:
+            for (size_t i = 2; i < operands.size(); ++i) {
+                if (auto* reg = dynamic_cast<RVReg*>(operands[i])) {
+                    uses.push_back(reg);
+                }
+            }
+            break;
+        // J, RET, EPILOGUE: 伪指令，可能有特殊use
+        case RVInstType::J:
         case RVInstType::RET:
         case RVInstType::EPILOGUE:
             // 通常无use

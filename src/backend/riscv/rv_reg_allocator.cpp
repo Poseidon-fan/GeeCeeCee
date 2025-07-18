@@ -239,6 +239,7 @@ void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::ve
 }
 
 void RVRegAllocator::build_graph(RVFunction* func) {
+    logger::INFO("build_graph");
     // 遍历所有基本块
     for (auto *block : func->get_blocks()) {
         // 获取该块的 live_out
@@ -248,6 +249,8 @@ void RVRegAllocator::build_graph(RVFunction* func) {
         const auto &insts = block->get_insts();
         for (auto it = insts.rbegin(); it != insts.rend(); ++it) {
             const auto &inst = *it;
+
+            // logger::INFO(inst->to_string());
 
             // 处理 move 指令
             if (auto *move_inst = dynamic_cast<RVMv*>(inst)) {
@@ -278,7 +281,10 @@ void RVRegAllocator::build_graph(RVFunction* func) {
                 // 如果是调用指令，添加调用约定中的定义寄存器
                 if (dynamic_cast<RVJal *>(inst)) {
                     auto call_defs = get_call_defs();
-                    def_regs.insert(def_regs.end(), call_defs.begin(), call_defs.end());
+                    for (auto *call_def : call_defs) {
+                        def_regs.push_back(call_def);
+                    }
+                    // def_regs.insert(def_regs.end(), call_defs.begin(), call_defs.end());
                 }
 
                 // 添加所有定义寄存器到 live_out
@@ -306,9 +312,9 @@ void RVRegAllocator::build_graph(RVFunction* func) {
 
             // 如果是调用指令，添加调用约定中的使用寄存器
             if (auto *call_inst = dynamic_cast<RVJal*>(inst)) {
-                auto call_uses = call_inst->get_operands();
+                auto call_uses = call_inst->get_uses();
                 for (auto *reg : call_uses) {
-                    live_out.insert(dynamic_cast<RVReg*>(reg));
+                    live_out.insert(reg);
                 }
             }
         }

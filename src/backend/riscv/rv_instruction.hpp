@@ -112,9 +112,28 @@ public:
 
     RVReg* get_def() const;
     std::vector<RVReg*> get_uses() const;
+    void add_call_used_reg(RVPhyReg* phy_reg) { operands.push_back(phy_reg); } // 只有 JAL 指令能用
 
     void replace_def(RVReg* new_def);
     void replace_regs(RVReg* old_reg, RVReg* new_reg);
+
+    // 判断该指令是否为 64 位整数操作
+    bool is64Ins() const {
+        switch (type) {
+            case RVInstType::ADD:
+            case RVInstType::SUB:
+            case RVInstType::MUL:
+            case RVInstType::ADDI:
+            case RVInstType::SLT:
+            case RVInstType::SLTI:
+            case RVInstType::SLTIU:
+            case RVInstType::SLTU:
+            case RVInstType::REM:
+                return true;
+            default:
+                return false;
+        }
+    }
 
 protected:
     RVInstruction(RVInstType t, std::vector<RVOperand*> ops) : type(t), operands(std::move(ops)) {}

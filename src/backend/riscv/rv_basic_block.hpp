@@ -30,7 +30,7 @@ public:
 
     // 指令相关方法
     void add_inst(RVInstruction* inst);
-    const std::vector<RVInstruction*>& get_insts() const { return instructions; }
+    std::vector<RVInstruction*>& get_insts() { return instructions; }
     void delete_all_insts();
     void delete_all_operands();
     void delete_all_virtual_registers();

@@ -40,8 +40,7 @@ std::string RVFunction::to_string() const {
     auto sp = reg_info::get_sp();
     auto ra = reg_info::get_ra();
     // 16-byte alignment - 使用总栈帧大小（包括溢出寄存器空间）
-    int total_stack_size = get_total_stack_size();
-    int real_stack_size = (total_stack_size + 15) / 16 * 16;
+    int real_stack_size = (get_stack_size() + 15) / 16 * 16;
     real_stack_size += 4; // 给ra分配!!!
     if (real_stack_size > 0) {
         ret += "\taddi\tsp, sp, " + std::to_string(-real_stack_size) + "\n";
@@ -136,27 +135,6 @@ int RVFunction::get_stack_offset(RVVirReg *vir_reg) {
     return it->second;
 }
 
-void RVFunction::add_spilled_register(RVVirReg *vir_reg, int offset) {
-    spilled_registers[vir_reg] = offset;
-    // 更新溢出栈空间大小
-    int max_offset = offset + 4;  // 假设每个寄存器占用4字节
-    if (max_offset > spill_stack_size) {
-        spill_stack_size = max_offset;
-    }
-}
-
-int RVFunction::get_spilled_offset(RVVirReg *vir_reg) const {
-    auto it = spilled_registers.find(vir_reg);
-    if (it != spilled_registers.end()) {
-        return it->second;
-    }
-    return -1;  // 未找到
-}
-
-bool RVFunction::is_spilled(RVVirReg *vir_reg) const {
-    return spilled_registers.find(vir_reg) != spilled_registers.end();
-}
-
 void RVFunction::remap_virtual_register(RVVirReg *new_reg, RVVirReg *old_reg) {
     // 同步 vir_reg2stack_offset
     auto it = vir_reg2stack_offset.find(old_reg);
@@ -191,9 +169,7 @@ RVFunction::~RVFunction() {
     }
     all_vir_reg_used.clear();
     vir_reg2stack_offset.clear();
-    spilled_registers.clear();
     stack_size = 0;
-    spill_stack_size = 0;
 }
 
 }  // namespace backend::riscv

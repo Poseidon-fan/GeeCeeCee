@@ -156,6 +156,41 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
             }
         }
     }
+
+    // --- 插入 sext.w 符号扩展指令 ---
+    for (auto &ir_bb : ir_func->get_basic_blocks()) {
+        auto rv_bb = bb_to_rvbb[ir_bb.get()];
+        auto &insts = rv_bb->get_insts();
+        // 注意：遍历时不能直接插入，需先收集要插入的位置
+        std::vector<std::pair<size_t, RVVirReg*>> sext_insert_points;
+        for (size_t i = 0; i < insts.size(); ++i) {
+            auto *ins = insts[i];
+            if (ins->get_type() != RVInstType::LW) continue;
+            auto *def_reg = ins->get_def();
+            if (!def_reg) continue;
+            bool need_sext = false;
+            for (auto *user : def_reg->get_graph_uses()) {
+                // 只考虑 RVInstruction 类型
+                if (!user) continue;
+                if (user->is64Ins()
+                    && user->get_def() && user->get_def() != def_reg) {
+                    need_sext = true;
+                    break;
+                }
+            }
+            if (need_sext) {
+                sext_insert_points.emplace_back(i, static_cast<RVVirReg*>(def_reg));
+            }
+        }
+        // 倒序插入，避免下标混乱
+        for (auto it = sext_insert_points.rbegin(); it != sext_insert_points.rend(); ++it) {
+            size_t idx = it->first;
+            RVVirReg* reg = it->second;
+            auto *sext = RVSext_w::create(reg, reg);
+            insts.insert(insts.begin() + idx + 1, sext);
+            reg->add_graph_use(sext);
+        }
+    }
 }
 
 void RVTranslator::translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVBasicBlock::Ptr rv_bb) {
@@ -1142,46 +1177,38 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
         return;
     }
 
-    auto lhs = get_operand(bb, operands[0]);
-    auto rhs = get_operand(bb, operands[1]);
+    auto *lhs = get_operand(bb, operands[0]);
+    auto *rhs = get_operand(bb, operands[1]);
 
-    auto result = allocate_register();
+    auto *result = allocate_register();
     value_to_operand[icmp.get()] = result;
     auto cmp_type = icmp->get_cmp_type();
     using CmpType = ir::ICmp::ICmpType;
     switch (cmp_type) {
         case CmpType::EQ: {
-            // rd = (lhs == rhs)
-            auto tmp = allocate_register();
-            bb->add_inst(RVXor::create(tmp, lhs, rhs));                          // tmp = lhs ^ rhs
-            bb->add_inst(RVSltiu::create(result, tmp, RVImmediate::create(1)));  // result = (tmp == 0)
+            bb->add_inst(RVSubw::create(result, lhs, rhs));
+            bb->add_inst(RVSltiu::create(result, result, RVImmediate::create(1)));
             break;
         }
         case CmpType::NE: {
-            // rd = (lhs != rhs)
-            auto tmp = allocate_register();
-            bb->add_inst(RVXor::create(tmp, lhs, rhs));  // tmp = lhs ^ rhs
-            auto tmp2 = allocate_register();
-            bb->add_inst(RVSltu::create(tmp2, reg_info::get_zero(), tmp));  // tmp2 = (0 < tmp)
-            bb->add_inst(RVMv::create(result, tmp2));                       // result = (tmp != 0)
+            bb->add_inst(RVSubw::create(result, rhs, lhs));
+            bb->add_inst(RVSltu::create(result, reg_info::get_zero(), result));
             break;
         }
         case CmpType::SLT:
             bb->add_inst(RVSlt::create(result, lhs, rhs));
             break;
         case CmpType::SLE: {
-            auto tmp = allocate_register();
-            bb->add_inst(RVSlt::create(tmp, rhs, lhs));
-            bb->add_inst(RVXori::create(result, tmp, RVImmediate::create(1)));
+            bb->add_inst(RVSubw::create(result, lhs, rhs));
+            bb->add_inst(RVSlti::create(result, result, RVImmediate::create(1)));
             break;
         }
         case CmpType::SGT:
             bb->add_inst(RVSlt::create(result, rhs, lhs));
             break;
         case CmpType::SGE: {
-            auto tmp = allocate_register();
-            bb->add_inst(RVSlt::create(tmp, lhs, rhs));
-            bb->add_inst(RVXori::create(result, tmp, RVImmediate::create(1)));
+            bb->add_inst(RVSubw::create(result, rhs, lhs));
+            bb->add_inst(RVSlti::create(result, result, RVImmediate::create(1)));
             break;
         }
         default:
@@ -1300,6 +1327,19 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
         return;
     }
 
+    // 3. 调用函数（提前构造JAL指令，便于维护used reg）
+    auto callee = std::dynamic_pointer_cast<ir::Function>(call->get_operands_ref().at(0));
+    if (!callee) {
+        fprintf(stderr, "[RVTranslator] 错误：Call指令的callee不是函数\n");
+        return;
+    }
+    auto func_name = callee->get_name();
+    // 移除LLVM IR中的@符号，转换为有效的RISC-V符号名
+    if (!func_name.empty() && func_name[0] == '@') {
+        func_name = func_name.substr(1);
+    }
+    auto *jal_inst = RVJal::create(reg_info::get_ra(), RVLabel::create(func_name));
+
     // 1. 参数传递
     int int_arg_idx = 0, float_arg_idx = 0, stack_arg_idx = 0;
     std::vector<RVOperand*> stack_args;
@@ -1316,6 +1356,8 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                 auto *freg = reg_info::get_float_arg_reg(float_arg_idx);
                 auto *src = get_operand(bb, arg);
                 bb->add_inst(RVFmv_s::create(freg, src));
+                // 维护JAL的used reg
+                jal_inst->add_call_used_reg(freg);
                 float_arg_idx++;
             } else {
                 stack_args.push_back(get_operand(bb, arg));
@@ -1325,6 +1367,8 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                 auto *reg = reg_info::get_arg_reg(int_arg_idx);
                 auto *src = get_operand(bb, arg);
                 bb->add_inst(RVMv::create(reg, src));
+                // 维护JAL的used reg
+                jal_inst->add_call_used_reg(reg);
                 int_arg_idx++;
             } else {
                 stack_args.push_back(get_operand(bb, arg));
@@ -1337,18 +1381,8 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
         bb->add_inst(RVSw::create(reg_info::get_sp(), arg, RVImmediate::create(stack_offset)));
         stack_offset += 4;
     }
-    // 3. 调用函数
-    auto callee = std::dynamic_pointer_cast<ir::Function>(call->get_operands_ref().at(0));
-    if (!callee) {
-        fprintf(stderr, "[RVTranslator] 错误：Call指令的callee不是函数\n");
-        return;
-    }
-    auto func_name = callee->get_name();
-    // 移除LLVM IR中的@符号，转换为有效的RISC-V符号名
-    if (!func_name.empty() && func_name[0] == '@') {
-        func_name = func_name.substr(1);
-    }
-    bb->add_inst(RVJal::create(reg_info::get_ra(), RVLabel::create(func_name)));
+    // 3. 调用函数（插入JAL指令）
+    bb->add_inst(jal_inst);
     // 4. 处理返回值
     if (call->get_type()->is_integer_ty()) {
         // 直接使用a0作为返回值，避免不必要的寄存器复制
