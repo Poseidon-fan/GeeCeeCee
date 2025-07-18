@@ -85,7 +85,7 @@ def link_llvm_lib(lib_path: Path, ir_path: Path, output_path: Path) -> bool:
 
 def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 10) -> tuple[bool, str, str]:
     """Run lli, return whether the execution is successful, the return code, and the standard output content"""
-    cmd = ["bash", "-c", "ulimit -s unlimited && lli " + str(llvm_path)]
+    cmd = ["bash", "-c", "ulimit -s unlimited; lli " + str(llvm_path)]
     try:
         if stdin_path.exists():
             with open(stdin_path, encoding="utf-8") as f_in:
