@@ -31,6 +31,8 @@ struct FunctionOptInfo {
     std::unordered_set<std::shared_ptr<ir::Function>> callees{};
     // the functions that call this function
     std::unordered_set<std::shared_ptr<ir::Function>> callers{};
+    // marked by CallGraphAnalysis
+    bool is_recursive = false;
 };
 
 struct BasicBlockOptInfo {

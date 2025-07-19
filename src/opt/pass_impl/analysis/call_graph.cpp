@@ -13,6 +13,7 @@ void CallGraphAnalyzation::run(ir::Module *module) {
                     auto callee = std::dynamic_pointer_cast<ir::Call>(inst)->get_function();
                     callee->opt_info.callers.insert(caller);
                     caller->opt_info.callees.insert(callee);
+                    if (caller == callee) caller->opt_info.is_recursive = true;
                 }
             });
         });
