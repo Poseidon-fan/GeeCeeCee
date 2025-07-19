@@ -1,3 +1,5 @@
+#include <optional>
+
 #include "log.hpp"
 #include "opt/opt_util.hpp"
 #include "opt/pass.hpp"
@@ -16,6 +18,13 @@ void DominanceAnalyzation::run(ir::Module *module) {
     logger::INFO("DominanceAnalyzation::run");
 
     module->for_each_func([&](const auto &func) {
+        func->for_each_block([](const auto &block) {
+            block->opt_info.dominated.clear();
+            block->opt_info.immediate_dominator.reset();
+            block->opt_info.immediate_dominated.clear();
+            block->opt_info.dominance_depth = std::nullopt;
+            block->opt_info.dominance_frontier.clear();
+        });
         build_dominance(func);
         build_immediate_dominance(func);
         build_dominance_frontier(func);

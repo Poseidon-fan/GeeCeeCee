@@ -63,6 +63,12 @@ inline int run(const Config &config) {
     opt::pass::TailRecursionElimination().run(module);
     opt::pass::SparseConditionalConstantPropagation().run(module);
 
+    opt::pass::RemoveUnreachableInstructions().run(module);
+    opt::pass::ControlFlowGraphAnalyzation().run(module);
+    opt::pass::RemoveUnreachableBasicBlocks().run(module);
+    opt::pass::DominanceAnalyzation().run(module);
+    opt::pass::LoopAnalyzation().run(module);
+
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
         file << module->to_string();

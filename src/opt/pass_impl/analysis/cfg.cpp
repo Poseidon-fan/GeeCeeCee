@@ -5,6 +5,13 @@ namespace opt::pass {
 void ControlFlowGraphAnalyzation::run(ir::Module *module) {
     logger::INFO("ControlFlowGraphAnalyzation::run");
 
+    module->for_each_func([](auto &func) {
+        func->for_each_block([](auto &block) {
+            block->opt_info.successors.clear();
+            block->opt_info.predecessors.clear();
+        });
+    });
+
     module->for_each_func([&](const auto &func) {
         std::unordered_map<std::shared_ptr<ir::BasicBlock>, std::vector<std::shared_ptr<ir::BasicBlock>>>
             predecessor_map;

@@ -1,8 +1,12 @@
+#include "opt_util.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <stack>
 #include <unordered_map>
+#include <vector>
 
 #include "ir/mod.hpp"
 #include "ir/module.hpp"
@@ -41,6 +45,12 @@ ir::InstructionNode remove_instruction(const std::shared_ptr<ir::Instruction> &i
 }
 
 ir::BasicBlockNode remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
+    // special logic for phi instruction
+    for (const auto &weak_user : basic_block->get_users_ref()) {
+        if (auto phi = std::dynamic_pointer_cast<ir::Phi>(weak_user.lock())) {
+            remove_phi_block(phi, basic_block);
+        }
+    }
     // make a copy to avoid potential iterator invalidation
     auto instructions_copy = basic_block->get_instructions_ref();
     for (const auto &instruction : instructions_copy) {
@@ -160,6 +170,7 @@ void remove_phi_block(std::shared_ptr<ir::Phi> phi, const std::shared_ptr<ir::Ba
             return;
         }
     }
+    logger::ERROR("[opt::util::remove_phi_block] phi block not found");
     __builtin_unreachable();
 }
 
@@ -180,6 +191,27 @@ bool is_immediate_dominator_of(const std::shared_ptr<ir::BasicBlock> &self,
     }
 
     return true;
+}
+
+std::vector<std::shared_ptr<ir::BasicBlock>> post_order_traversal_dom(std::shared_ptr<ir::Function> func) {
+    std::vector<std::shared_ptr<ir::BasicBlock>> result;
+    std::unordered_set<std::shared_ptr<ir::BasicBlock>> can_visited;
+    std::stack<std::shared_ptr<ir::BasicBlock>> stack;
+    stack.push(func->entry_block());
+
+    while (!stack.empty()) {
+        auto parent = stack.top();
+        if (can_visited.count(parent)) {
+            result.push_back(parent);
+            stack.pop();
+            continue;
+        }
+        for (auto &idomee : parent->opt_info.immediate_dominated) {
+            stack.push(idomee.lock());
+        }
+        can_visited.insert(parent);
+    }
+    return result;
 }
 
 }  // namespace opt::util

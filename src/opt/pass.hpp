@@ -35,6 +35,8 @@ COMMON_PASS(LocalArrayLift);
 COMMON_PASS(Peephole);
 COMMON_PASS(GlobalScalarLocalization);
 COMMON_PASS(SideEffectAnalyzation);
+COMMON_PASS(LoopAnalyzation);
+COMMON_PASS(LoopRotation);
 
 }  // namespace opt::pass
 

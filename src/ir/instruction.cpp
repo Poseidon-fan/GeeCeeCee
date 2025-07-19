@@ -314,7 +314,7 @@ std::string Memset::to_string() const {
 
 std::string Phi::to_string() const {
     std::string res = name + " = phi " + type->to_string() + " ";
-    for (int i = 0; i < operands.size(); i += 2) {
+    for (size_t i = 0; i < operands.size(); i += 2) {
         if (i != 0) res += ", ";
         res += "[ " + operands[i]->get_name() + ", %" + operands[i + 1]->get_name() + " ]";
     }
