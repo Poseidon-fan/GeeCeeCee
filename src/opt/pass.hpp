@@ -34,6 +34,7 @@ COMMON_PASS(PureFunctionAnalysis);
 COMMON_PASS(LocalArrayLift);
 COMMON_PASS(Peephole);
 COMMON_PASS(GlobalScalarLocalization);
+COMMON_PASS(SideEffectAnalyzation);
 
 }  // namespace opt::pass
 

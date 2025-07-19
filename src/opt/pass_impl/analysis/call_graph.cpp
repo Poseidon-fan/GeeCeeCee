@@ -11,7 +11,6 @@ void CallGraphAnalyzation::run(ir::Module *module) {
             block->for_each_instruction([&](auto &inst) {
                 if (inst->is_type(ir::Instruction::InstructionType::CALL)) {
                     auto callee = std::dynamic_pointer_cast<ir::Call>(inst)->get_function();
-                    if (ir::Function::is_lib(callee)) return;
                     callee->callers.insert(caller);
                     caller->callees.insert(callee);
                 }

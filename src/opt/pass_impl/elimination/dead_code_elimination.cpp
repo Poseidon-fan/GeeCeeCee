@@ -1,13 +1,8 @@
-#include <functional>
 #include <memory>
-#include <optional>
-#include <unordered_map>
 #include <unordered_set>
-#include <vector>
 
 #include "ir/instruction.hpp"
 #include "ir/module.hpp"
-#include "ir/type.hpp"
 #include "ir/value.hpp"
 #include "log.hpp"
 #include "opt/opt_util.hpp"

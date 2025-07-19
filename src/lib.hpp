@@ -53,14 +53,15 @@ inline int run(const Config &config) {
     opt::pass::ConstFold().run(module);
     opt::pass::GlobalScalarLocalization().run(module);
     opt::pass::Mem2Reg().run(module);
+    opt::pass::CallGraphAnalyzation().run(module);
+    opt::pass::PureFunctionAnalysis().run(module);
+    opt::pass::SideEffectAnalyzation().run(module);
+    opt::pass::DeadCodeElimination().run(module);
     opt::pass::FunctionInlining().run(module);
     opt::pass::ConstArrayFold().run(module);
     opt::pass::ConstFold().run(module);
-    opt::pass::DeadCodeElimination().run(module);
     opt::pass::TailRecursionElimination().run(module);
     opt::pass::SparseConditionalConstantPropagation().run(module);
-    opt::pass::CallGraphAnalyzation().run(module);
-    opt::pass::PureFunctionAnalysis().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
