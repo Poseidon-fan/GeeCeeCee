@@ -109,11 +109,11 @@ static void travel_function(std::shared_ptr<ir::Function> func) {
         while (j < ssa_worklist.size()) {
             auto inst = ssa_worklist[j++];
             auto block = inst->get_parent_block().lock();
-            if (block->get_predecessors_ref().empty()) {
+            if (block->opt_info.predecessors.empty()) {
                 process_inst(inst);
                 continue;
             }
-            for (auto &pre_block : block->get_predecessors_ref()) {
+            for (auto &pre_block : block->opt_info.predecessors) {
                 if (marked.count({pre_block.lock(), block})) {
                     process_inst(inst);
                 }
@@ -296,12 +296,12 @@ void cond_br2jump(std::shared_ptr<ir::Br> br,
     br->add_operand(jump_block);
     jump_block->add_user(br);
     value_map[br] = cur_status;
-    block->add_successors({jump_block});
-    jump_block->add_predecessors({block});
+    block->opt_info.successors.push_back(jump_block);
+    jump_block->opt_info.predecessors.push_back(block);
 
     if (jump_block != invalid_block) {
-        block->remove_successor(invalid_block);
-        invalid_block->remove_predecessor(block);
+        block->opt_info.remove_successor(invalid_block);
+        invalid_block->opt_info.remove_predecessor(block);
         delete_phi_value(block, invalid_block);
     }
 }

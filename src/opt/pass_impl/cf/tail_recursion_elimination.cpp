@@ -77,15 +77,15 @@ static void emit_tail_recursion(std::shared_ptr<ir::Function> function,
             util::substitute(inst, cloned_inst);
         }
 
-        entry_block->clear_predecessors();
-        entry_block->clear_successors();
+        entry_block->opt_info.predecessors.clear();
+        entry_block->opt_info.successors.clear();
 
         util::replace_all_uses_with(entry_block, phi_block);
 
         // br: entry_block -> phi_block
         entry_block->add_instructions({ir::Br::create(entry_block, phi_block, gen_local_var_name())});
-        entry_block->add_successors({phi_block});
-        phi_block->add_predecessors({entry_block});
+        entry_block->opt_info.successors.push_back(phi_block);
+        phi_block->opt_info.predecessors.push_back(entry_block);
     }
 
     std::unordered_map<std::shared_ptr<ir::Argument>, std::shared_ptr<ir::Phi>> phi_map;
@@ -107,7 +107,7 @@ static void emit_tail_recursion(std::shared_ptr<ir::Function> function,
             auto phi = ir::Phi::create(phi_block, {}, {}, arg->get_type(), gen_local_var_name());
             phi_block->add_instruction(phi_block->get_instructions_ref().front()->node, phi);
             util::replace_all_uses_with(arg, phi);
-            for (auto &pre_block : phi_block->get_predecessors_ref()) {
+            for (auto &pre_block : phi_block->opt_info.predecessors) {
                 if (pre_block.lock() == entry_block)
                     util::add_incoming(phi, entry_block, arg);
                 else

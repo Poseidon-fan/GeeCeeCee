@@ -20,8 +20,10 @@
 #include <variant>
 #include <vector>
 
+#include "support.hpp"
 #include "type.hpp"
 #include "util.hpp"
+
 namespace ir {
 class Value;
 class User;
@@ -152,16 +154,7 @@ public:
     }
 
 public:
-    // marked by PureFunctionAnalysis
-    bool is_pure = false;
-    // marked by PureFunctionAnalysis, the global vars that this function affects
-    std::unordered_set<std::shared_ptr<Value>> effected_global_vars;
-    // marked by SideEffectAnalyzation
-    bool has_side_effect = true;
-    // the functions that this function calls
-    std::unordered_set<std::shared_ptr<Function>> callees;
-    // the functions that call this function
-    std::unordered_set<std::shared_ptr<Function>> callers;
+    opt_support::FunctionOptInfo opt_info{this};
 
 private:
     std::vector<std::shared_ptr<Argument>> arguments;
@@ -218,51 +211,6 @@ public:
         return instructions.empty() ? nullptr : instructions.back();
     }
 
-    // control flow graph
-    void set_successors(std::vector<std::weak_ptr<BasicBlock>> &&successors) {
-        this->successors = std::move(successors);
-    }
-    std::vector<std::weak_ptr<BasicBlock>> &get_successors_ref() { return successors; }
-    std::vector<std::weak_ptr<BasicBlock>> get_successors() { return successors; }
-    void remove_successor(const std::shared_ptr<BasicBlock> &successor_to_remove);
-    void clear_successors() { successors.clear(); }
-    void clear_predecessors() { predecessors.clear(); }
-    void add_successors(const std::vector<std::weak_ptr<BasicBlock>> &successors_to_add) {
-        successors.insert(successors.end(), successors_to_add.begin(), successors_to_add.end());
-    }
-    void set_predecessors(std::vector<std::weak_ptr<BasicBlock>> &&predecessors) {
-        this->predecessors = std::move(predecessors);
-    }
-    void add_predecessors(const std::vector<std::weak_ptr<BasicBlock>> &predecessors_to_add) {
-        predecessors.insert(predecessors.end(), predecessors_to_add.begin(), predecessors_to_add.end());
-    }
-    std::vector<std::weak_ptr<BasicBlock>> &get_predecessors_ref() { return predecessors; }
-    std::vector<std::weak_ptr<BasicBlock>> get_predecessors() { return predecessors; }
-    void remove_predecessor(const std::shared_ptr<BasicBlock> &predecessor_to_remove);
-
-    // dominance
-    void set_dominated(std::vector<std::weak_ptr<BasicBlock>> &&dominated) { this->dominated = std::move(dominated); }
-    std::vector<std::weak_ptr<BasicBlock>> &get_dominated_ref() { return dominated; }
-    bool dominates(std::shared_ptr<BasicBlock> block) {
-        auto shared_dominated = to_shared_vector(dominated);
-        return std::find(shared_dominated.begin(), shared_dominated.end(), block) != shared_dominated.end();
-    }
-    void set_immediate_dominator(const std::weak_ptr<BasicBlock> &immediate_dominator) {
-        this->immediate_dominator = immediate_dominator;
-    }
-    std::weak_ptr<BasicBlock> get_immediate_dominator() const { return immediate_dominator; }
-    void set_immediate_dominated(std::vector<std::weak_ptr<BasicBlock>> &&immediate_dominated) {
-        this->immediate_dominated = std::move(immediate_dominated);
-    }
-    std::vector<std::weak_ptr<BasicBlock>> &get_immediate_dominated_ref() { return immediate_dominated; }
-    void set_dominance_depth(int depth) { dominance_depth = depth; }
-    int get_dominance_depth() const { return dominance_depth.value(); }
-    void set_dominance_frontier(std::vector<std::weak_ptr<BasicBlock>> &&dominance_frontier) {
-        this->dominance_frontier = std::move(dominance_frontier);
-    }
-    std::vector<std::weak_ptr<BasicBlock>> &get_dominance_frontier_ref() { return dominance_frontier; }
-    bool is_immediate_dominator_of(const std::shared_ptr<BasicBlock> &basic_block);
-
     template <typename Func>
     void for_each_instruction(Func &&f) {
         for (auto instruction : instructions) {
@@ -274,21 +222,11 @@ public:
 
 public:
     BasicBlockNode node{};
+    opt_support::BasicBlockOptInfo opt_info{this};
 
 private:
     std::list<std::shared_ptr<Instruction>> instructions;
     std::weak_ptr<Function> parent_func;
-
-    // control flow graph
-    std::vector<std::weak_ptr<BasicBlock>> successors;
-    std::vector<std::weak_ptr<BasicBlock>> predecessors;
-
-    // dominance
-    std::vector<std::weak_ptr<BasicBlock>> dominated;
-    std::weak_ptr<BasicBlock> immediate_dominator;
-    std::vector<std::weak_ptr<BasicBlock>> immediate_dominated;
-    std::optional<int> dominance_depth;
-    std::vector<std::weak_ptr<BasicBlock>> dominance_frontier;
 };
 
 // LLVM Instruction, base class of all IR instructions

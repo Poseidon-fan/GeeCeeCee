@@ -47,14 +47,14 @@ ir::BasicBlockNode remove_basic_block(const std::shared_ptr<ir::BasicBlock> &bas
         remove_value(instruction);
     }
 
-    for (const auto &weak_successor : basic_block->get_successors_ref()) {
+    for (const auto &weak_successor : basic_block->opt_info.successors) {
         if (auto successor = weak_successor.lock()) {
-            successor->remove_predecessor(basic_block);
+            successor->opt_info.remove_predecessor(basic_block);
         }
     }
-    for (const auto &weak_predecessor : basic_block->get_predecessors_ref()) {
+    for (const auto &weak_predecessor : basic_block->opt_info.predecessors) {
         if (auto predecessor = weak_predecessor.lock()) {
-            predecessor->remove_successor(basic_block);
+            predecessor->opt_info.remove_successor(basic_block);
         }
     }
     auto res = basic_block->get_parent_func().lock()->get_basic_blocks_ref().erase(basic_block->node);
@@ -161,6 +161,25 @@ void remove_phi_block(std::shared_ptr<ir::Phi> phi, const std::shared_ptr<ir::Ba
         }
     }
     __builtin_unreachable();
+}
+
+bool is_immediate_dominator_of(const std::shared_ptr<ir::BasicBlock> &self,
+                               const std::shared_ptr<ir::BasicBlock> &other) {
+    // strict dominance: dominator basic block must not be the dominated basic block itself
+    if (self == other) {
+        return false;
+    }
+
+    // immediate dominance: dominator basic block must be directly dominated by dominated basic block
+    for (const auto &weak_dominated_basic_block : self->opt_info.dominated) {
+        auto dominated_basic_block = weak_dominated_basic_block.lock();
+        if (dominated_basic_block != self && dominated_basic_block != other &&
+            dominated_basic_block->opt_info.dominates(other)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 }  // namespace opt::util

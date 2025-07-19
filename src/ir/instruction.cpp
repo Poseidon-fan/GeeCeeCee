@@ -176,8 +176,8 @@ std::shared_ptr<Phi> Phi::create(const std::shared_ptr<BasicBlock> &parent_block
     for (size_t i = 0; i < values.size(); i++) {
         phi->add_operand(values[i]);
         values[i]->add_user(phi);
-        phi->add_operand(parent_block->get_predecessors()[i].lock());
-        parent_block->get_predecessors()[i].lock()->add_user(phi);
+        phi->add_operand(parent_block->opt_info.predecessors[i].lock());
+        parent_block->opt_info.predecessors[i].lock()->add_user(phi);
     }
     return phi;
 }

@@ -186,47 +186,47 @@ std::string ConstantArray::to_string() const {
 
 std::string Argument::to_string() const { return type->to_string() + " " + name; }
 
-void BasicBlock::remove_successor(const std::shared_ptr<BasicBlock> &successor_to_remove) {
-    // clang-format off
-    successors.erase(
-        std::remove_if(successors.begin(), successors.end(),
-            [&](const std::weak_ptr<BasicBlock> &weak_successor) {
-                return weak_successor.expired() || weak_successor.lock() == successor_to_remove;
-            }),
-        successors.end()
-    );
-    // clang-format on
-}
+// void BasicBlock::remove_successor(const std::shared_ptr<BasicBlock> &successor_to_remove) {
+//     // clang-format off
+//     successors.erase(
+//         std::remove_if(successors.begin(), successors.end(),
+//             [&](const std::weak_ptr<BasicBlock> &weak_successor) {
+//                 return weak_successor.expired() || weak_successor.lock() == successor_to_remove;
+//             }),
+//         successors.end()
+//     );
+//     // clang-format on
+// }
 
-void BasicBlock::remove_predecessor(const std::shared_ptr<BasicBlock> &predecessor_to_remove) {
-    // clang-format off
-    predecessors.erase(
-        std::remove_if(predecessors.begin(), predecessors.end(),
-            [&](const std::weak_ptr<BasicBlock> &weak_predecessor) {
-                return weak_predecessor.expired() || weak_predecessor.lock() == predecessor_to_remove;
-            }),
-        predecessors.end()
-    );
-    // clang-format on
-}
+// void BasicBlock::remove_predecessor(const std::shared_ptr<BasicBlock> &predecessor_to_remove) {
+//     // clang-format off
+//     predecessors.erase(
+//         std::remove_if(predecessors.begin(), predecessors.end(),
+//             [&](const std::weak_ptr<BasicBlock> &weak_predecessor) {
+//                 return weak_predecessor.expired() || weak_predecessor.lock() == predecessor_to_remove;
+//             }),
+//         predecessors.end()
+//     );
+//     // clang-format on
+// }
 
-bool BasicBlock::is_immediate_dominator_of(const std::shared_ptr<BasicBlock> &basic_block) {
-    // strict dominance: dominator basic block must not be the dominated basic block itself
-    if (this == basic_block.get()) {
-        return false;
-    }
+// bool BasicBlock::is_immediate_dominator_of(const std::shared_ptr<BasicBlock> &basic_block) {
+//     // strict dominance: dominator basic block must not be the dominated basic block itself
+//     if (this == basic_block.get()) {
+//         return false;
+//     }
 
-    // immediate dominance: dominator basic block must be directly dominated by dominated basic block
-    for (const auto &weak_dominated_basic_block : dominated) {
-        auto dominated_basic_block = weak_dominated_basic_block.lock();
-        if (dominated_basic_block.get() != this && dominated_basic_block != basic_block &&
-            dominated_basic_block->dominates(basic_block)) {
-            return false;
-        }
-    }
+//     // immediate dominance: dominator basic block must be directly dominated by dominated basic block
+//     for (const auto &weak_dominated_basic_block : dominated) {
+//         auto dominated_basic_block = weak_dominated_basic_block.lock();
+//         if (dominated_basic_block.get() != this && dominated_basic_block != basic_block &&
+//             dominated_basic_block->dominates(basic_block)) {
+//             return false;
+//         }
+//     }
 
-    return true;
-}
+//     return true;
+// }
 
 std::string BasicBlock::to_string() const {
     std::string res = name + ":\n";

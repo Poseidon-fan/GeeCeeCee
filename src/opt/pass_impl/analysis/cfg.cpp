@@ -44,8 +44,8 @@ void ControlFlowGraphAnalyzation::run(ir::Module *module) {
 
         // set predecessors and successors
         func->for_each_block([&](const auto &basic_block) {
-            basic_block->set_successors(to_weak_vector(successor_map[basic_block]));
-            basic_block->set_predecessors(to_weak_vector(predecessor_map[basic_block]));
+            basic_block->opt_info.successors = to_weak_vector(successor_map[basic_block]);
+            basic_block->opt_info.predecessors = to_weak_vector(predecessor_map[basic_block]);
         });
     });
 }
