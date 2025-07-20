@@ -15,8 +15,6 @@ void build_reachable(std::vector<std::shared_ptr<ir::BasicBlock>> &reachable,
 void build_dominance_depth(std::shared_ptr<ir::BasicBlock> root, int current_depth);
 
 void DominanceAnalyzation::run(ir::Module *module) {
-    logger::INFO("DominanceAnalyzation::run");
-
     module->for_each_func([&](const auto &func) {
         func->for_each_block([](const auto &block) {
             block->opt_info.dominated.clear();

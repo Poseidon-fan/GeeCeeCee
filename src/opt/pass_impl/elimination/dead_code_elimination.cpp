@@ -15,8 +15,6 @@ bool has_side_effect(const std::shared_ptr<ir::Instruction> &instruction);
 void find_useful_instructions(const std::shared_ptr<ir::Instruction> &instruction);
 
 void DeadCodeElimination::run(ir::Module *module) {
-    logger::INFO("DeadCodeElimination::run");
-
     module->for_each_func([](const auto &function) {
         // Find all useful instructions
         function->for_each_block([&](const auto &basic_block) {

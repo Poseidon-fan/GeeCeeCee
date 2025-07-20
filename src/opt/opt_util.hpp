@@ -23,6 +23,9 @@ void remove_phi_block(std::shared_ptr<ir::Phi> phi, const std::shared_ptr<ir::Ba
 bool is_immediate_dominator_of(const std::shared_ptr<ir::BasicBlock> &self,
                                const std::shared_ptr<ir::BasicBlock> &other);
 std::vector<std::shared_ptr<ir::BasicBlock>> post_order_traversal_dom(std::shared_ptr<ir::Function> func);
+void redirect(std::shared_ptr<ir::BasicBlock> from,
+              std::shared_ptr<ir::BasicBlock> ori_target,
+              std::shared_ptr<ir::BasicBlock> new_target);
 }  // namespace opt::util
 
 #endif  // GEECEECEE_OPT_OPT_UTIL_HPP

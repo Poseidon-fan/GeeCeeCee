@@ -20,8 +20,6 @@ void cleanup();
 std::string gen_phi_name();
 
 void Mem2Reg::run(ir::Module *module) {
-    logger::INFO("Mem2Reg::run");
-
     module->for_each_func([&](const auto &func) {
         func->for_each_block([&](const auto &basic_block) {
             basic_block->for_each_instruction([&](const auto &ins) {

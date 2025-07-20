@@ -29,6 +29,10 @@ struct LoopInfo {
     std::unordered_set<std::shared_ptr<ir::BasicBlock>> exitings;
     // All Basic Blocks contained in the loop
     std::vector<std::shared_ptr<ir::BasicBlock>> blocks;
+    // extry blocks that can jump to the loop header
+    std::unordered_set<std::shared_ptr<ir::BasicBlock>> enterings;
+    // if the loop has only one entring, it's the pre-header
+    std::shared_ptr<ir::BasicBlock> pre_header;
     // Sub-loops
     std::vector<std::shared_ptr<LoopInfo>> children;
     // Parent loop

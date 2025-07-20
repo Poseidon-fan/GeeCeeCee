@@ -1,3 +1,4 @@
+#include <iostream>
 #include <memory>
 #include <optional>
 #include <queue>
@@ -12,6 +13,8 @@
 #include "util.hpp"
 
 namespace opt::pass {
+// temp record loops in case of weak ref in block expired
+static std::vector<std::shared_ptr<ir::opt_support::LoopInfo>> loops;
 
 static void collect_loops(std::shared_ptr<ir::Function> func);
 static void clear(std::shared_ptr<ir::Function> func);
@@ -24,6 +27,7 @@ void LoopAnalyzation::run(ir::Module *module) {
         clear(func);
         collect_loops(func);
     });
+    loops.clear();
 }
 
 static void clear(std::shared_ptr<ir::Function> func) {
@@ -57,6 +61,8 @@ static void collect_loops(std::shared_ptr<ir::Function> func) {
 static void construct_loop_in_block(std::shared_ptr<ir::BasicBlock> block,
                                     std::unordered_set<std::shared_ptr<ir::BasicBlock>> latches) {
     auto loop = std::make_shared<ir::opt_support::LoopInfo>();
+    // temp record here, because block->opt_info.loop is a weak ref, otherwise it will be expired after function end
+    loops.push_back(loop);
     block->opt_info.loop = loop;
     block->opt_info.is_loop_header = true;
     loop->header = block;
@@ -118,9 +124,8 @@ static void build_loop_relation(std::shared_ptr<ir::BasicBlock> entry_block) {
             }
             child->depth = depth;
         }
-        while (child) {
+        if (child) {
             child->blocks.push_back(cur_block);
-            child = child->parent.lock();
         }
         for (const auto &succ : cur_block->opt_info.successors) {
             if (!visited.count(succ.lock())) stack.push(succ.lock());
@@ -136,6 +141,16 @@ static void build_loop_relation(std::shared_ptr<ir::BasicBlock> entry_block) {
                     loop->exitings.insert(block);
                 }
             }
+        }
+
+        for (const auto &pred : loop->header->opt_info.predecessors) {
+            auto pred_block = pred.lock();
+            if (!contains(loop->blocks, pred_block)) {
+                loop->enterings.insert(pred_block);
+            }
+        }
+        if (loop->enterings.size() == 1) {
+            loop->pre_header = *loop->enterings.begin();
         }
     }
     func->opt_info.loop_forest = std::move(loop_forest);

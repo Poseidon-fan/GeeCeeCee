@@ -32,11 +32,12 @@ COMMON_PASS(TailRecursionElimination);
 COMMON_PASS(CallGraphAnalyzation);
 COMMON_PASS(PureFunctionAnalysis);
 COMMON_PASS(LocalArrayLift);
-COMMON_PASS(Peephole);
 COMMON_PASS(GlobalScalarLocalization);
 COMMON_PASS(SideEffectAnalyzation);
 COMMON_PASS(LoopAnalyzation);
 COMMON_PASS(LoopRotation);
+COMMON_PASS(LoadReduce);
+COMMON_PASS(LoopSimplification);
 
 }  // namespace opt::pass
 

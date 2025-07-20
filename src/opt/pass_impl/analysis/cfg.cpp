@@ -3,8 +3,6 @@
 
 namespace opt::pass {
 void ControlFlowGraphAnalyzation::run(ir::Module *module) {
-    logger::INFO("ControlFlowGraphAnalyzation::run");
-
     module->for_each_func([](auto &func) {
         func->for_each_block([](auto &block) {
             block->opt_info.successors.clear();
