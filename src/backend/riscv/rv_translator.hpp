@@ -63,6 +63,12 @@ private:
     void translate_conversion(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
     void translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicBlock::Ptr bb);
 
+    // 新增：全局变量翻译
+    void translate_global_variable(const std::shared_ptr<ir::GlobalVariable>& gv);
+
+    // 新增：库函数处理
+    void translate_lib_functions();
+
     // 辅助方法
     int calculate_array_size(std::shared_ptr<ir::ArrayType> arr_ty);
     bool pre_process(std::shared_ptr<ir::Instruction> instruction, bool predefine);

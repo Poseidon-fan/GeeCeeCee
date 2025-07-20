@@ -24,7 +24,7 @@ public:
     RVFunction* new_function(const std::string &name);
     std::string emit() const;  // 生成完整 .S 文本
 
-    void add_global_variable(RVGlobalVar* var);
+    void add_data_variable(RVGlobalVar* var);
     void add_bss_variable(RVGlobalVar* var);
     RVConstFloat* get_or_create_float_const(float val) {
         if (float_constants.find(val) == float_constants.end()) {

@@ -238,7 +238,7 @@ void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::ve
 }
 
 void RVRegAllocator::build_graph(RVFunction* func) {
-    logger::INFO(func->get_name() + "::Building RVRegAllocator");
+    logger::INFO(func->get_name() + "::Building graph");
     // 遍历所有基本块
     for (auto *block : func->get_blocks()) {
         // 获取该块的 live_out

@@ -54,7 +54,8 @@ public:
 
     // 新增：参数分配与栈空间映射
     template<typename ArgList, typename ValueToOperandMap>
-    void parse_args(const ArgList& args, ValueToOperandMap& value_to_operand, RVBasicBlock* entry_bb) {
+    void translate_args(const ArgList& args, ValueToOperandMap& value_to_operand, RVBasicBlock* entry_bb) {
+        // entry_bb 为空表示解析的是库函数的参数
         int int_arg_idx = 0;
         int float_arg_idx = 0;
         for (auto& arg : args) {
@@ -62,7 +63,7 @@ public:
                 if (float_arg_idx < 8) {
                     auto* freg = RVVirReg::create(get_next_vreg_index(), RVVirReg::RegType::FLOAT_TYPE, this);
                     auto* arg_reg = reg_info::get_float_arg_reg(float_arg_idx);
-                    entry_bb->add_inst(RVFmv_s::create(freg, arg_reg));
+                    if (entry_bb) entry_bb->add_inst(RVFmv_s::create(freg, arg_reg));
                     value_to_operand[arg.get()] = freg;
                 } else {
                     stack_size += 8;
@@ -78,7 +79,7 @@ public:
                 if (int_arg_idx < 8) {
                     auto* reg = RVVirReg::create(get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, this);
                     auto* arg_reg = reg_info::get_arg_reg(int_arg_idx);
-                    entry_bb->add_inst(RVMv::create(reg, arg_reg));
+                    if (entry_bb) entry_bb->add_inst(RVMv::create(reg, arg_reg));
                     value_to_operand[arg.get()] = reg;
                 } else {
                     stack_size += 8;
@@ -93,7 +94,7 @@ public:
             }
         }
         // 先存好，然后在translate_ret中取回来
-        entry_bb->add_inst(RVMv::create(return_vir_reg, reg_info::get_ra()));
+        if (entry_bb) entry_bb->add_inst(RVMv::create(return_vir_reg, reg_info::get_ra()));
     }
 
     // 参数偏移相关接口

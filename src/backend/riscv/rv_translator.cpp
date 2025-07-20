@@ -6,6 +6,8 @@
 #include <map>
 #include "linked_hash_map.hpp"
 #include "log.hpp"
+#include "../../ir/value.hpp"
+#include "../../config.hpp"
 
 namespace backend::riscv {
 
@@ -17,38 +19,13 @@ RVModule* RVTranslator::translate(ir::Module *ir_module) {
 RVModule* RVTranslator::run() {
     rv_module = new RVModule();
 
-    // 递归收集全局变量中的所有浮点常量
-    auto collect_global_float_constants = [this](const std::shared_ptr<ir::Constant> &cst, auto &&self_ref) -> void {
-        if (!cst) return;
-        if (auto f = std::dynamic_pointer_cast<ir::ConstantFloat>(cst)) {
-            rv_module->get_or_create_float_const(f->get_val());
-        } else if (auto arr = std::dynamic_pointer_cast<ir::ConstantArray>(cst)) {
-            for (const auto &elem : arr->get_vals()) {
-                self_ref(std::dynamic_pointer_cast<ir::Constant>(elem), self_ref);
-            }
-        }
-        // 可扩展：结构体等类型
-    };
-
     // 翻译所有全局变量
     for (const auto &ir_gv : ir_module->get_global_variables()) {
-        // 收集全局变量中的浮点常量
-        auto init = ir_gv->get_init_value();
-        if (init) {
-            collect_global_float_constants(std::dynamic_pointer_cast<ir::Constant>(init),
-                                           collect_global_float_constants);
-        }
-        // 判断是否为零初始化
-        bool is_zero = false;
-        if (auto ci = std::dynamic_pointer_cast<ir::ConstantInt>(ir_gv->get_init_value())) {
-            is_zero = (ci->get_val() == 0);
-        }
-        if (is_zero) {
-            rv_module->add_bss_variable(new RVGlobalVar(ir_gv.get()));
-        } else {
-            rv_module->add_global_variable(new RVGlobalVar(ir_gv.get()));
-        }
+        translate_global_variable(ir_gv);
     }
+
+    // 处理库函数
+    translate_lib_functions();
 
     // 翻译所有函数
     for (auto &ir_func : ir_module->get_functions()) {
@@ -56,6 +33,37 @@ RVModule* RVTranslator::run() {
     }
 
     return rv_module;
+}
+
+void RVTranslator::translate_global_variable(const std::shared_ptr<ir::GlobalVariable>& gv) {
+    auto init = gv->get_init_value();
+    // 判断是否为零初始化
+    bool is_zero = false;
+    if (!init) {
+        is_zero = true;
+    } else if (dynamic_cast<ir::ZeroInitializer *>(init.get())) {
+        is_zero = true;
+    } else if (auto ci = std::dynamic_pointer_cast<ir::ConstantInt>(init)) {
+        is_zero = (ci->get_val() == 0);
+    } else if (auto arr = std::dynamic_pointer_cast<ir::ConstantArray>(init)) {
+        // 全为0才算bss
+        is_zero = true;
+        for (const auto &elem : arr->get_vals()) {
+            if (auto ci = std::dynamic_pointer_cast<ir::ConstantInt>(elem)) {
+                if (ci->get_val() != 0) { is_zero = false; break; }
+            } else if (auto cf = std::dynamic_pointer_cast<ir::ConstantFloat>(elem)) {
+                if (cf->get_val() != 0.0f) { is_zero = false; break; }
+            } else {
+                is_zero = false; break;
+            }
+        }
+    }
+    // 插入到module
+    if (is_zero) {
+        rv_module->add_bss_variable(new RVGlobalVar(gv.get()));
+    } else {
+        rv_module->add_data_variable(new RVGlobalVar(gv.get()));
+    }
 }
 
 void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
@@ -106,7 +114,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     }
 
     // 处理函数参数
-    current_function->parse_args(ir_func->get_arguments_ref(), value_to_operand, bb_to_rvbb[ir_func->get_basic_blocks().front().get()]);
+    current_function->translate_args(ir_func->get_arguments_ref(), value_to_operand, bb_to_rvbb[ir_func->get_basic_blocks().front().get()]);
 
     // 翻译所有基本块
     for (auto &ir_bb : ir_func->get_basic_blocks()) {
@@ -1620,6 +1628,32 @@ void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicB
     for (int offset = 0; offset < size; offset += 4) {
         auto off_imm = RVImmediate::create(offset);
         bb->add_inst(RVSw::create(base, reg_info::get_zero(), off_imm));
+    }
+}
+
+void RVTranslator::translate_lib_functions() {
+    using ir::Function;
+    const auto &lib_funcs = Function::get_lib_funcs();
+    std::string parallel_start_name = "@_sysy_starttime";
+    std::string parallel_end_name = "@_sysy_stoptime";
+    for (const auto &func : lib_funcs) {
+        if (!func) continue;
+        logger::INFO(func->get_name());
+        // if (func->get_name() == parallel_start_name && Config::parallelOpen) {
+        //     auto *parallel_start = rv_module->new_function(parallelStartName.substr(1));
+        //     // 可在此调用 buildParallelBegin(parallelStart); // 如需特殊处理
+        //     parallel_start->parse_args(func->get_arguments_ref(), value_to_operand, nullptr);
+        // } else if (func->get_name() == parallel_end_name && Config::parallelOpen) {
+        //     auto *parallel_end = rv_module->new_function(parallelEndName.substr(1));
+        //     // 可在此调用 buildParallelEnd(parallelEnd); // 如需特殊处理
+        //     parallel_end->parse_args(func->get_arguments_ref(), value_to_operand, nullptr);
+        // } else {
+        //     auto *rv_func = rv_module->new_function(func->get_name());
+        //     rv_func->parse_args(func->get_arguments_ref(), value_to_operand, nullptr);
+        // }
+        current_function = rv_module->new_function(func->get_name());
+        current_function->set_return_vir_reg(allocate_register());
+        current_function->translate_args(func->get_arguments_ref(), value_to_operand, nullptr);
     }
 }
 

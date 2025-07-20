@@ -158,7 +158,7 @@ int RVFunction::get_stack_offset(RVVirReg *vir_reg) {
     auto it = vir_reg2stack_offset.find(vir_reg);
     if (it == vir_reg2stack_offset.end()) {
         std::cerr << "Error: stack offset not found for given virtual register!" << std::endl;
-        std::abort();
+        assert(false);
     }
     return it->second;
 }

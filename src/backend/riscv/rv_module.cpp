@@ -100,12 +100,8 @@ RVFunction* RVModule::get_function(const std::string &name) const {
 
 const std::unordered_map<std::string, RVFunction*>& RVModule::get_functions() const { return functions; }
 
-void RVModule::add_global_variable(RVGlobalVar* var) {
-    if (var->is_zero_initialized()) {
-        bss_variables.push_back(var);
-    } else {
-        data_variables.push_back(var);
-    }
+void RVModule::add_data_variable(RVGlobalVar* var) {
+    data_variables.push_back(var);
 }
 
 void RVModule::add_bss_variable(RVGlobalVar* var) { bss_variables.push_back(var); }
