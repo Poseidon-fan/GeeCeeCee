@@ -86,7 +86,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     for (auto &ir_bb : ir_func->get_basic_blocks()) {
         auto *rv_bb = bb_to_rvbb[ir_bb.get()];
         // 前驱
-        for (auto &pred_weak : ir_bb->get_predecessors_ref()) {
+        for (auto &pred_weak : ir_bb->opt_info.predecessors) {
             if (auto pred = pred_weak.lock()) {
                 auto it = bb_to_rvbb.find(pred.get());
                 if (it != bb_to_rvbb.end()) {
@@ -95,7 +95,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
             }
         }
         // 后继
-        for (auto &succ_weak : ir_bb->get_successors_ref()) {
+        for (auto &succ_weak : ir_bb->opt_info.successors) {
             if (auto succ = succ_weak.lock()) {
                 auto it = bb_to_rvbb.find(succ.get());
                 if (it != bb_to_rvbb.end()) {
