@@ -57,8 +57,6 @@ RVPhyReg::~RVPhyReg() {}
 /* -------- Immediate -------- */
 RVImmediate *RVImmediate::create(long long val) { return new RVImmediate(val); }
 
-RVImmediate *RVImmediate::create() { return new RVImmediate(1); }
-
 RVImmediate::RVImmediate(long long val) : val(val) {}
 
 std::string RVImmediate::to_string() const { return std::to_string(val); }
@@ -89,17 +87,16 @@ std::string RVStackFixer::to_string() const {
     auto function = _function;
     if (!function) {
         // Fallback if function is no longer available
-        return std::to_string(_extra_offset) + "(sp)";
+        return std::to_string(_extra_offset);
     }
 
     int stack_position = function->get_stack_size();
 
     if (stack_position == 0) {
-        return std::to_string(_extra_offset) + "(sp)";
-    } else {
-        int aligned_offset = stack_position - 1 - (stack_position - 1) % 16 + 16 + _extra_offset;
-        return std::to_string(aligned_offset) + "(sp)";
+        return std::to_string(_extra_offset);
     }
+    int aligned_offset = stack_position - 1 - (stack_position - 1) % 16 + 16 + _extra_offset;
+    return std::to_string(aligned_offset);
 }
 
 RVStackFixer::~RVStackFixer() {}

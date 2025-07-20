@@ -9,6 +9,7 @@
 #include "rv_instruction.hpp"
 #include "rv_operand.hpp"
 #include "rv_reg_info.hpp"
+#include "log.hpp"
 
 namespace backend::riscv {
 
@@ -36,17 +37,17 @@ std::string RVFunction::to_string() const {
     ret += ".globl " + asm_name + "\n";
     ret += asm_name + ":\n";
 
-    // Prologue
-    auto sp = reg_info::get_sp();
-    auto ra = reg_info::get_ra();
-    // 16-byte alignment - 使用总栈帧大小（包括溢出寄存器空间）
-    int real_stack_size = (get_stack_size() + 15) / 16 * 16;
-    real_stack_size += 4; // 给ra分配!!!
-    if (real_stack_size > 0) {
-        ret += "\taddi\tsp, sp, " + std::to_string(-real_stack_size) + "\n";
-        // save return address
-        ret += "\tsw\tra, " + std::to_string(real_stack_size - 4) + "(sp)\n";
-    }
+    // // Prologue
+    // auto sp = reg_info::get_sp();
+    // auto ra = reg_info::get_ra();
+    // // 16-byte alignment - 使用总栈帧大小（包括溢出寄存器空间）
+    // int real_stack_size = (get_stack_size() + 15) / 16 * 16;
+    // real_stack_size += 4; // 给ra分配!!!
+    // if (real_stack_size > 0) {
+    //     ret += "\taddi\tsp, sp, " + std::to_string(-real_stack_size) + "\n";
+    //     // save return address
+    //     ret += "\tsw\tra, " + std::to_string(real_stack_size - 4) + "(sp)\n";
+    // }
 
     for (const auto &block : blocks) {
         ret += block->to_string();
@@ -55,10 +56,33 @@ std::string RVFunction::to_string() const {
     return ret;
 }
 
-int RVFunction::alloc_stack(int size) {
-    int old_size = stack_size;
+void RVFunction::alloc_stack(ir::Alloca* alloca) {
+    auto alloca_ty = alloca->get_type();
+    int size = 0;
+    // 支持数组类型分配
+    if (alloca_ty->is_pointer_ty()) {
+        auto ref_ty = std::dynamic_pointer_cast<ir::PointerType>(alloca_ty)->get_reference_type();
+        if (ref_ty->is_array_ty()) {
+            auto arr_ty = std::dynamic_pointer_cast<ir::ArrayType>(ref_ty);
+            size = arr_ty->bits_num() / 8;
+        } else {
+            size = 4;
+        }
+    } else if (alloca_ty->is_integer_ty() || alloca_ty->is_float_ty()) {
+        size = 4;
+    }
     stack_size += size;
-    return old_size;
+    alloca_inst_offset_map[alloca] = stack_size;
+}
+
+int RVFunction::get_alloca_inst_offset(ir::Alloca* alloca) {
+    auto it = alloca_inst_offset_map.find(alloca);
+    if (it == alloca_inst_offset_map.end()) {
+        logger::INFO("1145");
+        exit(1145);
+        return 0;
+    }
+    return it->second;
 }
 
 void RVFunction::add_virtual_register(RVVirReg *vir_reg) {
@@ -136,19 +160,12 @@ int RVFunction::get_stack_offset(RVVirReg *vir_reg) {
 }
 
 void RVFunction::remap_virtual_register(RVVirReg *new_reg, RVVirReg *old_reg) {
-    // 同步 vir_reg2stack_offset
     auto it = vir_reg2stack_offset.find(old_reg);
     if (it != vir_reg2stack_offset.end()) {
         vir_reg2stack_offset[new_reg] = it->second;
-        // vir_reg2stack_offset.erase(it);
+    } else {
+        assert(false);
     }
-    // 同步溢出寄存器映射
-    // auto spill_it = spilled_registers.find(old_reg);
-    // if (spill_it != spilled_registers.end()) {
-    //     spilled_registers[new_reg] = spill_it->second;
-    //     spilled_registers.erase(spill_it);
-    // }
-    // 替换集合中的 old_reg 为 new_reg
     all_vir_reg_used.erase(old_reg);
     all_vir_reg_used.insert(new_reg);
 }
@@ -158,6 +175,9 @@ void RVFunction::replace_virtual_register(RVVirReg *new_reg, RVVirReg *old_reg) 
     all_vir_reg_used.erase(old_reg);
     all_vir_reg_used.insert(new_reg);
 }
+
+// 参数偏移相关接口实现
+// 注意：模板已在hpp实现为inline，这里无需重复实现
 
 RVFunction::~RVFunction() {
     for (auto block : blocks) {

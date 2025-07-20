@@ -249,7 +249,7 @@ using RVFlw = RVInstImpl<RVInstType::FLW, 3>;            // flw fs1, offset(rs1)
 using RVFld = RVInstImpl<RVInstType::FLD, 3>;            // fld fs1, offset(rs1)
 
 // Epilogue instruction
-using RVEpilogue = RVInstImpl<RVInstType::EPILOGUE, 0>;  // epilogue (伪指令: 栈帧恢复)
+using RVEpilogue = RVInstImpl<RVInstType::EPILOGUE, 0>;  // epilogue (伪指令: 栈帧恢复), 已经弃用
 
 }  // namespace backend::riscv
 

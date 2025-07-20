@@ -108,7 +108,6 @@ private:
 class RVImmediate : public RVOperand {
 public:
     static RVImmediate *create(long long val);
-    static RVImmediate *create();
     Kind get_kind() const override { return Kind::IMM; }
     long long value() const { return val; }
     std::string to_string() const override;

@@ -10,12 +10,14 @@
 #include "rv_operand.hpp"
 #include "rv_basic_block.hpp"
 #include "linked_hash_map.hpp"
+#include "rv_function.hpp"
 
 namespace backend::riscv {
 
 class RVTranslator {
 public:
     static RVModule* translate(ir::Module *ir_module);
+    RVVirReg* allocate_register();
 
 private:
     explicit RVTranslator(ir::Module *ir_mod) : ir_module(ir_mod) {}
@@ -27,11 +29,9 @@ private:
 
     // 操作数获取和寄存器分配
     RVOperand* get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
-    RVOperand* get_reg_only_from_value(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
-    RVOperand* get_reg_or_imm_from_value(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value, bool _2048_flag);
+    RVOperand* get_operand_or_imm(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value, const bool _2048_flag);
     RVVirReg* get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirReg::RegType reg_type);
     RVVirReg* get_new_vir_reg(RVVirReg::RegType reg_type);
-    RVVirReg* allocate_register();
     RVVirReg* allocate_fregister();
     RVVirReg* allocate_virtual_register(RVVirReg::RegType reg_type);
     std::string get_label_name(std::shared_ptr<ir::BasicBlock> bb);
@@ -78,6 +78,7 @@ private:
     LinkedHashMap<ir::Value *, RVOperand*> value_to_operand;
     LinkedHashMap<ir::BasicBlock *, std::string> bb_to_label;
     LinkedHashMap<ir::Instruction *, std::vector<RVInstruction*>> predefines;
+    std::unordered_map<ir::Value*, int> ptr2offset; // GEP 指针到偏移的映射
 
     // 寄存器分配
     int next_temp_reg = 5;           // 从 t0(x5) 开始分配临时寄存器
