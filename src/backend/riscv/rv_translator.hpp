@@ -79,13 +79,6 @@ private:
     LinkedHashMap<ir::BasicBlock *, std::string> bb_to_label;
     LinkedHashMap<ir::Instruction *, std::vector<RVInstruction*>> predefines;
     std::unordered_map<ir::Value*, int> ptr2offset; // GEP 指针到偏移的映射
-
-    // 寄存器分配
-    int next_temp_reg = 5;           // 从 t0(x5) 开始分配临时寄存器
-    int next_temp_freg = 10;         // 从 fa0(f10) 开始分配临时浮点寄存器
-    int next_virtual_int_reg = 0;    // 虚拟整数寄存器计数器
-    int next_virtual_float_reg = 0;  // 虚拟浮点寄存器计数器
-    int stack_offset = 0;            // 栈偏移
 };
 
 }  // namespace backend::riscv

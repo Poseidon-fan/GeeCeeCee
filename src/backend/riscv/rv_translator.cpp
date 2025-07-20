@@ -1145,13 +1145,7 @@ RVVirReg* RVTranslator::allocate_fregister() {
 }
 
 RVVirReg* RVTranslator::allocate_virtual_register(RVVirReg::RegType reg_type) {
-    int index;
-    if (reg_type == RVVirReg::RegType::INT_TYPE) {
-        index = next_virtual_int_reg++;
-    } else {
-        index = next_virtual_float_reg++;
-    }
-    return RVVirReg::create(index, reg_type, current_function);
+    return RVVirReg::create(current_function->get_next_vreg_index(), reg_type, current_function);
 }
 
 RVVirReg* RVTranslator::get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirReg::RegType reg_type) {
@@ -1398,9 +1392,9 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     auto *f_const = rv_module->get_or_create_float_const(const_float->get_val());
                     auto label_name = f_const->getName();
                     auto *reg1 = allocate_register();
-                    bb->add_inst(RVLui::create(reg1, RVLabel::create(label_name)));
-                    auto *reg2 = allocate_fregister();
-                    bb->add_inst(RVFlw::create(reg2, RVLabel::create(label_name), reg1));
+                    bb->add_inst(RVLui::create(reg1, RVHi::create(RVLabel::create(label_name))));
+                    auto *reg2 = reg_info::get_float_arg_reg(float_cur);
+                    bb->add_inst(RVFlw::create(reg2, RVLo::create(RVLabel::create(label_name)), reg1));
                     auto *reg = allocate_register();
                     bb->add_inst(RVLi::create(reg, RVStackFixer::create(current_function, offset)));
                     bb->add_inst(RVSub::create(reg, reg_info::get_sp(), reg));
@@ -1412,7 +1406,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     auto *off_reg = allocate_register();
                     bb->add_inst(RVLi::create(off_reg, RVStackFixer::create(current_function, offset)));
                     bb->add_inst(RVSub::create(off_reg, reg_info::get_sp(), off_reg));
-                    bb->add_inst(RVFsd::create(reg, RVImmediate::create(0), off_reg));
+                    bb->add_inst(RVFsd::create(off_reg, RVImmediate::create(0), reg));
                 }
             }
             float_cur++;
@@ -1440,7 +1434,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                 auto *assist_reg = allocate_register();
                 bb->add_inst(RVLi::create(assist_reg, RVStackFixer::create(current_function, offset)));
                 bb->add_inst(RVSub::create(assist_reg, reg_info::get_sp(), assist_reg));
-                bb->add_inst(RVSd::create(vir_reg, RVImmediate::create(0), assist_reg));
+                bb->add_inst(RVSw::create(assist_reg, vir_reg, RVImmediate::create(0)));
             }
             int_cur++;
         }

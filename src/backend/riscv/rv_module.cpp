@@ -34,7 +34,47 @@ RVFunction* RVModule::new_function(const std::string &name) {
 std::string RVModule::emit() const {
     std::string output;
 
-    // 生成浮点常量数据段（放在最前面，保证label先定义）
+    // 生成.data段
+    if (!data_variables.empty()) {
+        output += ".data\n";
+        output += "\t.align 4\n";
+        for (const auto &gv : data_variables) {
+            output += gv->printAsm();
+        }
+        output += "\n";
+    }
+
+    // 生成.bss段
+    if (!bss_variables.empty()) {
+        output += ".bss\n";
+        output += "\t.align 4\n";
+        for (const auto &gv : bss_variables) {
+            output += gv->printAsm();
+        }
+        output += "\n";
+    }
+
+    // 生成.text段
+    output += ".text\n";
+    
+    // 先输出main函数
+    for (const auto &[name, func] : functions) {
+        if (name == "@main") {
+            output += func->to_string();
+            output += "\n";
+            break;
+        }
+    }
+    
+    // 再输出其他函数
+    for (const auto &[name, func] : functions) {
+        if (name != "@main") {
+            output += func->to_string();
+            output += "\n";
+        }
+    }
+
+    // 生成浮点常量数据段
     if (!float_constants.empty()) {
         output += ".section .srodata.cst4,\"aM\",@progbits,4\n";
         output += "    .align 2\n";
@@ -47,47 +87,6 @@ std::string RVModule::emit() const {
         }
         output += "\n";
     }
-
-    // 生成.data段
-    if (!data_variables.empty()) {
-        output += ".data\n";
-        output += "\t.align 2\n";
-        for (const auto &gv : data_variables) {
-            output += gv->printAsm();
-        }
-        output += "\n";
-    }
-
-    // 生成.bss段
-    if (!bss_variables.empty()) {
-        output += ".bss\n";
-        output += "\t.align 2\n";
-        for (const auto &gv : bss_variables) {
-            output += gv->printAsm();
-        }
-        output += "\n";
-    }
-
-    // 生成.text段
-    output += ".text\n";
-    
-    // 先输出main函数
-    for (const auto &[name, func] : functions) {
-        if (name == "main") {
-            output += func->to_string();
-            output += "\n";
-            break;
-        }
-    }
-    
-    // 再输出其他函数
-    for (const auto &[name, func] : functions) {
-        if (name != "main") {
-            output += func->to_string();
-            output += "\n";
-        }
-    }
-
     return output;
 }
 

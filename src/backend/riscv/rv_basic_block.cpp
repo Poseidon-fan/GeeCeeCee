@@ -24,9 +24,9 @@ void RVBasicBlock::add_inst(RVInstruction* inst) {
     instructions.push_back(inst);
 }
 
-void RVBasicBlock::add_pred(RVBasicBlock* block) { preds.push_back(block); }
+void RVBasicBlock::add_pred(RVBasicBlock* block) { preds.insert(block); }
 
-void RVBasicBlock::add_succ(RVBasicBlock* block) { succs.push_back(block); }
+void RVBasicBlock::add_succ(RVBasicBlock* block) { succs.insert(block); }
 
 RVLabel* RVBasicBlock::get_label() const { return RVLabel::create(name); }
 

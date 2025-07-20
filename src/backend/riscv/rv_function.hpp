@@ -38,7 +38,6 @@ public:
     void add_virtual_register(RVVirReg *vir_reg);
     const std::unordered_set<RVVirReg *> &get_all_vir_reg_used() const { return all_vir_reg_used; }
 
-    // Virtual register index management
     int get_next_vreg_index() { return next_vreg_index++; }
 
     // Stack space management for spilled registers
@@ -56,8 +55,6 @@ public:
     // 新增：参数分配与栈空间映射
     template<typename ArgList, typename ValueToOperandMap>
     void parse_args(const ArgList& args, ValueToOperandMap& value_to_operand, RVBasicBlock* entry_bb) {
-        // 先存好，然后在translate_ret中取回来
-        entry_bb->add_inst(RVMv::create(return_vir_reg, reg_info::get_ra()));
         int int_arg_idx = 0;
         int float_arg_idx = 0;
         for (auto& arg : args) {
@@ -72,9 +69,9 @@ public:
                     if (!has_arg_offset(arg.get())) {
                         set_arg_offset(arg.get(), stack_size);
                     }
-                    auto* freg = RVVirReg::create(get_next_vreg_index(), RVVirReg::RegType::FLOAT_TYPE, this);
-                    entry_bb->add_inst(RVFlw::create(freg, reg_info::get_sp(), RVImmediate::create(stack_size)));
-                    value_to_operand[arg.get()] = freg;
+                    // auto* freg = RVVirReg::create(get_next_vreg_index(), RVVirReg::RegType::FLOAT_TYPE, this);
+                    // entry_bb->add_inst(RVFlw::create(freg, reg_info::get_sp(), RVImmediate::create(stack_size)));
+                    // value_to_operand[arg.get()] = freg;
                 }
                 float_arg_idx++;
             } else {
@@ -88,13 +85,15 @@ public:
                     if (!has_arg_offset(arg.get())) {
                         set_arg_offset(arg.get(), stack_size);
                     }
-                    auto* reg = RVVirReg::create(get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, this);
-                    entry_bb->add_inst(RVLw::create(reg, reg_info::get_sp(), RVImmediate::create(stack_size)));
-                    value_to_operand[arg.get()] = reg;
+                    // auto* reg = RVVirReg::create(get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, this);
+                    // entry_bb->add_inst(RVLw::create(reg, reg_info::get_sp(), RVImmediate::create(stack_size)));
+                    // value_to_operand[arg.get()] = reg;
                 }
                 int_arg_idx++;
             }
         }
+        // 先存好，然后在translate_ret中取回来
+        entry_bb->add_inst(RVMv::create(return_vir_reg, reg_info::get_ra()));
     }
 
     // 参数偏移相关接口

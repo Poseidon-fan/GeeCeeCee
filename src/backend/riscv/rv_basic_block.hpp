@@ -38,8 +38,8 @@ public:
     // 前驱和后继块相关方法
     void add_pred(RVBasicBlock* block);
     void add_succ(RVBasicBlock* block);
-    const std::vector<RVBasicBlock*>& get_preds() const { return preds; }
-    const std::vector<RVBasicBlock*>& get_succs() const { return succs; }
+    const std::unordered_set<RVBasicBlock*>& get_preds() const { return preds; }
+    const std::unordered_set<RVBasicBlock*>& get_succs() const { return succs; }
 
     // 获取基本块名称/标签
     const std::string& get_name() const { return name; }
@@ -64,8 +64,8 @@ public:
 private:
     std::string name;
     std::vector<RVInstruction*> instructions;
-    std::vector<RVBasicBlock*> preds;  // 前驱块列表
-    std::vector<RVBasicBlock*> succs;  // 后继块列表
+    std::unordered_set<RVBasicBlock*> preds;  // 前驱块列表
+    std::unordered_set<RVBasicBlock*> succs;  // 后继块列表
     BlockLiveInfo live_info;
     RVFunction* function = nullptr;  // 所属函数
 };

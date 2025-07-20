@@ -45,6 +45,7 @@ void RVRegAllocator::allocate(RVModule &module) {
 }
 
 void RVRegAllocator::allocate_function(RVFunction* func) {
+    // logger::INFO(func->get_name() + "::allocate_function");
     current_function = func;
     phase = Phase::NONE;
     while (true) {
@@ -148,6 +149,7 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
 }
 
 void RVRegAllocator::initialize(RVFunction* func) {
+    logger::INFO(func->get_name() + "::initialize");
     // 先进行活跃信息分析，填充live_info_map
     func->liveness_analysis();
     for (auto &kv : live_info_map) {
@@ -207,6 +209,7 @@ void RVRegAllocator::initialize(RVFunction* func) {
 }
 
 void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::vector<RVInstruction*> &tail_nodes, RVFunction* func) {
+    logger::INFO("RVRegAllocator::gen_protection_move");
     // 需要保护的寄存器列表：s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11
     std::vector<int> protected_regs = {8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27};
     for (int index : protected_regs) {
@@ -214,24 +217,20 @@ void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::ve
             // 整数寄存器保护
             auto *phy_reg = reg_info::get_cpu_reg(index);
             auto *vir_reg = RVVirReg::create(func->get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, func);
-            // 在函数开头插入 mv phy_reg, vir_reg
-            insert_instruction_before(head_inst, RVMv::create(phy_reg, vir_reg));
+            insert_instruction_before(head_inst, RVMv::create(vir_reg, phy_reg));
             update_graph_use(head_inst);
-            // 在每个返回块前插入 mv vir_reg, phy_reg
             for (auto *jr_inst : tail_nodes) {
-                insert_instruction_before(jr_inst, RVMv::create(vir_reg, phy_reg));
+                insert_instruction_before(jr_inst, RVMv::create(phy_reg, vir_reg));
                 update_graph_use(jr_inst);
             }
         } else {
             // 浮点寄存器保护
             auto *phy_reg = reg_info::get_fpu_reg(index);
             auto *vir_reg = RVVirReg::create(func->get_next_vreg_index(), RVVirReg::RegType::FLOAT_TYPE, func);
-            // 在函数开头插入 fmv phy_reg, vir_reg
-            insert_instruction_before(head_inst, RVFmv_s::create(phy_reg, vir_reg));
+            insert_instruction_before(head_inst, RVFmv_s::create(vir_reg, phy_reg));
             update_graph_use(head_inst);
-            // 在每个返回块前插入 fmv vir_reg, phy_reg
             for (auto *jr_inst : tail_nodes) {
-                insert_instruction_before(jr_inst, RVFmv_s::create(vir_reg, phy_reg));
+                insert_instruction_before(jr_inst, RVFmv_s::create(phy_reg, vir_reg));
                 update_graph_use(jr_inst);
             }
         }
@@ -239,7 +238,7 @@ void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::ve
 }
 
 void RVRegAllocator::build_graph(RVFunction* func) {
-    logger::INFO("build_graph");
+    logger::INFO(func->get_name() + "::Building RVRegAllocator");
     // 遍历所有基本块
     for (auto *block : func->get_blocks()) {
         // 获取该块的 live_out
@@ -329,6 +328,7 @@ void RVRegAllocator::build_graph(RVFunction* func) {
 }
 
 void RVRegAllocator::make_worklist(const RVFunction * func) {
+    logger::INFO(func->get_name() + "::make_worklist");
     // 首先处理 move 指令，检查源和目标是否冲突
     for (auto *const block : func->get_blocks()) {
         const auto &insts = block->get_insts();
@@ -377,16 +377,16 @@ void RVRegAllocator::main_loop() {
     while (!simplify_worklist.empty() || !worklist_moves.empty() || !freeze_worklist.empty() ||
            !spill_worklist.empty()) {
         if (!simplify_worklist.empty()) {
-            // logger::INFO("simplify_worklist");
+            logger::INFO("simplify_worklist");
             simplify();
         } else if (!worklist_moves.empty()) {
-            // logger::INFO("worklist_moves");
+            logger::INFO("worklist_moves");
             coalesce();
         } else if (!freeze_worklist.empty()) {
-            // logger::INFO("freeze_worklist");
+            logger::INFO("freeze_worklist");
             freeze();
         } else if (!spill_worklist.empty()) {
-            // logger::INFO("spill_worklist");
+            logger::INFO("spill_worklist");
             select_spill();
         }
     }
@@ -543,7 +543,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                     if (vir_reg->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE) {
                         store_inst = RVFsd::create(reg_info::get_sp(), new_def_reg, RVImmediate::create(-offset));
                     } else {
-                        store_inst = RVSd::create(reg_info::get_sp(), new_def_reg, RVImmediate::create(-offset));
+                        store_inst = RVSw::create(reg_info::get_sp(), new_def_reg, RVImmediate::create(-offset));
                     }
 
                     // 维护 use-def 链
@@ -567,7 +567,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                     if (vir_reg->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE) {
                         store_inst = RVFsd::create(assist_reg, new_def_reg, RVImmediate::create(0));
                     } else {
-                        store_inst = RVSd::create(assist_reg, new_def_reg, RVImmediate::create(0));
+                        store_inst = RVSw::create(assist_reg, new_def_reg, RVImmediate::create(0));
                     }
 
                     // 插入指令并维护use-def链, 由于逐条插入, 要倒序插入
@@ -597,7 +597,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                         if (offset > -2048 && offset <= 2048) {
                             // 直接加载
                             auto *load_inst =
-                                RVLd::create(new_use_reg, reg_info::get_sp(), RVImmediate::create(-offset));
+                                RVLw::create(new_use_reg, reg_info::get_sp(), RVImmediate::create(-offset));
                             new_use_reg->add_graph_use(load_inst);
                             insert_instruction_before(user, load_inst);
                             update_graph_use(load_inst);
@@ -605,7 +605,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                         } else {
                             auto *li_inst = RVLi::create(new_use_reg, RVImmediate::create(-offset));
                             auto *add_inst = RVAdd::create(new_use_reg, reg_info::get_sp(), new_use_reg);
-                            auto *load_inst = RVLd::create(new_use_reg, new_use_reg, RVImmediate::create(0));
+                            auto *load_inst = RVLw::create(new_use_reg, new_use_reg, RVImmediate::create(0));
 
                             new_use_reg->add_graph_use(li_inst);
                             new_use_reg->add_graph_use(load_inst);

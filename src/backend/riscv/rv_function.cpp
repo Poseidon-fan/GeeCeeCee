@@ -90,6 +90,7 @@ void RVFunction::add_virtual_register(RVVirReg *vir_reg) {
 }
 
 void RVFunction::liveness_analysis() {
+    // logger::INFO(name + "::Liveness analysis");
     // 1. 初始化 live_use/live_def
     for (const auto &block : blocks) {
         auto &info = block->get_live_info();
@@ -117,9 +118,11 @@ void RVFunction::liveness_analysis() {
         changed = false;
         for (auto it = blocks.rbegin(); it != blocks.rend(); ++it) {
             auto &block = *it;
+            // logger::INFO(block->get_name() + "::++it");
             auto &old_info = block->get_live_info();
             LinkedHashSet<RVReg*> new_live_out;
             for (const auto &succ : block->get_succs()) {
+                // logger::INFO(block->get_name() + "::block->get_succs()");
                 for (const auto &reg : succ->get_live_info().live_in) {
                     new_live_out.insert(reg);
                 }
@@ -139,6 +142,7 @@ void RVFunction::liveness_analysis() {
                 old_info.live_out = new_live_out;
                 changed = true;
             }
+            old_info.live_in.clear();
             old_info.live_in = new_live_in;
         }
     }
@@ -190,6 +194,7 @@ RVFunction::~RVFunction() {
     all_vir_reg_used.clear();
     vir_reg2stack_offset.clear();
     stack_size = 0;
+    next_vreg_index = 0;
 }
 
 }  // namespace backend::riscv
