@@ -4,8 +4,6 @@
 
 namespace opt::pass {
 void RemoveUnreachableInstructions::run(ir::Module *module) {
-    logger::INFO("RemoveUnreachableInstructions::run");
-
     module->for_each_func([&](const auto &func) {
         func->for_each_block([&](const auto &basic_block) {
             bool reachable = true;

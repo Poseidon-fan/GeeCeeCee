@@ -7,8 +7,6 @@ void check_reachable(const std::shared_ptr<ir::BasicBlock> &basic_block,
                      std::unordered_map<std::shared_ptr<ir::BasicBlock>, bool> &reachable_map);
 
 void RemoveUnreachableBasicBlocks::run(ir::Module *module) {
-    logger::INFO("RemoveUnreachableBasicBlocks::run");
-
     module->for_each_func([&](const auto &func) {
         // create a map to check if basic blocks are reachable
         std::unordered_map<std::shared_ptr<ir::BasicBlock>, bool> reachable_map;

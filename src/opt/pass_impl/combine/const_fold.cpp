@@ -16,10 +16,7 @@ namespace opt::pass {
 void fold_cal_inst(ir::Module *module);
 std::shared_ptr<ir::Value> simplify_inst(std::shared_ptr<ir::Instruction> inst);
 
-void ConstFold::run(ir::Module *module) {
-    logger::INFO("ConstFold::run");
-    fold_cal_inst(module);
-}
+void ConstFold::run(ir::Module *module) { fold_cal_inst(module); }
 
 void fold_cal_inst(ir::Module *module) {
     module->for_each_func([](auto &&function) {

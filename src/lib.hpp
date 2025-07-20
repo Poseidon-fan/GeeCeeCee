@@ -68,6 +68,7 @@ inline int run(const Config &config) {
     opt::pass::RemoveUnreachableBasicBlocks().run(module);
     opt::pass::DominanceAnalyzation().run(module);
     opt::pass::LoopAnalyzation().run(module);
+    opt::pass::LoopSimplification().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
