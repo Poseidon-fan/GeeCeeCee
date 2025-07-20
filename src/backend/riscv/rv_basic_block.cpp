@@ -18,7 +18,6 @@ RVBasicBlock::~RVBasicBlock() {
 }
 
 void RVBasicBlock::add_inst(RVInstruction* inst) {
-    // ???
     for (auto *operand : inst->get_operands()) {
         operand->add_graph_use(inst);
     }
