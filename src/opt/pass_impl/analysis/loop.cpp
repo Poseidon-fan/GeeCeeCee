@@ -142,6 +142,16 @@ static void build_loop_relation(std::shared_ptr<ir::BasicBlock> entry_block) {
                 }
             }
         }
+
+        for (const auto &pred : loop->header->opt_info.predecessors) {
+            auto pred_block = pred.lock();
+            if (!contains(loop->blocks, pred_block)) {
+                loop->enterings.insert(pred_block);
+            }
+        }
+        if (loop->enterings.size() == 1) {
+            loop->pre_header = *loop->enterings.begin();
+        }
     }
     func->opt_info.loop_forest = std::move(loop_forest);
 }

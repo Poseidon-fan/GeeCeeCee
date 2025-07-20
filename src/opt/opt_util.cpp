@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "ir/instruction.hpp"
 #include "ir/mod.hpp"
 #include "ir/module.hpp"
 #include "ir/value.hpp"
@@ -212,6 +213,21 @@ std::vector<std::shared_ptr<ir::BasicBlock>> post_order_traversal_dom(std::share
         can_visited.insert(parent);
     }
     return result;
+}
+
+void redirect(std::shared_ptr<ir::BasicBlock> from,
+              std::shared_ptr<ir::BasicBlock> ori_target,
+              std::shared_ptr<ir::BasicBlock> new_target) {
+    auto tail_br = std::dynamic_pointer_cast<ir::Br>(from->tail_instruction());
+    if (!tail_br) {
+        logger::ERROR("[opt::util::redirect] tail instruction is not a branch");
+        __builtin_unreachable();
+    }
+    substitute_operand(tail_br, ori_target, new_target);
+    from->opt_info.remove_successor(ori_target);
+    from->opt_info.successors.push_back(new_target);
+    ori_target->opt_info.remove_predecessor(from);
+    new_target->opt_info.predecessors.push_back(from);
 }
 
 }  // namespace opt::util
