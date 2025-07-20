@@ -37,7 +37,7 @@ void check_reachable(const std::shared_ptr<ir::BasicBlock> &basic_block,
     reachable_map[basic_block] = true;
 
     // check successors
-    for (const std::weak_ptr<ir::BasicBlock> &weak_successor : basic_block->get_successors_ref()) {
+    for (const std::weak_ptr<ir::BasicBlock> &weak_successor : basic_block->opt_info.successors) {
         if (std::shared_ptr<ir::BasicBlock> suc = weak_successor.lock()) {
             check_reachable(suc, reachable_map);
         }

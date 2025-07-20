@@ -75,12 +75,12 @@ void insert_phi(std::shared_ptr<ir::Alloca> alloca) {
     while (!unhandled_basic_blocks.empty()) {
         auto basic_block = unhandled_basic_blocks.front();
         unhandled_basic_blocks.pop_front();
-        for (const auto &weak_dominance_frontier_basic_block : basic_block->get_dominance_frontier_ref()) {
+        for (const auto &weak_dominance_frontier_basic_block : basic_block->opt_info.dominance_frontier) {
             if (auto dominance_frontier_basic_block = weak_dominance_frontier_basic_block.lock()) {
                 // if not handled yet
                 if (!contains(inserted_basic_blocks, dominance_frontier_basic_block)) {
                     // init values
-                    const auto n = dominance_frontier_basic_block->get_predecessors_ref().size();
+                    const auto n = dominance_frontier_basic_block->opt_info.predecessors.size();
                     auto init_values =
                         std::vector<std::shared_ptr<ir::Value>>(n, ir::get_zero(alloca->get_content_type()));
 
@@ -184,7 +184,7 @@ void rename(const std::shared_ptr<ir::BasicBlock> &root,
     }
 
     // update phi
-    for (const auto &successor : root->get_successors_ref()) {
+    for (const auto &successor : root->opt_info.successors) {
         for (const auto &instruction : successor.lock()->get_instructions_ref()) {
             if (!(instruction->get_ins_type() == ir::Instruction::InstructionType::PHI)) {
                 continue;
@@ -203,7 +203,7 @@ void rename(const std::shared_ptr<ir::BasicBlock> &root,
     }
 
     // dfs
-    for (const auto &weak_successor : root->get_immediate_dominated_ref()) {
+    for (const auto &weak_successor : root->opt_info.immediate_dominated) {
         if (auto successor = weak_successor.lock()) {
             if (!visited[successor]) {
                 rename(successor, saved_values, visited);

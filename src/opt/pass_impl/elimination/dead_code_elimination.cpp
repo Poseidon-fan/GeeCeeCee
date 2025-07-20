@@ -1,13 +1,8 @@
-#include <functional>
 #include <memory>
-#include <optional>
-#include <unordered_map>
 #include <unordered_set>
-#include <vector>
 
 #include "ir/instruction.hpp"
 #include "ir/module.hpp"
-#include "ir/type.hpp"
 #include "ir/value.hpp"
 #include "log.hpp"
 #include "opt/opt_util.hpp"
@@ -69,7 +64,7 @@ bool has_side_effect(const std::shared_ptr<ir::Instruction> &instruction) {
     if (instruction_type == ir::Instruction::InstructionType::CALL) {
         auto call_inst = std::dynamic_pointer_cast<ir::Call>(instruction);
         auto function = call_inst->get_function();
-        return function->has_side_effect;
+        return function->opt_info.has_side_effect;
     }
     return instruction_type == ir::Instruction::InstructionType::RET ||
            instruction_type == ir::Instruction::InstructionType::BR ||

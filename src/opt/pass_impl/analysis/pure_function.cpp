@@ -20,12 +20,12 @@ void PureFunctionAnalysis::run(ir::Module *module) {
     visited.clear();
     worklist = std::queue<std::shared_ptr<ir::Function>>();
     module->for_each_func([](auto &func) {
-        func->is_pure = false;
-        func->effected_global_vars.clear();
+        func->opt_info.is_pure = false;
+        func->opt_info.effected_global_vars.clear();
     });
     module->for_each_func([&](auto &func) {
-        func->is_pure = judge_pure_inside(func);
-        if (!func->is_pure || !func->effected_global_vars.empty()) worklist.push(func);
+        func->opt_info.is_pure = judge_pure_inside(func);
+        if (!func->opt_info.is_pure || !func->opt_info.effected_global_vars.empty()) worklist.push(func);
         pure_spread();
     });
 }
@@ -35,13 +35,13 @@ static bool judge_pure_inside(std::shared_ptr<ir::Function> func) {
         for (const auto &inst : block->get_instructions_ref()) {
             if (auto store = std::dynamic_pointer_cast<ir::Store>(inst); store && store2alloca(store) == std::nullopt) {
                 if (auto global_var = std::dynamic_pointer_cast<ir::GlobalVariable>(store->addr())) {
-                    func->effected_global_vars.insert(global_var);
+                    func->opt_info.effected_global_vars.insert(global_var);
                 }
                 return false;
             } else if (auto load = std::dynamic_pointer_cast<ir::Load>(inst);
                        load && load2alloca(load) == std::nullopt) {
                 if (auto global_var = std::dynamic_pointer_cast<ir::GlobalVariable>(load->addr())) {
-                    func->effected_global_vars.insert(global_var);
+                    func->opt_info.effected_global_vars.insert(global_var);
                 }
                 return false;
             }
@@ -80,14 +80,14 @@ static void pure_spread() {
             if (!call) continue;
             auto caller = call->get_parent_block().lock()->get_parent_func().lock();
             bool effected = false;
-            for (const auto &value : callee->effected_global_vars) {
-                if (caller->effected_global_vars.count(value)) {
-                    caller->effected_global_vars.insert(value);
+            for (const auto &value : callee->opt_info.effected_global_vars) {
+                if (caller->opt_info.effected_global_vars.count(value)) {
+                    caller->opt_info.effected_global_vars.insert(value);
                     effected = true;
                 }
             }
-            if (caller->is_pure) {
-                caller->is_pure = false;
+            if (caller->opt_info.is_pure) {
+                caller->opt_info.is_pure = false;
                 effected = true;
             }
             if (effected && !visited.count(caller)) worklist.push(caller);

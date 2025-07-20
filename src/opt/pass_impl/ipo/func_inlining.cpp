@@ -132,7 +132,7 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
     // Update PHI instructions in successor blocks to reflect the new control flow
     // When we split the current block, we need to update any PHI instructions in successor blocks
     // that reference the current block to now reference the new block (next_block)
-    for (auto &weak_successor : cur_block->get_successors_ref()) {
+    for (auto &weak_successor : cur_block->opt_info.successors) {
         auto successor = weak_successor.lock();
         for (auto &inst : successor->get_instructions_ref()) {
             if (inst->is_type(ir::Instruction::InstructionType::PHI) && contains(inst->get_operands_ref(), cur_block)) {
@@ -140,31 +140,33 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
             }
         }
     }
-    next_block->add_successors(cur_block->get_successors_ref());
+    next_block->opt_info.successors.insert(next_block->opt_info.successors.end(),
+                                           cur_block->opt_info.successors.begin(),
+                                           cur_block->opt_info.successors.end());
 
-    for (auto &weak_successor : cur_block->get_successors_ref()) {
+    for (auto &weak_successor : cur_block->opt_info.successors) {
         auto successor = weak_successor.lock();
-        auto pre_blocks = successor->get_predecessors_ref();
+        auto pre_blocks = successor->opt_info.predecessors;
         for (auto &pre_block : pre_blocks) {
             if (pre_block.lock() == cur_block) {
-                successor->remove_predecessor(cur_block);
-                successor->add_predecessors({next_block});
+                successor->opt_info.remove_predecessor(cur_block);
+                successor->opt_info.predecessors.push_back(next_block);
             }
         }
     }
 
     // Create a copy of successors to avoid iterator invalidation
-    auto successors_copy = cur_block->get_successors_ref();
+    auto successors_copy = cur_block->opt_info.successors;
     for (auto &weak_successor : successors_copy) {
         auto successor = weak_successor.lock();
         if (successor) {
             // Remove cur_block from successor's predecessors
-            successor->remove_predecessor(cur_block);
+            successor->opt_info.remove_predecessor(cur_block);
             // Add next_block to successor's predecessors
-            successor->add_predecessors({next_block});
+            successor->opt_info.predecessors.push_back(next_block);
         }
     }
-    cur_block->clear_successors();
+    cur_block->opt_info.successors.clear();
 
     // clone a function
     auto function_copy = clone_func(callee);
@@ -215,8 +217,8 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
             ret_blocks.push_back(ret->get_parent_block().lock());
         }
         auto parent_block = ret->get_parent_block().lock();
-        parent_block->remove_successor(next_block);
-        next_block->remove_predecessor(parent_block);
+        parent_block->opt_info.remove_successor(next_block);
+        next_block->opt_info.remove_predecessor(parent_block);
         auto br = ir::Br::create(parent_block, next_block, gen_block_name());
         parent_block->add_instruction(ret->node, br);
         util::substitute(ret, br);
