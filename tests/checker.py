@@ -56,13 +56,6 @@ def compile_source_code(
         pass
     try:
         result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=300)
-        # 显示编译器的输出
-        if result.stdout:
-            print("=== Compiler stdout ===")
-            print(result.stdout)
-        if result.stderr:
-            print("=== Compiler stderr ===")
-            print(result.stderr)
         if result.returncode != 0:
             logger.error(
                 f"  -> Case {cur_case_name} compilation failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}"
@@ -124,9 +117,10 @@ def link_riscv_lib(lib_path: Path, asm_path: Path, output_path: Path) -> bool:
         "-march=rv64gc",
         "-mabi=lp64d",
         "-static",
-        "-o", str(output_path),
+        "-o",
+        str(output_path),
         str(asm_path),
-        str(lib_path)  # 加入库文件
+        str(lib_path),
     ]
     result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
     if result.returncode != 0:
@@ -232,6 +226,7 @@ def run_one_function_case(
             return False
 
         # 8. compare riscv and lli results
+        stdout = stdout.strip().replace("\r\n", "\n")
         if ret_code != expected_return_code or stdout != expected_stdout:
             logger.error(f"Case {cur_case_name} riscv res not match.")
             if ret_code != expected_return_code:
@@ -246,15 +241,14 @@ def run_one_function_case(
 
     finally:
         # Clean up temporary files
-        # if compile_llvm_res_path.exists():
-        #     compile_llvm_res_path.unlink()
-        # if link_llvm_res_path.exists():
-        #     link_llvm_res_path.unlink()
-        # if compile_riscv_res_path.exists():
-        #     compile_riscv_res_path.unlink()
-        # if link_riscv_res_path.exists():
-        #     link_riscv_res_path.unlink()
-        pass
+        if compile_llvm_res_path.exists():
+            compile_llvm_res_path.unlink()
+        if link_llvm_res_path.exists():
+            link_llvm_res_path.unlink()
+        if compile_riscv_res_path.exists():
+            compile_riscv_res_path.unlink()
+        if link_riscv_res_path.exists():
+            link_riscv_res_path.unlink()
 
 
 def check_function(args: argparse.Namespace):
