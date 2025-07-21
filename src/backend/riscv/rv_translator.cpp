@@ -39,30 +39,33 @@ void RVTranslator::translate_global_variable(const std::shared_ptr<ir::GlobalVar
     auto init = gv->get_init_value();
     // 判断是否为零初始化
     bool is_zero = false;
+    // 递归判断常量是否全为0
+    std::function<bool(const std::shared_ptr<ir::Constant>&)> is_all_zero;
+    is_all_zero = [&](const std::shared_ptr<ir::Constant>& c) -> bool {
+        if (auto ci = std::dynamic_pointer_cast<ir::ConstantInt>(c)) {
+            return ci->get_val() == 0;
+        } else if (auto cf = std::dynamic_pointer_cast<ir::ConstantFloat>(c)) {
+            return cf->get_val() == 0.0F;
+        } else if (auto arr = std::dynamic_pointer_cast<ir::ConstantArray>(c)) {
+            for (const auto &elem : arr->get_vals()) {
+                if (!is_all_zero(elem)) return false;
+            }
+            return true;
+        } else if (dynamic_cast<ir::ZeroInitializer *>(c.get())) {
+            return true;
+        }
+        return false;
+    };
     if (!init) {
         is_zero = true;
-    } else if (dynamic_cast<ir::ZeroInitializer *>(init.get())) {
-        is_zero = true;
-    } else if (auto ci = std::dynamic_pointer_cast<ir::ConstantInt>(init)) {
-        is_zero = (ci->get_val() == 0);
-    } else if (auto arr = std::dynamic_pointer_cast<ir::ConstantArray>(init)) {
-        // 全为0才算bss
-        is_zero = true;
-        for (const auto &elem : arr->get_vals()) {
-            if (auto ci = std::dynamic_pointer_cast<ir::ConstantInt>(elem)) {
-                if (ci->get_val() != 0) { is_zero = false; break; }
-            } else if (auto cf = std::dynamic_pointer_cast<ir::ConstantFloat>(elem)) {
-                if (cf->get_val() != 0.0f) { is_zero = false; break; }
-            } else {
-                is_zero = false; break;
-            }
-        }
+    } else {
+        is_zero = is_all_zero(init);
     }
     // 插入到module
     if (is_zero) {
-        rv_module->add_bss_variable(new RVGlobalVar(gv.get()));
+        rv_module->add_bss_variable(new RVGlobalVar(gv.get(), true));
     } else {
-        rv_module->add_data_variable(new RVGlobalVar(gv.get()));
+        rv_module->add_data_variable(new RVGlobalVar(gv.get(), false));
     }
 }
 

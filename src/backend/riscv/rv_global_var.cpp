@@ -14,8 +14,38 @@ void print_constant(ir::Constant *constant, std::string &out) {
     } else if (auto int_val = dynamic_cast<ir::ConstantInt *>(constant)) {
         out += "\t.word\t" + std::to_string(int_val->get_val()) + "\n";
     } else if (auto arr_val = dynamic_cast<ir::ConstantArray *>(constant)) {
-        for (const auto &elem : arr_val->get_vals()) {
-            print_constant(dynamic_cast<ir::Constant *>(elem.get()), out);
+        // 获取数组类型信息
+        auto arr_type = std::dynamic_pointer_cast<ir::ArrayType>(arr_val->get_type());
+        int size = arr_type ? arr_type->get_size() : (int)arr_val->get_vals().size();
+        auto elem_type = arr_type ? arr_type->get_element_type() : nullptr;
+        for (int i = 0; i < size; ++i) {
+            if ((size_t)i < arr_val->get_vals().size()) {
+                print_constant(arr_val->get_vals()[i].get(), out);
+            } else if (elem_type) {
+                // 补零
+                if (elem_type->is_integer_ty()) {
+                    out += "\t.word\t0\n";
+                } else if (elem_type->is_float_ty()) {
+                    out += "\t.word\t0\n";
+                } else if (elem_type->is_array_ty()) {
+                    // 递归补零
+                    auto zero = std::make_shared<ir::ZeroInitializer>(elem_type);
+                    print_constant(zero.get(), out);
+                }
+            }
+        }
+    } else if (auto zero_init = dynamic_cast<ir::ZeroInitializer *>(constant)) {
+        // 获取类型
+        auto arr_type = std::dynamic_pointer_cast<ir::ArrayType>(zero_init->get_type());
+        if (arr_type) {
+            int size = arr_type->get_size();
+            auto elem_type = arr_type->get_element_type();
+            for (int i = 0; i < size; ++i) {
+                auto zero = std::make_shared<ir::ZeroInitializer>(elem_type);
+                print_constant(zero.get(), out);
+            }
+        } else if (zero_init->get_type()->is_integer_ty() || zero_init->get_type()->is_float_ty()) {
+            out += "\t.word\t0\n";
         }
     }
 }
@@ -23,7 +53,7 @@ void print_constant(ir::Constant *constant, std::string &out) {
 
 namespace backend::riscv {
 
-RVGlobalVar::RVGlobalVar(ir::GlobalVariable *gv) : gv(gv) {}
+RVGlobalVar::RVGlobalVar(ir::GlobalVariable *gv, bool is_zero_init) : gv(gv), is_zero_init_(is_zero_init) {}
 
 RVGlobalVar::~RVGlobalVar() {
     // 假设gv的生命周期由外部管理，这里不delete
@@ -43,30 +73,21 @@ std::string RVGlobalVar::printAsm() const {
     ret += var_name + ":\n";
 
     auto init = gv->get_init_value();
-    if (init) {
-        if (auto zero_init = dynamic_cast<ir::ZeroInitializer *>(init.get())) {
-            // Get size from type
-            auto ptr_type = dynamic_cast<ir::PointerType *>(gv->get_type().get());
-            int size_in_bits = ptr_type->get_reference_type()->bits_num();
-            int size_in_bytes = (size_in_bits + 7) / 8;
-            ret += "\t.zero\t" + std::to_string(size_in_bytes) + "\n";
-        } else {
-            print_constant(init.get(), ret);
-        }
-    } else {
-        // No initializer means zero-initialized
+    if (is_zero_init_) {
+        // 全零初始化
         auto ptr_type = dynamic_cast<ir::PointerType *>(gv->get_type().get());
         int size_in_bits = ptr_type->get_reference_type()->bits_num();
         int size_in_bytes = (size_in_bits + 7) / 8;
         ret += "\t.zero\t" + std::to_string(size_in_bytes) + "\n";
+    } else if (init) {
+        // 非零初始化，后续会修正print_constant递归
+        print_constant(init.get(), ret);
     }
     return ret;
 }
 
 bool RVGlobalVar::is_zero_initialized() const {
-    auto init = gv->get_init_value();
-    if (!init) return true;
-    return dynamic_cast<ir::ZeroInitializer *>(init.get()) != nullptr;
+    return is_zero_init_;
 }
 
 }  // namespace backend::riscv

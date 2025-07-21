@@ -15,11 +15,12 @@ public:
     bool is_zero_initialized() const;
 
     // 构造函数和析构函数公开
-    explicit RVGlobalVar(ir::GlobalVariable *gv);
+    explicit RVGlobalVar(ir::GlobalVariable *gv, bool is_zero_init);
     ~RVGlobalVar();
 
 private:
     ir::GlobalVariable *gv;
+    bool is_zero_init_ = false;
 };
 
 }  // namespace backend::riscv
