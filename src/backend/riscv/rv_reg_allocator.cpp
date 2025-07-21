@@ -594,47 +594,47 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                 }
             }
 
-            for (auto *operand : user->get_operands()) {
-                if (operand == spilled_node) {
-                    auto *new_use_reg =
+            for (auto *use : user->get_uses()) {
+                if (use == spilled_node) {
+                    auto *new_def_reg =
                         RVVirReg::create(func->get_next_vreg_index(), vir_reg->get_reg_type(), func);
 
-                    func->remap_virtual_register(new_use_reg, vir_reg);
-                    int offset = func->get_stack_offset(new_use_reg);
+                    func->remap_virtual_register(new_def_reg, vir_reg);
+                    int offset = func->get_stack_offset(new_def_reg);
 
                     if (vir_reg->get_reg_type() == RVVirReg::RegType::INT_TYPE) {
                         if (offset > -2048 && offset <= 2048) {
                             // 直接加载
                             auto *load_inst =
-                                RVLw::create(new_use_reg, reg_info::get_sp(), RVImmediate::create(-offset));
-                            new_use_reg->add_graph_use(load_inst);
+                                RVLw::create(new_def_reg, reg_info::get_sp(), RVImmediate::create(-offset));
+                            new_def_reg->add_graph_use(load_inst);
                             insert_instruction_before(user, load_inst);
                             update_graph_use(load_inst);
-                            user->replace_regs(spilled_node, new_use_reg);
+                            user->replace_regs(spilled_node, new_def_reg);
                         } else {
-                            auto *li_inst = RVLi::create(new_use_reg, RVImmediate::create(-offset));
-                            auto *add_inst = RVAdd::create(new_use_reg, reg_info::get_sp(), new_use_reg);
-                            auto *load_inst = RVLw::create(new_use_reg, new_use_reg, RVImmediate::create(0));
+                            auto *li_inst = RVLi::create(new_def_reg, RVImmediate::create(-offset));
+                            auto *add_inst = RVAdd::create(new_def_reg, reg_info::get_sp(), new_def_reg);
+                            auto *load_inst = RVLw::create(new_def_reg, new_def_reg, RVImmediate::create(0));
 
-                            new_use_reg->add_graph_use(li_inst);
-                            new_use_reg->add_graph_use(load_inst);
+                            new_def_reg->add_graph_use(li_inst);
+                            new_def_reg->add_graph_use(load_inst);
                             insert_instruction_before(user, li_inst);
                             update_graph_use(li_inst);
                             insert_instruction_before(user, add_inst);
                             update_graph_use(add_inst);
                             insert_instruction_before(user, load_inst);
                             update_graph_use(load_inst);
-                            user->replace_regs(spilled_node, new_use_reg);
+                            user->replace_regs(spilled_node, new_def_reg);
                         }
                     } else {
                         if (offset > -2048 && offset <= 2048) {
                             // 直接加载浮点
                             auto *load_inst =
-                                RVFld::create(new_use_reg, reg_info::get_sp(), RVImmediate::create(-offset));
-                            new_use_reg->add_graph_use(load_inst);
+                                RVFld::create(new_def_reg, reg_info::get_sp(), RVImmediate::create(-offset));
+                            new_def_reg->add_graph_use(load_inst);
                             insert_instruction_before(user, load_inst);
                             update_graph_use(load_inst);
-                            user->replace_regs(spilled_node, new_use_reg);
+                            user->replace_regs(spilled_node, new_def_reg);
                         } else {
                             // 需要辅助寄存器
                             auto *assist_reg = RVVirReg::create(
@@ -642,7 +642,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
 
                             auto *li_inst = RVLi::create(assist_reg, RVImmediate::create(-offset));
                             auto *add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
-                            auto *load_inst = RVFld::create(new_use_reg, assist_reg, RVImmediate::create(0));
+                            auto *load_inst = RVFld::create(new_def_reg, assist_reg, RVImmediate::create(0));
 
                             assist_reg->add_graph_use(add_inst);
                             assist_reg->add_graph_use(load_inst);
@@ -652,10 +652,10 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                             update_graph_use(add_inst);
                             insert_instruction_before(user, load_inst);
                             update_graph_use(load_inst);
-                            user->replace_regs(spilled_node, new_use_reg);
+                            user->replace_regs(spilled_node, new_def_reg);
                         }
                     }
-                    user->replace_regs(spilled_node, new_use_reg); // 这里为什么还要再替换一次
+                    user->replace_regs(spilled_node, new_def_reg); // 这里为什么还要再替换一次
                 }
             }
         }
@@ -931,6 +931,7 @@ std::vector<RVPhyReg*> RVRegAllocator::get_call_defs() const {
 
 void RVRegAllocator::insert_instruction_before(RVInstruction* target,
                                                RVInstruction* new_inst) {
+    update_graph_use(new_inst);
     // 遍历找到包含 target 的基本块
     for (auto *block : current_function->get_blocks()) {
         auto &insts = const_cast<std::vector<RVInstruction*> &>(block->get_insts());
@@ -944,6 +945,7 @@ void RVRegAllocator::insert_instruction_before(RVInstruction* target,
 
 void RVRegAllocator::insert_instruction_after(RVInstruction* target,
                                               RVInstruction* new_inst) {
+    update_graph_use(new_inst);
     for (auto *block : current_function->get_blocks()) {
         auto &insts = const_cast<std::vector<RVInstruction*> &>(block->get_insts());
         auto it = std::find(insts.begin(), insts.end(), target);

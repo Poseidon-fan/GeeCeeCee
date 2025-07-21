@@ -932,7 +932,6 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
             offset = -current_function->get_alloca_inst_offset(alloca.get());
         }
         if (offset < 2048 && offset >= -2048) {
-            logger::INFO(store->addr());
             auto addr_type = store->addr()->get_type();
             if (addr_type->is_pointer_ty()) {
                 auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(addr_type)->get_reference_type();
@@ -1085,8 +1084,8 @@ RVOperand* RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
         auto *f_dest_reg = allocate_fregister();
 
         auto label = RVLabel::create(label_name);
-        bb->add_inst(RVLui::create(addr_reg, label));
-        bb->add_inst(RVFlw::create(f_dest_reg, label, addr_reg));
+        bb->add_inst(RVLui::create(addr_reg, RVHi::create(label)));
+        bb->add_inst(RVFlw::create(f_dest_reg, addr_reg, RVLo::create(label)));
 
         value_to_operand[ir_value.get()] = f_dest_reg;
         return f_dest_reg;
@@ -1568,58 +1567,46 @@ void RVTranslator::translate_alloca(std::shared_ptr<ir::Alloca> alloca, RVBasicB
 
 // GEP指令翻译：支持指针+多级偏移寻址
 void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasicBlock::Ptr bb) {
-    // 计算偏移时，如果带着sp的偏移的话，就不能用addw！
-    // 预处理
     if (pre_process(gep, false)) return;
     auto indexes = gep->get_indexes();
     auto base = get_operand(bb, gep->base_ptr());
     auto result = allocate_register();
     value_to_operand[gep.get()] = result;
     int n = indexes.size();
-    if (n <= 1) {
-        // 取数组本身, 可能用于 memset
-        // value_to_operand[gep.get()] = base;
-        bb->add_inst(RVMv::create(result, base));
-        // if (addr->get_kind() == RVOperand::Kind::STK) {
-        //     auto stk = dynamic_cast<RVStk*>(addr);
-        //     bb->add_inst(RVAddi::create(result, reg_info::get_sp(), RVImmediate::create(stk->get_offset())));
-        // } else {
-        //     bb->add_inst(RVMv::create(result, addr));
-        // }
-        return;
-    }
+
     // 获取数组类型信息
     auto type = gep->base_ptr()->get_type();
-    // 如果是指针类型，取其指向的类型
     if (type->is_pointer_ty()) {
+        logger::INFO(gep->to_string());
         type = std::dynamic_pointer_cast<ir::PointerType>(type)->get_reference_type();
+        logger::INFO(type->to_string());
     }
     // 收集所有维度的信息（从外到内）
     std::vector<int> dim_sizes;
     auto current_type = type;
     while (current_type && current_type->is_array_ty()) {
+        logger::INFO("current_type: ", current_type->to_string());
         auto arr_ty = std::dynamic_pointer_cast<ir::ArrayType>(current_type);
-
-        // ❶ 只 push 这一层真正的长度
         dim_sizes.push_back(arr_ty->get_size());
+        logger::INFO(arr_ty->get_size());
         current_type = arr_ty->get_element_type();
     }
     // 元素类型的字节数
     int elem_bytes = current_type->bits_num() / 8;
     // 计算每一维的跨度（以元素为单位）
-    // 对于 [D0 x [D1 x [D2 x T]]]，stride[0] = D1*D2, stride[1] = D2, stride[2] = 1
-    std::vector<int> strides(dim_sizes.size(), 1);
-    for (int i = dim_sizes.size() - 2; i >= 0; --i) {
-        strides[i] = strides[i + 1] * dim_sizes[i + 1];
+    std::vector<int> strides(dim_sizes.size() + 1, 1);
+    for (int i = dim_sizes.size() - 1; i >= 0; --i) {
+        strides[i] = strides[i + 1] * dim_sizes[i];
+        logger::INFO(strides[i]);
     }
     // 计算偏移
     RVVirReg* offset = nullptr;
-    for (int i = 1; i < n; ++i) {
+    for (int i = 0; i < indexes.size(); ++i) {
+        // 如果index为常数0，跳过
+        auto idx_const = std::dynamic_pointer_cast<ir::ConstantInt>(indexes[i]);
+        if (idx_const && idx_const->get_val() == 0) continue;
         auto idx = get_operand(bb, indexes[i]);
-        int stride_val = 1;
-        if ((i - 1) < (int)strides.size()) {
-            stride_val = strides[i - 1];
-        }
+        int stride_val = strides[i];
         auto tmp = allocate_register();
         if (stride_val != 1) {
             // 如果偏移是2的幂，使用左移指令
@@ -1632,7 +1619,6 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
                 }
                 bb->add_inst(RVSlli::create(tmp, idx, RVImmediate::create(shift)));
             } else {
-                // 否则先加载立即数到寄存器，再相乘
                 bb->add_inst(RVLi::create(tmp, RVImmediate::create(stride_val)));
                 bb->add_inst(RVMul::create(tmp, idx, tmp));
             }
@@ -1645,8 +1631,10 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
             offset = tmp;
         }
     }
-    assert(offset != nullptr);
-    // 乘以元素字节数
+    if (!offset) {
+        offset = allocate_register();
+        bb->add_inst(RVMv::create(offset, reg_info::get_zero()));
+    }
     if (elem_bytes != 1) {
         int shift = 0;
         int t = elem_bytes;
@@ -1657,7 +1645,6 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
         if ((1 << shift) == elem_bytes) {
             bb->add_inst(RVSlli::create(offset, offset, RVImmediate::create(shift)));
         } else {
-            // 先加载立即数到寄存器，再相乘
             auto elem_reg = allocate_register();
             bb->add_inst(RVLi::create(elem_reg, RVImmediate::create(elem_bytes)));
             bb->add_inst(RVMul::create(offset, offset, elem_reg));
