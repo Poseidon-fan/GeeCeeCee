@@ -693,8 +693,11 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
 
     // 1. GEP
     if (std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
+        logger::INFO(ptr->to_string());
         // 递归解析指针
-        if (ptr2offset.find(ptr.get()) == ptr2offset.end() && value_to_operand.find(ptr.get()) == value_to_operand.end()) {
+        if (ptr2offset.find(ptr.get()) == ptr2offset.end() &&
+            value_to_operand.find(ptr.get()) == value_to_operand.end()) {
+            assert(false && "为什么??");
             if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
                 translate_gep(gep, bb);
             } else {
@@ -705,32 +708,47 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
             int offset = ptr2offset[ptr.get()];
             if (offset < 2048 && offset >= -2048) {
                 if (ptr->get_type()->is_pointer_ty()) {
-                    res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
-                    bb->add_inst(RVLw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
+                    auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
+                    if (ref_type->is_float_ty()) {
+                        res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
+                        bb->add_inst(RVFlw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
+                    } else {
+                        res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
+                        bb->add_inst(RVLw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
+                    }
                 } else {
-                    res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-                    bb->add_inst(RVFlw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
+                    assert(false && "不可能");
                 }
             } else {
                 auto assist_reg = allocate_register();
                 bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
                 bb->add_inst(RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg));
                 if (ptr->get_type()->is_pointer_ty()) {
-                    res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
-                    bb->add_inst(RVLw::create(res_reg, assist_reg, RVImmediate::create(0)));
+                    auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
+                    if (ref_type->is_float_ty()) {
+                        res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
+                        bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
+                    } else {
+                        res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
+                        bb->add_inst(RVLw::create(res_reg, assist_reg, RVImmediate::create(0)));
+                    }
                 } else {
-                    res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-                    bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
+                    assert(false && "不可能");
                 }
             }
         } else {
             auto base_reg = value_to_operand[ptr.get()];
             if (ptr->get_type()->is_pointer_ty()) {
-                res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
-                bb->add_inst(RVLw::create(res_reg, base_reg, RVImmediate::create(0)));
+                auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
+                if (ref_type->is_float_ty()) {
+                    res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
+                    bb->add_inst(RVFlw::create(res_reg, base_reg, RVImmediate::create(0)));
+                } else {
+                    res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
+                    bb->add_inst(RVLw::create(res_reg, base_reg, RVImmediate::create(0)));
+                }
             } else {
-                res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-                bb->add_inst(RVFlw::create(res_reg, base_reg, RVImmediate::create(0)));
+                assert(false && "不可能");
             }
         }
     }
@@ -741,12 +759,19 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
         auto label = RVLabel::create(label_name);
         auto assist_reg = allocate_register();
         bb->add_inst(RVLui::create(assist_reg, RVHi::create(label)));
-        if (ptr->get_type()->is_pointer_ty()) { //  && std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type()->is_integer_ty()
+        if (ptr->get_type()->is_pointer_ty()) {
+            auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
+            if (ref_type->is_float_ty()) {
+                res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
+                bb->add_inst(RVFlw::create(res_reg, assist_reg, RVLo::create(label)));
+            } else {
+                res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
+                bb->add_inst(RVLw::create(res_reg, assist_reg, RVLo::create(label)));
+            }
+        } else {
+            assert(false && "不可能");
             res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
             bb->add_inst(RVLw::create(res_reg, assist_reg, RVLo::create(label)));
-        } else {
-            res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-            bb->add_inst(RVFlw::create(res_reg, assist_reg, RVLo::create(label)));
         }
     }
     // 3. Alloca
@@ -755,38 +780,60 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
         if (current_function) offset = -current_function->get_alloca_inst_offset(alloca.get());
         if (offset < 2048 && offset >= -2048) {
             if (ptr->get_type()->is_pointer_ty()) {
+                auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
+                if (ref_type->is_float_ty()) {
+                    res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
+                    bb->add_inst(RVFlw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
+                } else {
+                    res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
+                    bb->add_inst(RVLw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
+                }
+            } else {
+                assert(false && "不可能");
                 res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
                 bb->add_inst(RVLw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
-            } else {
-                res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-                bb->add_inst(RVFlw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
             }
         } else {
             auto assist_reg = allocate_register();
             bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
             bb->add_inst(RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg));
             if (ptr->get_type()->is_pointer_ty()) {
+                auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
+                if (ref_type->is_float_ty()) {
+                    res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
+                    bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
+                } else {
+                    res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
+                    bb->add_inst(RVLw::create(res_reg, assist_reg, RVImmediate::create(0)));
+                }
+            } else {
+                assert(false && "不可能");
                 res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
                 bb->add_inst(RVLw::create(res_reg, assist_reg, RVImmediate::create(0)));
-            } else {
-                res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-                bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
             }
         }
     }
     // 4. Argument/Phi
     else if (std::dynamic_pointer_cast<ir::Argument>(ptr) || std::dynamic_pointer_cast<ir::Phi>(ptr)) {
         auto assist_reg = get_operand(bb, ptr);
-        if (ptr->get_type()->is_pointer_ty() && std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type()->is_float_ty()) {
-            res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-            bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
+        if (ptr->get_type()->is_pointer_ty()) {
+            auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
+            if (ref_type->is_float_ty()) {
+                res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
+                bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
+            } else {
+                res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
+                bb->add_inst(RVLw::create(res_reg, assist_reg, RVImmediate::create(0)));
+            }
         } else {
+            assert(false && "不可能");
             res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
             bb->add_inst(RVLw::create(res_reg, assist_reg, RVImmediate::create(0)));
         }
     }
     // 5. 其他
     else {
+        logger::INFO(ptr->to_string());
         assert(false && "[RVTranslator] 不支持的Load指针类型");
     }
     value_to_operand[load.get()] = res_reg;
@@ -801,6 +848,7 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
     auto ptr = operands[1];
     // 1. GEP
     if (std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
+        logger::INFO(ptr->to_string());
         if (ptr2offset.find(ptr.get()) == ptr2offset.end() && value_to_operand.find(ptr.get()) == value_to_operand.end()) {
             if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
                 translate_gep(gep, bb);
@@ -812,26 +860,44 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
             int offset = ptr2offset[ptr.get()];
             if (offset < 2048 && offset >= -2048) {
                 if (ptr->get_type()->is_pointer_ty()) {
-                    bb->add_inst(RVSw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
+                    auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
+                    if (ref_type->is_float_ty()) {
+                        bb->add_inst(RVFsw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
+                    } else {
+                        bb->add_inst(RVSw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
+                    }
                 } else {
-                    bb->add_inst(RVFsw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
+                    assert(false && "不可能");
+                    bb->add_inst(RVSw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
                 }
             } else {
                 auto assist_reg = allocate_register();
                 bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
                 bb->add_inst(RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg));
                 if (ptr->get_type()->is_pointer_ty()) {
-                    bb->add_inst(RVSw::create(assist_reg, value_op, RVImmediate::create(0)));
+                    auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
+                    if (ref_type->is_float_ty()) {
+                        bb->add_inst(RVFsw::create(assist_reg, value_op, RVImmediate::create(0)));
+                    } else {
+                        bb->add_inst(RVSw::create(assist_reg, value_op, RVImmediate::create(0)));
+                    }
                 } else {
-                    bb->add_inst(RVFsw::create(assist_reg, value_op, RVImmediate::create(0)));
+                    assert(false && "不可能");
+                    bb->add_inst(RVSw::create(assist_reg, value_op, RVImmediate::create(0)));
                 }
             }
         } else {
             auto base_reg = value_to_operand[ptr.get()];
             if (ptr->get_type()->is_pointer_ty()) {
-                bb->add_inst(RVSw::create(base_reg, value_op, RVImmediate::create(0)));
+                auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
+                if (ref_type->is_float_ty()) {
+                    bb->add_inst(RVFsw::create(base_reg, value_op, RVImmediate::create(0)));
+                } else {
+                    bb->add_inst(RVSw::create(base_reg, value_op, RVImmediate::create(0)));
+                }
             } else {
-                bb->add_inst(RVFsw::create(base_reg, value_op, RVImmediate::create(0)));
+                assert(false && "不可能");
+                bb->add_inst(RVSw::create(base_reg, value_op, RVImmediate::create(0)));
             }
         }
         return;
@@ -845,10 +911,17 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
         auto *assist_reg = allocate_register();
         auto *label = RVLabel::create(label_name);
         bb->add_inst(RVLui::create(assist_reg, RVHi::create(label)));
-        if (store->get_operands_ref().at(0)->get_type()->is_integer_ty()) {
-            bb->add_inst(RVSw::create(assist_reg, value_op, RVLo::create(label)));
+        auto addr_type = ptr->get_type();
+        if (addr_type->is_pointer_ty()) {
+            auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(addr_type)->get_reference_type();
+            if (ref_type->is_float_ty()) {
+                bb->add_inst(RVFsw::create(assist_reg, value_op, RVLo::create(label)));
+            } else {
+                bb->add_inst(RVSw::create(assist_reg, value_op, RVLo::create(label)));
+            }
         } else {
-            bb->add_inst(RVFsw::create(assist_reg, value_op, RVLo::create(label)));
+            assert(false && "不可能");
+            bb->add_inst(RVSw::create(assist_reg, value_op, RVLo::create(label)));
         }
         return;
     }
@@ -859,19 +932,34 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
             offset = -current_function->get_alloca_inst_offset(alloca.get());
         }
         if (offset < 2048 && offset >= -2048) {
-            if (store->get_operands_ref().at(0)->get_type()->is_integer_ty()) {
-                bb->add_inst(RVSw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
+            logger::INFO(store->addr());
+            auto addr_type = store->addr()->get_type();
+            if (addr_type->is_pointer_ty()) {
+                auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(addr_type)->get_reference_type();
+                if (ref_type->is_float_ty()) {
+                    bb->add_inst(RVFsw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
+                } else {
+                    bb->add_inst(RVSw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
+                }
             } else {
-                bb->add_inst(RVFsw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
+                assert(false && "不可能");
+                bb->add_inst(RVSw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
             }
         } else {
             auto *assist_reg = allocate_register();
             bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
             bb->add_inst(RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg));
-            if (store->get_operands_ref().at(0)->get_type()->is_integer_ty()) {
-                bb->add_inst(RVSw::create(assist_reg, value_op, RVImmediate::create(0)));
+            auto addr_type = store->addr()->get_type();
+            if (addr_type->is_pointer_ty()) {
+                auto ref_type = std::dynamic_pointer_cast<ir::PointerType>(addr_type)->get_reference_type();
+                if (ref_type->is_float_ty()) {
+                    bb->add_inst(RVFsw::create(assist_reg, value_op, RVImmediate::create(0)));
+                } else {
+                    bb->add_inst(RVSw::create(assist_reg, value_op, RVImmediate::create(0)));
+                }
             } else {
-                bb->add_inst(RVFsw::create(assist_reg, value_op, RVImmediate::create(0)));
+                assert(false && "不可能");
+                bb->add_inst(RVSw::create(assist_reg, value_op, RVImmediate::create(0)));
             }
         }
         return;
@@ -888,7 +976,7 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
                 bb->add_inst(RVSw::create(assist_reg, value_op, RVImmediate::create(0)));
             }
         } else {
-            logger::INFO("[RVTranslator] 未实现的Store指针类型");
+            assert(false && "不可能");
         }
         return;
     }
