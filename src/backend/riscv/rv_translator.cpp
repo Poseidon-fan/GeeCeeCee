@@ -1638,7 +1638,7 @@ void RVTranslator::translate_lib_functions() {
     std::string parallel_end_name = "@_sysy_stoptime";
     for (const auto &func : lib_funcs) {
         if (!func) continue;
-        logger::INFO(func->get_name());
+        // logger::INFO(func->get_name());
         // if (func->get_name() == parallel_start_name && Config::parallelOpen) {
         //     auto *parallel_start = rv_module->new_function(parallelStartName.substr(1));
         //     // 可在此调用 buildParallelBegin(parallelStart); // 如需特殊处理

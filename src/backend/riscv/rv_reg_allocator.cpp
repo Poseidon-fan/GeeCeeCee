@@ -59,7 +59,7 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
 
         // ---- 插入保护指令逻辑 ----
         if (func->get_name() != "@main") {
-            logger::INFO(func->get_name());
+            // logger::INFO(func->get_name());
             // 获取第一个基本块的指令 vector
             auto *first_block = func->get_blocks().front();
             auto &first_insts = const_cast<std::vector<RVInstruction*> &>(first_block->get_insts());
@@ -95,6 +95,9 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
 
             if (!spilled_nodes.empty()) {
                 // logger::INFO("Spilling ", spilled_nodes.size(), " nodes, rewriting program");
+                // for (auto *reg : spilled_nodes) {
+                //     logger::INFO(reg->to_string());
+                // }
                 rewrite_program(func);
                 has_tail_call = true;
             } else {
@@ -149,7 +152,7 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
 }
 
 void RVRegAllocator::initialize(RVFunction* func) {
-    logger::INFO(func->get_name() + "::initialize");
+    // logger::INFO(func->get_name() + "::initialize");
     // 先进行活跃信息分析，填充live_info_map
     func->liveness_analysis();
     for (auto &kv : live_info_map) {
@@ -209,7 +212,7 @@ void RVRegAllocator::initialize(RVFunction* func) {
 }
 
 void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::vector<RVInstruction*> &tail_nodes, RVFunction* func) {
-    logger::INFO("RVRegAllocator::gen_protection_move");
+    // logger::INFO("RVRegAllocator::gen_protection_move");
     // 需要保护的寄存器列表：s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11
     std::vector<int> protected_regs = {8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27};
     for (int index : protected_regs) {
@@ -217,28 +220,34 @@ void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::ve
             // 整数寄存器保护
             auto *phy_reg = reg_info::get_cpu_reg(index);
             auto *vir_reg = RVVirReg::create(func->get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, func);
-            insert_instruction_before(head_inst, RVMv::create(vir_reg, phy_reg));
-            update_graph_use(head_inst);
+            // logger::INFO(vir_reg->to_string());
+            auto *mv_inst = RVMv::create(vir_reg, phy_reg);
+            insert_instruction_before(head_inst, mv_inst);
+            update_graph_use(mv_inst);
             for (auto *jr_inst : tail_nodes) {
-                insert_instruction_before(jr_inst, RVMv::create(phy_reg, vir_reg));
-                update_graph_use(jr_inst);
+                auto *mv_inst2 = RVMv::create(phy_reg, vir_reg);
+                insert_instruction_before(jr_inst, mv_inst2);
+                update_graph_use(mv_inst2);
             }
         } else {
             // 浮点寄存器保护
             auto *phy_reg = reg_info::get_fpu_reg(index);
             auto *vir_reg = RVVirReg::create(func->get_next_vreg_index(), RVVirReg::RegType::FLOAT_TYPE, func);
-            insert_instruction_before(head_inst, RVFmv_s::create(vir_reg, phy_reg));
-            update_graph_use(head_inst);
+            // logger::INFO(vir_reg->to_string());
+            auto *fmv_inst = RVFmv_s::create(vir_reg, phy_reg);
+            insert_instruction_before(head_inst, fmv_inst);
+            update_graph_use(fmv_inst);
             for (auto *jr_inst : tail_nodes) {
-                insert_instruction_before(jr_inst, RVFmv_s::create(phy_reg, vir_reg));
-                update_graph_use(jr_inst);
+                auto *fmv_inst2 = RVFmv_s::create(phy_reg, vir_reg);
+                insert_instruction_before(jr_inst, fmv_inst2);
+                update_graph_use(fmv_inst2);
             }
         }
     }
 }
 
 void RVRegAllocator::build_graph(RVFunction* func) {
-    logger::INFO(func->get_name() + "::Building graph");
+    // logger::INFO(func->get_name() + "::Building graph");
     // 遍历所有基本块
     for (auto *block : func->get_blocks()) {
         // 获取该块的 live_out
@@ -328,7 +337,7 @@ void RVRegAllocator::build_graph(RVFunction* func) {
 }
 
 void RVRegAllocator::make_worklist(const RVFunction * func) {
-    logger::INFO(func->get_name() + "::make_worklist");
+    // logger::INFO(func->get_name() + "::make_worklist");
     // 首先处理 move 指令，检查源和目标是否冲突
     for (auto *const block : func->get_blocks()) {
         const auto &insts = block->get_insts();
@@ -377,16 +386,16 @@ void RVRegAllocator::main_loop() {
     while (!simplify_worklist.empty() || !worklist_moves.empty() || !freeze_worklist.empty() ||
            !spill_worklist.empty()) {
         if (!simplify_worklist.empty()) {
-            logger::INFO("simplify_worklist");
+            // logger::INFO("simplify_worklist");
             simplify();
         } else if (!worklist_moves.empty()) {
-            logger::INFO("worklist_moves");
+            // logger::INFO("worklist_moves");
             coalesce();
         } else if (!freeze_worklist.empty()) {
-            logger::INFO("freeze_worklist");
+            // logger::INFO("freeze_worklist");
             freeze();
         } else if (!spill_worklist.empty()) {
-            logger::INFO("spill_worklist");
+            // logger::INFO("spill_worklist");
             select_spill();
         }
     }
@@ -492,7 +501,7 @@ void RVRegAllocator::assign_color() {
         for (auto *w : adj_list[n]) {
             auto *alias_w = get_alias(w);
             if (alias_w->is_precolored() || colored_nodes.find(alias_w) != colored_nodes.end()) {
-                ok_colors.erase(color[alias_w]);
+                ok_colors.remove(color[alias_w]);
             }
         }
 
@@ -806,17 +815,17 @@ double RVRegAllocator::get_prio_for_spill(RVReg* r) {
     return 1.0;  // 简单实现，后续可优化
 }
 
-LinkedHashSet<int> RVRegAllocator::init_ok_colors() const {
-    LinkedHashSet<int> ok_colors;
+std::list<int> RVRegAllocator::init_ok_colors() const {
+    std::list<int> ok_colors;
     if (phase == Phase::INT) {
         // 整数寄存器: 5-31 (跳过zero,ra,sp,gp,tp)
         for (int i = 5; i <= 31; i++) {
-            ok_colors.insert(i);
+            ok_colors.push_back(i);
         }
     } else {
         // 浮点寄存器: 0-31
         for (int i = 0; i <= 31; i++) {
-            ok_colors.insert(i);
+            ok_colors.push_back(i);
         }
     }
 

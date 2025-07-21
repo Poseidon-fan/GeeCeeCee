@@ -25,6 +25,8 @@ RVBasicBlock* RVFunction::new_block(const std::string &name) {
 }
 
 std::string RVFunction::to_string() const {
+    // 避免输出空的库函数导致错误
+    if (blocks.empty()) return "";
     std::string ret;
     
     // Remove @ symbol from function name for assembly output
@@ -36,18 +38,6 @@ std::string RVFunction::to_string() const {
     ret += ".align\t1\n";
     ret += ".globl " + asm_name + "\n";
     ret += asm_name + ":\n";
-
-    // // Prologue
-    // auto sp = reg_info::get_sp();
-    // auto ra = reg_info::get_ra();
-    // // 16-byte alignment - 使用总栈帧大小（包括溢出寄存器空间）
-    // int real_stack_size = (get_stack_size() + 15) / 16 * 16;
-    // real_stack_size += 4; // 给ra分配!!!
-    // if (real_stack_size > 0) {
-    //     ret += "\taddi\tsp, sp, " + std::to_string(-real_stack_size) + "\n";
-    //     // save return address
-    //     ret += "\tsw\tra, " + std::to_string(real_stack_size - 4) + "(sp)\n";
-    // }
 
     for (const auto &block : blocks) {
         ret += block->to_string();

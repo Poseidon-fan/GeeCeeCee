@@ -76,7 +76,7 @@ private:
     void combine(RVReg *u, RVReg *v);
     void freeze_moves(RVReg *u);
     double get_prio_for_spill(RVReg *r);
-    LinkedHashSet<int> init_ok_colors() const;
+    std::list<int> init_ok_colors() const;
     void enable_moves(const OperandSet &nodes);
     std::vector<RVPhyReg*> get_call_defs() const;
 
