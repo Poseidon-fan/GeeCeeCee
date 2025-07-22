@@ -4,6 +4,7 @@
 // This file contains the support structures for the optimization passes.
 
 #include <algorithm>
+#include <iostream>
 #include <memory>
 #include <optional>
 #include <unordered_set>

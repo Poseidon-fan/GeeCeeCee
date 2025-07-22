@@ -27,6 +27,11 @@ void redirect(std::shared_ptr<ir::BasicBlock> from,
               std::shared_ptr<ir::BasicBlock> ori_target,
               std::shared_ptr<ir::BasicBlock> new_target);
 std::vector<std::shared_ptr<ir::Phi>> get_phis(std::shared_ptr<ir::BasicBlock> block);
+std::shared_ptr<ir::Value> get_phi_value(std::shared_ptr<ir::Phi> phi, std::shared_ptr<ir::BasicBlock> block);
+void jump(std::shared_ptr<ir::BasicBlock> from, std::shared_ptr<ir::BasicBlock> to);
+std::shared_ptr<ir::BasicBlock> split_block_predcessors(std::shared_ptr<ir::BasicBlock> block,
+                                                        std::unordered_set<std::shared_ptr<ir::BasicBlock>> &preds,
+                                                        std::shared_ptr<ir::BasicBlock> trampoline = nullptr);
 }  // namespace opt::util
 
 #endif  // GEECEECEE_OPT_OPT_UTIL_HPP

@@ -13,6 +13,7 @@
 #include "ir/module.hpp"
 #include "ir/value.hpp"
 #include "log.hpp"
+#include "util.hpp"
 
 namespace opt::util {
 void remove_all_operands(std::shared_ptr<ir::User> user) {
@@ -230,6 +231,13 @@ void redirect(std::shared_ptr<ir::BasicBlock> from,
     new_target->opt_info.predecessors.push_back(from);
 }
 
+void jump(std::shared_ptr<ir::BasicBlock> from, std::shared_ptr<ir::BasicBlock> to) {
+    auto br = ir::Br::create(from, to, gen_local_var_name());
+    from->add_instructions({br});
+    from->opt_info.successors.push_back(to);
+    to->opt_info.predecessors.push_back(from);
+}
+
 std::vector<std::shared_ptr<ir::Phi>> get_phis(std::shared_ptr<ir::BasicBlock> block) {
     std::vector<std::shared_ptr<ir::Phi>> phis;
     for (const auto &instruction : block->get_instructions_ref()) {
@@ -239,6 +247,46 @@ std::vector<std::shared_ptr<ir::Phi>> get_phis(std::shared_ptr<ir::BasicBlock> b
             break;
     }
     return phis;
+}
+
+std::shared_ptr<ir::Value> get_phi_value(std::shared_ptr<ir::Phi> phi, std::shared_ptr<ir::BasicBlock> block) {
+    for (size_t i = 0; i < phi->get_operands_ref().size(); i += 2) {
+        if (phi->get_operands_ref()[i + 1] == block) {
+            return phi->get_operands_ref()[i];
+        }
+    }
+    logger::ERROR("[opt::util::get_phi_value] phi block not found");
+    __builtin_unreachable();
+}
+
+std::shared_ptr<ir::BasicBlock> split_block_predcessors(std::shared_ptr<ir::BasicBlock> block,
+                                                        std::unordered_set<std::shared_ptr<ir::BasicBlock>> &preds,
+                                                        std::shared_ptr<ir::BasicBlock> trampoline) {
+    auto function = block->get_parent_func().lock();
+    if (!trampoline) {
+        trampoline = std::make_shared<ir::BasicBlock>(function, gen_block_name());
+        function->add_basic_blocks({trampoline});
+    }
+
+    // redirect all predecessors to the new block
+    for (const auto &pred : preds) {
+        redirect(pred, block, trampoline);
+    }
+    // forward phis
+    for (const auto &phi : get_phis(block)) {
+        std::vector<std::shared_ptr<ir::Value>> phi_values;
+        std::vector<std::shared_ptr<ir::BasicBlock>> phi_blocks;
+        for (const auto &pred : preds) {
+            phi_blocks.push_back(pred);
+            phi_values.push_back(util::get_phi_value(phi, pred));
+            util::remove_phi_block(phi, pred);
+        }
+        auto new_phi = ir::Phi::create(trampoline, phi_values, phi_blocks, phi->get_type(), gen_local_var_name());
+        trampoline->add_instructions({new_phi});
+        add_incoming(phi, trampoline, new_phi);
+    }
+    jump(trampoline, block);
+    return trampoline;
 }
 
 }  // namespace opt::util
