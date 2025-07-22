@@ -110,15 +110,15 @@ void RVFunction::liveness_analysis() {
             auto &block = *it;
             // logger::INFO(block->get_name() + "::++it");
             auto &old_info = block->get_live_info();
-            LinkedHashSet<RVReg*> new_live_out;
+            std::unordered_set<RVReg*> new_live_out;
             for (const auto &succ : block->get_succs()) {
-                // logger::INFO(block->get_name() + "::block->get_succs()");
+                // logger::INFO(succ->get_name() + "::block->get_succs()");
                 for (const auto &reg : succ->get_live_info().live_in) {
                     new_live_out.insert(reg);
                 }
             }
 
-            LinkedHashSet<RVReg*> new_live_in;
+            std::unordered_set<RVReg*> new_live_in;
             for (auto *reg : new_live_out) {
                 new_live_in.insert(reg);
             }
@@ -129,6 +129,20 @@ void RVFunction::liveness_analysis() {
                 new_live_in.insert(reg);
             }
             if (old_info.live_out != new_live_out) {
+                // // 打印 old_info.live_out
+                // std::cout << "[DEBUG] " << block->get_name() << " old live_out: {";
+                // for (auto *reg : old_info.live_out) {
+                //     std::cout << reg->to_string() << ", "; // 或者 reg->id, 视你的实现而定
+                // }
+                // std::cout << "}" << std::endl;
+                //
+                // // 打印 new_live_out
+                // std::cout << "[DEBUG] " << block->get_name() << " new live_out: {";
+                // for (auto *reg : new_live_out) {
+                //     std::cout << reg->to_string() << ", ";
+                // }
+                // std::cout << "}" << std::endl;
+
                 old_info.live_out = new_live_out;
                 changed = true;
             }

@@ -45,7 +45,7 @@ void RVRegAllocator::allocate(RVModule &module) {
 }
 
 void RVRegAllocator::allocate_function(RVFunction* func) {
-    // logger::INFO(func->get_name() + "::allocate_function");
+    logger::INFO(func->get_name() + "::allocate_function");
     current_function = func;
     phase = Phase::NONE;
     while (true) {
@@ -59,7 +59,7 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
 
         // ---- 插入保护指令逻辑 ----
         if (func->get_name() != "@main") {
-            // logger::INFO(func->get_name());
+            logger::INFO(func->get_name());
             // 获取第一个基本块的指令 vector
             auto *first_block = func->get_blocks().front();
             auto &first_insts = const_cast<std::vector<RVInstruction*> &>(first_block->get_insts());
@@ -152,7 +152,7 @@ void RVRegAllocator::allocate_function(RVFunction* func) {
 }
 
 void RVRegAllocator::initialize(RVFunction* func) {
-    // logger::INFO(func->get_name() + "::initialize");
+    logger::INFO(func->get_name() + "::initialize");
     // 先进行活跃信息分析，填充live_info_map
     func->liveness_analysis();
     for (auto &kv : live_info_map) {
@@ -212,7 +212,7 @@ void RVRegAllocator::initialize(RVFunction* func) {
 }
 
 void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::vector<RVInstruction*> &tail_nodes, RVFunction* func) {
-    // logger::INFO("RVRegAllocator::gen_protection_move");
+    logger::INFO("RVRegAllocator::gen_protection_move");
     // 需要保护的寄存器列表：s0, s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11
     std::vector<int> protected_regs = {8, 9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27};
     for (int index : protected_regs) {
@@ -247,7 +247,7 @@ void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::ve
 }
 
 void RVRegAllocator::build_graph(RVFunction* func) {
-    // logger::INFO(func->get_name() + "::Building graph");
+    logger::INFO(func->get_name() + "::Building graph");
     // 遍历所有基本块
     for (auto *block : func->get_blocks()) {
         // 获取该块的 live_out
@@ -337,7 +337,7 @@ void RVRegAllocator::build_graph(RVFunction* func) {
 }
 
 void RVRegAllocator::make_worklist(const RVFunction * func) {
-    // logger::INFO(func->get_name() + "::make_worklist");
+    logger::INFO(func->get_name() + "::make_worklist");
     // 首先处理 move 指令，检查源和目标是否冲突
     for (auto *const block : func->get_blocks()) {
         const auto &insts = block->get_insts();

@@ -1577,18 +1577,18 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
     // 获取数组类型信息
     auto type = gep->base_ptr()->get_type();
     if (type->is_pointer_ty()) {
-        logger::INFO(gep->to_string());
+        // logger::INFO(gep->to_string());
         type = std::dynamic_pointer_cast<ir::PointerType>(type)->get_reference_type();
-        logger::INFO(type->to_string());
+        // logger::INFO(type->to_string());
     }
     // 收集所有维度的信息（从外到内）
     std::vector<int> dim_sizes;
     auto current_type = type;
     while (current_type && current_type->is_array_ty()) {
-        logger::INFO("current_type: ", current_type->to_string());
+        // logger::INFO("current_type: ", current_type->to_string());
         auto arr_ty = std::dynamic_pointer_cast<ir::ArrayType>(current_type);
         dim_sizes.push_back(arr_ty->get_size());
-        logger::INFO(arr_ty->get_size());
+        // logger::INFO(arr_ty->get_size());
         current_type = arr_ty->get_element_type();
     }
     // 元素类型的字节数
@@ -1597,7 +1597,7 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
     std::vector<int> strides(dim_sizes.size() + 1, 1);
     for (int i = dim_sizes.size() - 1; i >= 0; --i) {
         strides[i] = strides[i + 1] * dim_sizes[i];
-        logger::INFO(strides[i]);
+        // logger::INFO(strides[i]);
     }
     // 计算偏移
     RVVirReg* offset = nullptr;

@@ -118,7 +118,7 @@ private:
     LinkedHashMap<RVReg*, RVReg*> alias;
 
     // 活跃信息映射
-    LinkedHashMap<RVBasicBlock*, BlockLiveInfo*> live_info_map;
+    std::unordered_map<RVBasicBlock*, BlockLiveInfo*> live_info_map;
     // ... 其它辅助成员 ...
 };
 
