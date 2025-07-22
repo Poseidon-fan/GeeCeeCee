@@ -1699,13 +1699,22 @@ void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicB
     const int size = memset->get_size();       // 字节数
     const int val = memset->get_val();         // 只考虑val=0
     if (val != 0) {
-        fprintf(stderr, "[RVTranslator] 只支持memset为0的情况\n");
+        assert(false && "只支持memset为0的情况");
         return;
     }
     // 生成循环，每4字节清零
     for (int offset = 0; offset < size; offset += 4) {
-        auto off_imm = RVImmediate::create(offset);
-        bb->add_inst(RVSw::create(base, reg_info::get_zero(), off_imm));
+        if (offset < 2048 && offset >= -2048) {
+            // 偏移量在合法范围内，直接使用立即数
+            auto off_imm = RVImmediate::create(offset);
+            bb->add_inst(RVSw::create(base, reg_info::get_zero(), off_imm));
+        } else {
+            // 偏移量超出范围，使用辅助寄存器
+            auto assist_reg = allocate_register();
+            bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
+            bb->add_inst(RVAdd::create(assist_reg, base, assist_reg));
+            bb->add_inst(RVSw::create(assist_reg, reg_info::get_zero(), RVImmediate::create(0)));
+        }
     }
 }
 
