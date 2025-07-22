@@ -1,6 +1,7 @@
 #ifndef GEECEECEE_LIB_HPP
 #define GEECEECEE_LIB_HPP
 
+#include <cassert>
 #include <fstream>
 #include <iostream>
 #include <sstream>
@@ -46,29 +47,44 @@ inline int run(const Config &config) {
         file << module->to_string();
     }
 
-    // opt::pass::RemoveUnreachableInstructions().run(module);
-    // opt::pass::ControlFlowGraphAnalyzation().run(module);
-    // opt::pass::RemoveUnreachableBasicBlocks().run(module);
-    // opt::pass::DominanceAnalyzation().run(module);
-    // opt::pass::ConstFold().run(module);
-    // opt::pass::GlobalScalarLocalization().run(module);
-    // opt::pass::Mem2Reg().run(module);
-    // opt::pass::CallGraphAnalyzation().run(module);
-    // opt::pass::PureFunctionAnalysis().run(module);
-    // opt::pass::SideEffectAnalyzation().run(module);
-    // opt::pass::DeadCodeElimination().run(module);
-    // opt::pass::FunctionInlining().run(module);
-    // opt::pass::ConstArrayFold().run(module);
-    // opt::pass::ConstFold().run(module);
-    // opt::pass::TailRecursionElimination().run(module);
-    // opt::pass::SparseConditionalConstantPropagation().run(module);
-    //
-    // opt::pass::RemoveUnreachableInstructions().run(module);
+    opt::pass::RemoveUnreachableInstructions().run(module);
     opt::pass::ControlFlowGraphAnalyzation().run(module);
-    // opt::pass::RemoveUnreachableBasicBlocks().run(module);
-    // opt::pass::DominanceAnalyzation().run(module);
-    // opt::pass::LoopAnalyzation().run(module);
-    // opt::pass::LoopSimplification().run(module);
+    opt::pass::RemoveUnreachableBasicBlocks().run(module);
+    opt::pass::DominanceAnalyzation().run(module);
+    opt::pass::ConstFold().run(module);
+    opt::pass::GlobalScalarLocalization().run(module);
+    opt::pass::Mem2Reg().run(module);
+    opt::pass::CallGraphAnalyzation().run(module);
+    opt::pass::PureFunctionAnalysis().run(module);
+    opt::pass::SideEffectAnalyzation().run(module);
+    opt::pass::DeadCodeElimination().run(module);
+    opt::pass::FunctionInlining().run(module);
+    opt::pass::ConstArrayFold().run(module);
+    opt::pass::ConstFold().run(module);
+    opt::pass::TailRecursionElimination().run(module);
+    opt::pass::SparseConditionalConstantPropagation().run(module);
+
+    opt::pass::RemoveUnreachableInstructions().run(module);
+    opt::pass::ControlFlowGraphAnalyzation().run(module);
+    opt::pass::RemoveUnreachableBasicBlocks().run(module);
+    opt::pass::DominanceAnalyzation().run(module);
+    opt::pass::LoopAnalyzation().run(module);
+    opt::pass::LoopSimplification().run(module);
+    opt::pass::LoopAnalyzation().run(module);
+
+    // Simplified loop check
+    // for (const auto &fun_ptr : module->get_functions_ref()) {
+    //     auto &fun = *fun_ptr;
+    //     for (const auto &loop_ptr : fun.opt_info.loop_forest) {
+    //         auto &loop = *loop_ptr;
+    //         assert(loop.pre_header != nullptr);
+    //         assert(loop.enterings.size() == 1);
+    //         assert(loop.latches.size() == 1);
+    //         for (auto &exit : loop.exits) {
+    //             assert(loop.header->opt_info.dominates(exit));
+    //         }
+    //     }
+    // }
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
