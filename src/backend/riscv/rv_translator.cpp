@@ -848,7 +848,7 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
     auto ptr = operands[1];
     // 1. GEP
     if (std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
-        logger::INFO(ptr->to_string());
+        // logger::INFO(ptr->to_string());
         if (ptr2offset.find(ptr.get()) == ptr2offset.end() && value_to_operand.find(ptr.get()) == value_to_operand.end()) {
             if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
                 translate_gep(gep, bb);
@@ -1693,29 +1693,30 @@ void RVTranslator::translate_conversion(std::shared_ptr<ir::Instruction> inst, R
 }
 
 void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicBlock::Ptr bb) {
+    // 获取参数
     auto &operands = memset->get_operands_ref();
-    // 只考虑局部变量（栈上分配）
-    auto base = get_operand(bb, operands[0]);  // 地址
-    const int size = memset->get_size();       // 字节数
-    const int val = memset->get_val();         // 只考虑val=0
-    if (val != 0) {
-        assert(false && "只支持memset为0的情况");
-        return;
-    }
-    // 生成循环，每4字节清零
-    for (int offset = 0; offset < size; offset += 4) {
-        if (offset < 2048 && offset >= -2048) {
-            // 偏移量在合法范围内，直接使用立即数
-            auto off_imm = RVImmediate::create(offset);
-            bb->add_inst(RVSw::create(base, reg_info::get_zero(), off_imm));
-        } else {
-            // 偏移量超出范围，使用辅助寄存器
-            auto assist_reg = allocate_register();
-            bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
-            bb->add_inst(RVAdd::create(assist_reg, base, assist_reg));
-            bb->add_inst(RVSw::create(assist_reg, reg_info::get_zero(), RVImmediate::create(0)));
-        }
-    }
+    // base地址
+    auto base = get_operand(bb, operands[0]);
+    // val和size直接从memset对象获取
+    int val = memset->get_val();
+    int size = memset->get_size();
+
+    // a0: 起始地址
+    bb->add_inst(RVMv::create(reg_info::get_arg_reg(0), base));
+    // a1: 值
+    bb->add_inst(RVLi::create(reg_info::get_arg_reg(1), RVImmediate::create(val)));
+    // a2: 长度
+    bb->add_inst(RVLi::create(reg_info::get_arg_reg(2), RVImmediate::create(size)));
+
+    // 使用RVStackFixer动态适配当前函数的栈帧
+    auto *reg_up = reg_info::get_cpu_reg(9); // x9
+    bb->add_inst(RVLi::create(reg_up, RVStackFixer::create(current_function, 0)));
+    bb->add_inst(RVSub::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
+    // 调用memset
+    auto *jal_inst = RVJal::create(reg_info::get_ra(), RVLabel::create("memset"));
+    bb->add_inst(jal_inst);
+    // 恢复sp
+    bb->add_inst(RVAdd::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
 }
 
 void RVTranslator::translate_lib_functions() {
