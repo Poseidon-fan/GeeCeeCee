@@ -68,16 +68,18 @@ std::string RVModule::emit() const {
     
     // 再输出其他函数
     for (const auto &[name, func] : functions) {
-        if (name != "@main") {
+        if (name != "@main" && !func->get_blocks().empty()) {
             output += func->to_string();
             output += "\n";
         }
     }
 
+
+
     // 生成浮点常量数据段
+    output += ".section .srodata.cst4,\"aM\",@progbits,4\n";
+    output += "    .align 2\n";
     if (!float_constants.empty()) {
-        output += ".section .srodata.cst4,\"aM\",@progbits,4\n";
-        output += "    .align 2\n";
         int idx = 0;
         for (const auto &[val, f_const] : float_constants) {
             output += "float" + std::to_string(idx++) + ":\n";

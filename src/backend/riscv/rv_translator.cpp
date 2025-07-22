@@ -4,7 +4,6 @@
 #include "rv_instruction.hpp"
 #include "rv_reg_info.hpp"
 #include <map>
-#include "linked_hash_map.hpp"
 #include "log.hpp"
 #include "../../ir/value.hpp"
 #include "../../config.hpp"
@@ -85,7 +84,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     }
 
     // 记录 IR BasicBlock* 到 RVBasicBlock::Ptr 的映射
-    LinkedHashMap<ir::BasicBlock*, RVBasicBlock::Ptr> bb_to_rvbb;
+    std::unordered_map<ir::BasicBlock*, RVBasicBlock::Ptr> bb_to_rvbb;
     // 先创建所有 RVBasicBlock 并记录映射
     for (auto &ir_bb : ir_func->get_basic_blocks()) {
         auto label = get_label_name(ir_bb);
@@ -134,6 +133,13 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     }
 
     // --- 插入 sext.w 符号扩展指令 ---
+    // 1. 建立RVVirReg*到IR Value*的反向映射
+    std::unordered_map<RVVirReg*, ir::Value*> reg2irvalue;
+    for (const auto& kv : value_to_operand) {
+        if (auto vreg = dynamic_cast<RVVirReg*>(kv.second)) {
+            reg2irvalue[vreg] = kv.first;
+        }
+    }
     for (auto &ir_bb : ir_func->get_basic_blocks()) {
         auto rv_bb = bb_to_rvbb[ir_bb.get()];
         auto &insts = rv_bb->get_insts();
@@ -144,6 +150,20 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
             if (ins->get_type() != RVInstType::LW) continue;
             auto *def_reg = ins->get_def();
             if (!def_reg) continue;
+            // 只处理虚拟寄存器
+            auto *vreg = dynamic_cast<RVVirReg*>(def_reg);
+            if (!vreg) continue;
+            // 判断是否为指针类型
+            bool is_pointer = false;
+            auto it = reg2irvalue.find(vreg);
+            if (it != reg2irvalue.end()) {
+                ir::Value* ir_val = it->second;
+                // 只对IR指令和变量做类型判断
+                if (ir_val && ir_val->get_type() && ir_val->get_type()->is_pointer_ty()) {
+                    is_pointer = true;
+                }
+            }
+            if (is_pointer) continue; // 跳过指针类型
             bool need_sext = false;
             for (auto *user : def_reg->get_graph_uses()) {
                 // 只考虑 RVInstruction 类型
@@ -155,7 +175,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
                 }
             }
             if (need_sext) {
-                sext_insert_points.emplace_back(i, static_cast<RVVirReg*>(def_reg));
+                sext_insert_points.emplace_back(i, vreg);
             }
         }
         // 倒序插入，避免下标混乱
@@ -693,7 +713,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
 
     // 1. GEP
     if (std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
-        logger::INFO(ptr->to_string());
+        // logger::INFO(ptr->to_string());
         // 递归解析指针
         if (ptr2offset.find(ptr.get()) == ptr2offset.end() &&
             value_to_operand.find(ptr.get()) == value_to_operand.end()) {
@@ -994,7 +1014,7 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
             auto label_name = f_const->getName();
             auto *assist_reg = allocate_register();
             bb->add_inst(RVLui::create(assist_reg, RVHi::create(RVLabel::create(label_name))));
-            bb->add_inst(RVFlw::create(reg_info::get_float_arg_reg(0), RVLo::create(RVLabel::create(label_name)), assist_reg));
+            bb->add_inst(RVFlw::create(reg_info::get_float_arg_reg(0), assist_reg, RVLo::create(RVLabel::create(label_name))));
         } else {
             auto return_val = get_operand(bb, ret_val);
             if (ret_val->get_type()->is_integer_ty()) {
@@ -1473,7 +1493,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     auto *reg1 = allocate_register();
                     bb->add_inst(RVLui::create(reg1, RVHi::create(RVLabel::create(label_name))));
                     auto *reg2 = reg_info::get_float_arg_reg(float_cur);
-                    bb->add_inst(RVFlw::create(reg2, RVLo::create(RVLabel::create(label_name)), reg1));
+                    bb->add_inst(RVFlw::create(reg2, reg1, RVLo::create(RVLabel::create(label_name))));
                     jal_inst->add_call_used_reg(reg2);
                 } else if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(arg)) {
                     assert(false && "不支持将int常量作为float参数");
@@ -1492,11 +1512,11 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     auto *reg1 = allocate_register();
                     bb->add_inst(RVLui::create(reg1, RVHi::create(RVLabel::create(label_name))));
                     auto *reg2 = reg_info::get_float_arg_reg(float_cur);
-                    bb->add_inst(RVFlw::create(reg2, RVLo::create(RVLabel::create(label_name)), reg1));
+                    bb->add_inst(RVFlw::create(reg2, reg1, RVLo::create(RVLabel::create(label_name))));
                     auto *reg = allocate_register();
                     bb->add_inst(RVLi::create(reg, RVStackFixer::create(current_function, offset)));
                     bb->add_inst(RVSub::create(reg, reg_info::get_sp(), reg));
-                    bb->add_inst(RVFsd::create(reg2, RVImmediate::create(0), reg));
+                    bb->add_inst(RVFsd::create(reg, reg2, RVImmediate::create(0)));
                 } else if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(arg)) {
                     assert(false && "不支持将int常量作为float参数");
                 } else {
@@ -1504,7 +1524,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     auto *off_reg = allocate_register();
                     bb->add_inst(RVLi::create(off_reg, RVStackFixer::create(current_function, offset)));
                     bb->add_inst(RVSub::create(off_reg, reg_info::get_sp(), off_reg));
-                    bb->add_inst(RVFsd::create(off_reg, RVImmediate::create(0), reg));
+                    bb->add_inst(RVFsd::create(off_reg, reg, RVImmediate::create(0)));
                 }
             }
             float_cur++;
@@ -1633,7 +1653,7 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
     }
     if (!offset) {
         offset = allocate_register();
-        bb->add_inst(RVMv::create(offset, reg_info::get_zero()));
+        bb->add_inst(RVLi::create(offset, RVImmediate::create(0)));
     }
     if (elem_bytes != 1) {
         int shift = 0;

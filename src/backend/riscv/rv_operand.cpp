@@ -23,7 +23,7 @@ void RVOperand::remove_graph_use(RVInstruction *inst) {
     graph_uses.erase(inst);
 }
 
-const LinkedHashSet<RVInstruction *> &RVOperand::get_graph_uses() const { return graph_uses; }
+const std::unordered_set<RVInstruction *> &RVOperand::get_graph_uses() const { return graph_uses; }
 
 RVOperand::~RVOperand() {
     graph_uses.clear();

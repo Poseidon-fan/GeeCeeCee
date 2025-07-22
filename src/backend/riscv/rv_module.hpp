@@ -3,12 +3,20 @@
 
 #pragma once
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "rv_const_float.hpp"
 #include "rv_function.hpp"
 #include "rv_global_var.hpp"
+
+namespace backend { namespace riscv { class RVReg; } }
+
+template <>
+struct std::hash<std::pair<backend::riscv::RVReg *, backend::riscv::RVReg *>> {
+    std::size_t operator()(const std::pair<backend::riscv::RVReg *, backend::riscv::RVReg *> &p) const noexcept {
+        return std::hash<backend::riscv::RVReg *>()(p.first) ^ (std::hash<backend::riscv::RVReg *>()(p.second) << 1);
+    }
+};
 
 namespace backend::riscv {
 

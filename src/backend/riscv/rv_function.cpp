@@ -1,14 +1,11 @@
 #include "rv_function.hpp"
 
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include <iostream>
 
 #include "rv_basic_block.hpp"
 #include "rv_instruction.hpp"
 #include "rv_operand.hpp"
-#include "rv_reg_info.hpp"
 #include "log.hpp"
 
 namespace backend::riscv {
@@ -56,10 +53,12 @@ void RVFunction::alloc_stack(ir::Alloca* alloca) {
             auto arr_ty = std::dynamic_pointer_cast<ir::ArrayType>(ref_ty);
             size = arr_ty->bits_num() / 8;
         } else {
-            size = 4;
+            size = 8;
         }
     } else if (alloca_ty->is_integer_ty() || alloca_ty->is_float_ty()) {
         size = 4;
+    } else {
+        assert(false && "不可能");
     }
     stack_size += size;
     alloca_inst_offset_map[alloca] = stack_size;

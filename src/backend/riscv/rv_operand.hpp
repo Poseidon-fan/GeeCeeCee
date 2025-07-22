@@ -8,8 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "linked_hash_map.hpp"
-
 namespace backend::riscv {
 
 class RVInstruction;  // 前向声明
@@ -28,11 +26,11 @@ public:
     // Def-Use chain management
     virtual void add_graph_use(RVInstruction *inst);
     virtual void remove_graph_use(RVInstruction *inst);
-    virtual const LinkedHashSet<RVInstruction *> &get_graph_uses() const;
+    virtual const std::unordered_set<RVInstruction *> &get_graph_uses() const;
     virtual void clear_uses() { graph_uses.clear(); }
 
 protected:
-    LinkedHashSet<RVInstruction *> graph_uses;  // Track which instructions use this operand
+    std::unordered_set<RVInstruction *> graph_uses;  // Track which instructions use this operand
 };
 
 class RVReg : public RVOperand {

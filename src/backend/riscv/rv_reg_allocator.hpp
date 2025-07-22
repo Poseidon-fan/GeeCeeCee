@@ -2,19 +2,12 @@
 #define GEECEECEE_RV_REG_ALLOCATOR_HPP
 
 #include <algorithm>
-#include <cassert>
-#include <functional>
 #include <list>
-#include <memory>
 #include <stack>
-#include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 #include "rv_module.hpp"
-#include "rv_reg_info.hpp"
 #include "rv_basic_block.hpp"
-#include "linked_hash_map.hpp"
 
 namespace backend::riscv {
 
@@ -27,10 +20,10 @@ public:
     ~RVRegAllocator();
 
     // 关键数据结构
-    using OperandSet = LinkedHashSet<RVReg*>;
-    using OperandMap = LinkedHashMap<RVReg*, OperandSet>;
-    using RegSet = LinkedHashSet<RVPhyReg*>;
-    using RegMap = LinkedHashMap<RVPhyReg*, RegSet>;
+    using OperandSet = std::unordered_set<RVReg*>;
+    using OperandMap = std::unordered_map<RVReg*, OperandSet>;
+    using RegSet = std::unordered_set<RVPhyReg*>;
+    using RegMap = std::unordered_map<RVPhyReg*, RegSet>;
 
 private:
     // 单个函数的分配主流程
@@ -65,7 +58,7 @@ private:
     // 辅助函数声明
     void decrement_degree(RVReg *m);
     bool move_related(RVReg *n);
-    LinkedHashSet<RVInstruction*> node_moves(RVReg *n);
+    std::unordered_set<RVInstruction*> node_moves(RVReg *n);
     OperandSet adjacent(RVReg *n);
 
     // 新增辅助函数声明
@@ -90,19 +83,12 @@ private:
     OperandSet spilled_nodes, coalesced_nodes, colored_nodes;
     std::stack<RVReg*> select_stack;
 
-    LinkedHashSet<RVInstruction*> coalesced_moves, constrained_moves, frozen_moves, worklist_moves,
+    std::unordered_set<RVInstruction*> coalesced_moves, constrained_moves, frozen_moves, worklist_moves,
         active_moves;
-
-    struct PairHash {
-        template <typename T1, typename T2>
-        std::size_t operator()(const std::pair<T1, T2> &p) const {
-            return std::hash<T1>()(p.first) ^ (std::hash<T2>()(p.second) << 1);
-        }
-    };
-    LinkedHashSet<std::pair<RVReg*, RVReg*>> adj_set;
+    std::unordered_set<std::pair<RVReg*, RVReg*>> adj_set;
     OperandMap adj_list;
-    LinkedHashMap<RVOperand*, int> degree;
-    LinkedHashMap<RVOperand*, int> color;
+    std::unordered_map<RVOperand*, int> degree;
+    std::unordered_map<RVOperand*, int> color;
 
     // 当前处理的寄存器类型
     enum class Phase { NONE, FLOAT, INT };
@@ -112,10 +98,10 @@ private:
     static constexpr int K = 27;  // 可用寄存器数量（跳过zero,ra,sp,gp,tp）
 
     // 修正 move_list 类型定义
-    LinkedHashMap<RVReg*, LinkedHashSet<RVInstruction*>> move_list;
+    std::unordered_map<RVReg*, std::unordered_set<RVInstruction*>> move_list;
 
     // 别名映射
-    LinkedHashMap<RVReg*, RVReg*> alias;
+    std::unordered_map<RVReg*, RVReg*> alias;
 
     // 活跃信息映射
     std::unordered_map<RVBasicBlock*, BlockLiveInfo*> live_info_map;

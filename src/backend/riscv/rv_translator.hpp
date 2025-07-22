@@ -9,7 +9,6 @@
 #include "rv_module.hpp"
 #include "rv_operand.hpp"
 #include "rv_basic_block.hpp"
-#include "linked_hash_map.hpp"
 #include "rv_function.hpp"
 
 namespace backend::riscv {
@@ -81,9 +80,9 @@ private:
     RVBasicBlock::Ptr current_basic_block;
 
     // 映射表
-    LinkedHashMap<ir::Value *, RVOperand*> value_to_operand;
-    LinkedHashMap<ir::BasicBlock *, std::string> bb_to_label;
-    LinkedHashMap<ir::Instruction *, std::vector<RVInstruction*>> predefines;
+    std::unordered_map<ir::Value *, RVOperand*> value_to_operand;
+    std::unordered_map<ir::BasicBlock *, std::string> bb_to_label;
+    std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
     std::unordered_map<ir::Value*, int> ptr2offset; // GEP 指针到偏移的映射
 };
 
