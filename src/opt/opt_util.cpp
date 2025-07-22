@@ -230,4 +230,15 @@ void redirect(std::shared_ptr<ir::BasicBlock> from,
     new_target->opt_info.predecessors.push_back(from);
 }
 
+std::vector<std::shared_ptr<ir::Phi>> get_phis(std::shared_ptr<ir::BasicBlock> block) {
+    std::vector<std::shared_ptr<ir::Phi>> phis;
+    for (const auto &instruction : block->get_instructions_ref()) {
+        if (auto phi = std::dynamic_pointer_cast<ir::Phi>(instruction))
+            phis.push_back(phi);
+        else
+            break;
+    }
+    return phis;
+}
+
 }  // namespace opt::util

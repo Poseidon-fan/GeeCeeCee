@@ -26,6 +26,7 @@ std::vector<std::shared_ptr<ir::BasicBlock>> post_order_traversal_dom(std::share
 void redirect(std::shared_ptr<ir::BasicBlock> from,
               std::shared_ptr<ir::BasicBlock> ori_target,
               std::shared_ptr<ir::BasicBlock> new_target);
+std::vector<std::shared_ptr<ir::Phi>> get_phis(std::shared_ptr<ir::BasicBlock> block);
 }  // namespace opt::util
 
 #endif  // GEECEECEE_OPT_OPT_UTIL_HPP

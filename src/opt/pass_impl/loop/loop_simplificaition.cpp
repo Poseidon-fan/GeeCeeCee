@@ -1,4 +1,5 @@
 // Note: this pass disables `LoopAnalyzation` pass, because it will change the loop structure
+// TODO(Xingkun): keep loop relation when canonicalizing
 
 #include <memory>
 
