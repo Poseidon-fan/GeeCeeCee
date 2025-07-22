@@ -338,6 +338,7 @@ public:
                                                      const std::vector<std::shared_ptr<BasicBlock>> &blocks,
                                                      const std::shared_ptr<Type> &type,
                                                      std::string name = "");
+    bool is_lcssa = false;  // if the phi is inserted by `LoopClosedSSA`
     void update_operand(const std::shared_ptr<BasicBlock> &basic_block, const std::shared_ptr<Value> &value);
     std::string to_string() const override;
     std::shared_ptr<Instruction> clone() const override;

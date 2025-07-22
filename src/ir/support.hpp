@@ -40,6 +40,15 @@ struct LoopInfo {
     std::weak_ptr<LoopInfo> parent;
     // Depth of the loop
     int depth;
+
+    // recursive judge if given block is in the loop
+    bool contains(std::shared_ptr<ir::BasicBlock> block) const {
+        if (std::find(blocks.begin(), blocks.end(), block) != blocks.end()) return true;
+        for (const auto &child : children) {
+            if (child->contains(block)) return true;
+        }
+        return false;
+    }
 };
 class LoopForest {
     std::vector<std::shared_ptr<LoopInfo>> top_loops;
