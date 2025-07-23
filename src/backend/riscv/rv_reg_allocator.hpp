@@ -22,8 +22,6 @@ public:
     // 关键数据结构
     using OperandSet = std::unordered_set<RVReg*>;
     using OperandMap = std::unordered_map<RVReg*, OperandSet>;
-    using RegSet = std::unordered_set<RVPhyReg*>;
-    using RegMap = std::unordered_map<RVPhyReg*, RegSet>;
 
 private:
     // 单个函数的分配主流程

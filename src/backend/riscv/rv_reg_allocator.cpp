@@ -550,7 +550,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                     if (vir_reg->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE) {
                         store_inst = RVFsd::create(reg_info::get_sp(), new_def_reg, RVImmediate::create(-offset));
                     } else {
-                        store_inst = RVSw::create(reg_info::get_sp(), new_def_reg, RVImmediate::create(-offset));
+                        store_inst = RVSd::create(reg_info::get_sp(), new_def_reg, RVImmediate::create(-offset));
                     }
 
                     // 插入 store 指令
@@ -571,7 +571,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                     if (vir_reg->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE) {
                         store_inst = RVFsd::create(assist_reg, new_def_reg, RVImmediate::create(0));
                     } else {
-                        store_inst = RVSw::create(assist_reg, new_def_reg, RVImmediate::create(0));
+                        store_inst = RVSd::create(assist_reg, new_def_reg, RVImmediate::create(0));
                     }
 
                     // 插入指令并维护use-def链, 由于逐条插入, 要倒序插入
@@ -596,13 +596,13 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                         if (offset > -2048 && offset <= 2048) {
                             // 直接加载
                             auto *load_inst =
-                                RVLw::create(new_def_reg, reg_info::get_sp(), RVImmediate::create(-offset));
+                                RVLd::create(new_def_reg, reg_info::get_sp(), RVImmediate::create(-offset));
                             insert_instruction_before(user, load_inst);
                             user->replace_regs(spilled_node, new_def_reg);
                         } else {
                             auto *li_inst = RVLi::create(new_def_reg, RVImmediate::create(-offset));
                             auto *add_inst = RVAdd::create(new_def_reg, reg_info::get_sp(), new_def_reg);
-                            auto *load_inst = RVLw::create(new_def_reg, new_def_reg, RVImmediate::create(0));
+                            auto *load_inst = RVLd::create(new_def_reg, new_def_reg, RVImmediate::create(0));
 
                             insert_instruction_before(user, li_inst);
                             insert_instruction_before(user, add_inst);

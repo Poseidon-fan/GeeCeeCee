@@ -44,22 +44,19 @@ std::string RVFunction::to_string() const {
 }
 
 void RVFunction::alloc_stack(ir::Alloca* alloca) {
-    auto alloca_ty = alloca->get_type();
+    auto content_ty = alloca->get_content_type();
     int size = 0;
-    // 支持数组类型分配
-    if (alloca_ty->is_pointer_ty()) {
-        auto ref_ty = std::dynamic_pointer_cast<ir::PointerType>(alloca_ty)->get_reference_type();
-        if (ref_ty->is_array_ty()) {
-            auto arr_ty = std::dynamic_pointer_cast<ir::ArrayType>(ref_ty);
-            size = arr_ty->bits_num() / 8;
-        } else {
-            size = 8;
-        }
-    } else if (alloca_ty->is_integer_ty() || alloca_ty->is_float_ty()) {
-        size = 4;
+    
+    // 根据内容类型计算大小
+    if (content_ty->is_array_ty()) {
+        auto arr_ty = std::dynamic_pointer_cast<ir::ArrayType>(content_ty);
+        size = arr_ty->bits_num() / 8;
+    } else if (content_ty->is_pointer_ty() || content_ty->is_integer_ty() && content_ty->bits_num() == 64) {
+        size = 8;
     } else {
-        assert(false && "不可能");
+        size = 4;
     }
+    
     stack_size += size;
     alloca_inst_offset_map[alloca] = stack_size;
 }
