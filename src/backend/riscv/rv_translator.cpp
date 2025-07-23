@@ -133,13 +133,6 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     }
 
     // --- 插入 sext.w 符号扩展指令 ---
-    // 1. 建立RVVirReg*到IR Value*的反向映射
-    std::unordered_map<RVVirReg*, ir::Value*> reg2irvalue;
-    for (const auto& kv : value_to_operand) {
-        if (auto vreg = dynamic_cast<RVVirReg*>(kv.second)) {
-            reg2irvalue[vreg] = kv.first;
-        }
-    }
     for (auto &ir_bb : ir_func->get_basic_blocks()) {
         auto rv_bb = bb_to_rvbb[ir_bb.get()];
         auto &insts = rv_bb->get_insts();
@@ -153,22 +146,11 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
             // 只处理虚拟寄存器
             auto *vreg = dynamic_cast<RVVirReg*>(def_reg);
             if (!vreg) continue;
-            // 判断是否为指针类型
-            bool is_pointer = false;
-            auto it = reg2irvalue.find(vreg);
-            if (it != reg2irvalue.end()) {
-                ir::Value* ir_val = it->second;
-                // 只对IR指令和变量做类型判断
-                if (ir_val && ir_val->get_type() && ir_val->get_type()->is_pointer_ty()) {
-                    is_pointer = true;
-                }
-            }
-            if (is_pointer) continue; // 跳过指针类型
             bool need_sext = false;
             for (auto *user : def_reg->get_graph_uses()) {
                 // 只考虑 RVInstruction 类型
                 if (!user) continue;
-                if (user->is64Ins()
+                if ((user->is64Ins() || user->isBranchIns())
                     && user->get_def() && user->get_def() != def_reg) {
                     need_sext = true;
                     break;
