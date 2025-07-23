@@ -73,8 +73,6 @@ enum class RVInstType {
     BNE,
     BLT,
     BGE,
-    BLTU,
-    BGEU,
     // U-type
     LUI,
     AUIPC,
@@ -129,6 +127,19 @@ public:
             case RVInstType::SLTIU:
             case RVInstType::SLTU:
             case RVInstType::REM:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 判断该指令是否为分支指令
+    bool isBranchIns() const {
+        switch (type) {
+            case RVInstType::BEQ:
+            case RVInstType::BNE:
+            case RVInstType::BLT:
+            case RVInstType::BGE:
                 return true;
             default:
                 return false;
@@ -221,8 +232,6 @@ using RVBeq = RVInstImpl<RVInstType::BEQ, 3>;    // beq rs1, rs2, offset
 using RVBne = RVInstImpl<RVInstType::BNE, 3>;    // bne rs1, rs2, offset
 using RVBlt = RVInstImpl<RVInstType::BLT, 3>;    // blt rs1, rs2, offset
 using RVBge = RVInstImpl<RVInstType::BGE, 3>;    // bge rs1, rs2, offset
-using RVBltu = RVInstImpl<RVInstType::BLTU, 3>;  // bltu rs1, rs2, offset
-using RVBgeu = RVInstImpl<RVInstType::BGEU, 3>;  // bgeu rs1, rs2, offset
 
 // U-type (2 operands: rd, imm)
 using RVLui = RVInstImpl<RVInstType::LUI, 2>;      // lui rd, imm

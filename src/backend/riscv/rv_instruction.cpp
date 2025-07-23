@@ -62,8 +62,6 @@ const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
     {RVInstType::BNE, "bne"},
     {RVInstType::BLT, "blt"},
     {RVInstType::BGE, "bge"},
-    {RVInstType::BLTU, "bltu"},
-    {RVInstType::BGEU, "bgeu"},
     {RVInstType::LUI, "lui"},
     {RVInstType::AUIPC, "auipc"},
     {RVInstType::JAL, "jal"},
@@ -165,8 +163,6 @@ std::string RVInstruction::to_string() const {
         case RVInstType::BNE:
         case RVInstType::BLT:
         case RVInstType::BGE:
-        case RVInstType::BLTU:
-        case RVInstType::BGEU:
             ss << op_str(0) << ", " << op_str(1) << ", " << op_str(2);
             break;
 
@@ -295,8 +291,6 @@ RVReg* RVInstruction::get_def() const {
         case RVInstType::BNE:
         case RVInstType::BLT:
         case RVInstType::BGE:
-        case RVInstType::BLTU:
-        case RVInstType::BGEU:
         case RVInstType::J:
         case RVInstType::JR:
         case RVInstType::RET:
@@ -327,8 +321,6 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
         case RVInstType::BNE:
         case RVInstType::BLT:
         case RVInstType::BGE:
-        case RVInstType::BLTU:
-        case RVInstType::BGEU:
             for (auto* op : operands) {
                 if (auto* reg = dynamic_cast<RVReg*>(op)) {
                     uses.push_back(reg);

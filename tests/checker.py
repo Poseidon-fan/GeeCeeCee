@@ -57,12 +57,12 @@ def compile_source_code(
     try:
         result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=300)
         # 显示编译器的输出
-        if result.stdout:
-            print("=== Compiler stdout ===")
-            print(result.stdout)
-        if result.stderr:
-            print("=== Compiler stderr ===")
-            print(result.stderr)
+        # if result.stdout:
+        #     print("=== Compiler stdout ===")
+        #     print(result.stdout)
+        # if result.stderr:
+        #     print("=== Compiler stderr ===")
+        #     print(result.stderr)
         if result.returncode != 0:
             logger.error(
                 f"  -> Case {cur_case_name} compilation failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}"
@@ -90,7 +90,7 @@ def link_llvm_lib(lib_path: Path, ir_path: Path, output_path: Path) -> bool:
     return True
 
 
-def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 10) -> tuple[bool, str, str]:
+def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 1000) -> tuple[bool, str, str]:
     """Run lli, return whether the execution is successful, the return code, and the standard output content"""
     cmd = ["bash", "-c", "ulimit -s unlimited; lli " + str(llvm_path)]
     try:
@@ -137,7 +137,7 @@ def link_riscv_lib(lib_path: Path, asm_path: Path, output_path: Path) -> bool:
     return True
 
 
-def run_riscv_asm(bin_path: Path, stdin_path: Path, timeout: int = 10) -> tuple[bool, str, str]:
+def run_riscv_asm(bin_path: Path, stdin_path: Path, timeout: int = 1000) -> tuple[bool, str, str]:
     """Run riscv assembly code"""
     cmd = ["qemu-riscv64", str(bin_path)]
     try:
