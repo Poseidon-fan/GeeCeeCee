@@ -93,7 +93,7 @@ private:
     Phase phase = Phase::NONE;
 
     // 常量定义
-    static constexpr int K = 27;  // 可用寄存器数量（跳过zero,ra,sp,gp,tp）
+    static constexpr int K = 0;  // 可用寄存器数量（跳过zero,ra,sp,gp,tp）
 
     // 修正 move_list 类型定义
     std::unordered_map<RVReg*, std::unordered_set<RVInstruction*>> move_list;
