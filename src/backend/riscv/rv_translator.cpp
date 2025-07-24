@@ -713,7 +713,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
             if (offset < 2048 && offset >= -2048) {
                 if (content_ty->is_float_ty()) {
                     res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-                    bb->add_inst(RVFld::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
+                    bb->add_inst(RVFlw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
                 } else {
                     res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
                     if (is_8byte) {
@@ -730,7 +730,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
                 bb->add_inst(RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg));
                 if (content_ty->is_float_ty()) {
                     res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-                    bb->add_inst(RVFld::create(res_reg, assist_reg, RVImmediate::create(0)));
+                    bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
                 } else { 
                     // 整数 或 指针
                     res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
@@ -747,7 +747,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
             auto base_reg = value_to_operand[ptr.get()];
             if (content_ty->is_float_ty()) {
                 res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-                bb->add_inst(RVFld::create(res_reg, base_reg, RVImmediate::create(0)));
+                bb->add_inst(RVFlw::create(res_reg, base_reg, RVImmediate::create(0)));
             } else {
                 res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
                 if (is_8byte) {
@@ -784,11 +784,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
         if (offset < 2048 && offset >= -2048) {
             if (content_ty->is_float_ty()) {
                 res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-                if (is_8byte) {
-                    bb->add_inst(RVFld::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
-                } else {
-                    bb->add_inst(RVFlw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
-                }
+                bb->add_inst(RVFlw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
             } else {
                 res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
                 if (is_8byte) {
@@ -805,11 +801,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
             bb->add_inst(RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg));
             if (content_ty->is_float_ty()) {
                 res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-                if (is_8byte) {
-                    bb->add_inst(RVFld::create(res_reg, assist_reg, RVImmediate::create(0)));
-                } else {
-                    bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
-                }
+                bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
             } else {
                 res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
                 if (is_8byte) {
@@ -827,11 +819,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
         auto assist_reg = get_operand(bb, ptr);
         if (content_ty->is_float_ty()) {
             res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-            if (is_8byte) {
-                bb->add_inst(RVFld::create(res_reg, assist_reg, RVImmediate::create(0)));
-            } else {
-                bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
-            }
+            bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
         } else {
             res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
             if (is_8byte) {
