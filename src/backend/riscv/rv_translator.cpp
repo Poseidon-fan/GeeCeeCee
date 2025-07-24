@@ -37,6 +37,7 @@ RVModule* RVTranslator::run() {
 
 void RVTranslator::translate_global_variable(const std::shared_ptr<ir::GlobalVariable>& gv) {
     auto init = gv->get_init_value();
+    if (std::dynamic_pointer_cast<ir::ConstantFloat>(init)) return;
     // 判断是否为零初始化
     bool is_zero = false;
     // 递归判断常量是否全为0
@@ -540,10 +541,10 @@ void RVTranslator::translate_mul(std::shared_ptr<ir::Instruction> inst, RVBasicB
             // 需要将立即数加载到寄存器
             auto right_reg = allocate_register();
             bb->add_inst(RVLi::create(right_reg, right));
-            bb->add_inst(RVMul::create(res_reg, left, right_reg));
+            bb->add_inst(RVMulw::create(res_reg, left, right_reg));
         }
     } else {
-        bb->add_inst(RVMul::create(res_reg, left, right));
+        bb->add_inst(RVMulw::create(res_reg, left, right));
     }
 
     value_to_operand[inst.get()] = res_reg;

@@ -206,8 +206,10 @@ std::string RVInstruction::to_string() const {
             break;
         case RVInstType::FMV_S:
         case RVInstType::FCVT_S_W:
-        case RVInstType::FCVT_W_S:
             ss << op_str(0) << ", " << op_str(1);
+            break;
+        case RVInstType::FCVT_W_S:
+            ss << op_str(0) << ", " << op_str(1) << ", rtz";
             break;
     }
     return ss.str();

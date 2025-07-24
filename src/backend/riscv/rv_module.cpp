@@ -74,15 +74,12 @@ std::string RVModule::emit() const {
         }
     }
 
-
-
     // 生成浮点常量数据段
     output += ".section .srodata.cst4,\"aM\",@progbits,4\n";
     output += "    .align 2\n";
     if (!float_constants.empty()) {
-        int idx = 0;
         for (const auto &[val, f_const] : float_constants) {
-            output += "float" + std::to_string(idx++) + ":\n";
+            output += f_const->getName() + ":\n";
             int i_val;
             std::memcpy(&i_val, &val, sizeof(int));
             output += "    .word " + std::to_string(i_val) + "\n";
