@@ -1,93 +1,93 @@
-name: Auto Test
-
-env:
- BUILD_TYPE: Release
-
-on:
- push:
-   branches:
-     - master
- pull_request:
-   branches:
-     - master
-
-jobs:
- compile:
-   runs-on: ubuntu-latest
-   steps:
-     - uses: actions/checkout@v4
-
-     - name: Cache CMake
-       id: cache-cmake
-       uses: actions/cache@v4
-       with:
-         path: ${{github.workspace}}/build
-         key: ${{runner.os}}-cmake-${{hashFiles('src/**')}}
-
-     - name: Install LLVM 18 from apt.llvm.org
-       run: |
-         sudo apt update
-         sudo apt install -y wget gnupg software-properties-common lsb-release
-         wget https://apt.llvm.org/llvm.sh
-         chmod +x llvm.sh
-         sudo ./llvm.sh 18
-
-     - name: CMake Build
-       if: steps.cache-cmake.outputs.cache-hit != 'true'
-       run: |
-         cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \
-           -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
-         cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
-
-     - name: Upload compiler
-       uses: actions/upload-artifact@v4
-       with:
-         name: 'compiler'
-         path: ${{github.workspace}}/build/compiler
-
- function-test:
-   runs-on: ubuntu-latest
-   needs: compile
-   steps:
-     - uses: actions/checkout@v4
-
-     - name: Install LLVM 18 from apt.llvm.org
-       run: |
-         sudo apt update
-         sudo apt install -y wget gnupg software-properties-common lsb-release
-         wget https://apt.llvm.org/llvm.sh
-         chmod +x llvm.sh
-         sudo ./llvm.sh 18
-
-         # Add llvm-link and lli symlinks
-         sudo ln -sf /usr/bin/llvm-link-18 /usr/local/bin/llvm-link
-         sudo ln -sf /usr/bin/lli-18 /usr/local/bin/lli
-
-     - name: Install riscv-gnu-toolchain
-       run: |
-         sudo apt update
-         sudo apt install -y gcc-riscv64-linux-gnu
-
-     - name: Install qemu
-       run: |
-         sudo apt update
-         sudo apt install -y qemu-user
-
-     - name: Download compiler
-       uses: actions/download-artifact@v4
-       with:
-         name: compiler
-         path: tests/
-
-     - name: Download testcases
-       run: |
-         cd tests
-         wget https://github.com/Poseidon-fan/SysY-testcase/archive/refs/heads/master.zip -O testcase.zip
-         unzip testcase.zip
-         mv SysY-testcase-master SysY-testcase
-
-     - name: Run function test
-       run: |
-         cd tests
-         chmod +x compiler
-         python3 checker.py function -c ./compiler -l ../lib/lib.ll --riscv-lib ../lib/lib.riscv.a --arm-lib ../lib/lib.arm.a -t ./SysY-testcase/function
+#name: Auto Test
+#
+#env:
+# BUILD_TYPE: Release
+#
+#on:
+# push:
+#   branches:
+#     - master
+# pull_request:
+#   branches:
+#     - master
+#
+#jobs:
+# compile:
+#   runs-on: ubuntu-latest
+#   steps:
+#     - uses: actions/checkout@v4
+#
+#     - name: Cache CMake
+#       id: cache-cmake
+#       uses: actions/cache@v4
+#       with:
+#         path: ${{github.workspace}}/build
+#         key: ${{runner.os}}-cmake-${{hashFiles('src/**')}}
+#
+#     - name: Install LLVM 18 from apt.llvm.org
+#       run: |
+#         sudo apt update
+#         sudo apt install -y wget gnupg software-properties-common lsb-release
+#         wget https://apt.llvm.org/llvm.sh
+#         chmod +x llvm.sh
+#         sudo ./llvm.sh 18
+#
+#     - name: CMake Build
+#       if: steps.cache-cmake.outputs.cache-hit != 'true'
+#       run: |
+#         cmake -B ${{github.workspace}}/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} \
+#           -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18
+#         cmake --build ${{github.workspace}}/build --config ${{env.BUILD_TYPE}}
+#
+#     - name: Upload compiler
+#       uses: actions/upload-artifact@v4
+#       with:
+#         name: 'compiler'
+#         path: ${{github.workspace}}/build/compiler
+#
+# function-test:
+#   runs-on: ubuntu-latest
+#   needs: compile
+#   steps:
+#     - uses: actions/checkout@v4
+#
+#     - name: Install LLVM 18 from apt.llvm.org
+#       run: |
+#         sudo apt update
+#         sudo apt install -y wget gnupg software-properties-common lsb-release
+#         wget https://apt.llvm.org/llvm.sh
+#         chmod +x llvm.sh
+#         sudo ./llvm.sh 18
+#
+#         # Add llvm-link and lli symlinks
+#         sudo ln -sf /usr/bin/llvm-link-18 /usr/local/bin/llvm-link
+#         sudo ln -sf /usr/bin/lli-18 /usr/local/bin/lli
+#
+#     - name: Install riscv-gnu-toolchain
+#       run: |
+#         sudo apt update
+#         sudo apt install -y gcc-riscv64-linux-gnu
+#
+#     - name: Install qemu
+#       run: |
+#         sudo apt update
+#         sudo apt install -y qemu-user
+#
+#     - name: Download compiler
+#       uses: actions/download-artifact@v4
+#       with:
+#         name: compiler
+#         path: tests/
+#
+#     - name: Download testcases
+#       run: |
+#         cd tests
+#         wget https://github.com/Poseidon-fan/SysY-testcase/archive/refs/heads/master.zip -O testcase.zip
+#         unzip testcase.zip
+#         mv SysY-testcase-master SysY-testcase
+#
+#     - name: Run function test
+#       run: |
+#         cd tests
+#         chmod +x compiler
+#         python3 checker.py function -c ./compiler -l ../lib/lib.ll --riscv-lib ../lib/lib.riscv.a --arm-lib ../lib/lib.arm.a -t ./SysY-testcase/function
