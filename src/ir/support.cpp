@@ -1,5 +1,73 @@
 #include "ir/support.hpp"
 
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+namespace ir::opt_support {
+static uint64_t encode(uint32_t v1, uint32_t v2) {
+    assert(v1 != v2);
+    if (v1 < v2) std::swap(v1, v2);
+    return (static_cast<uint64_t>(v1) << 32) | v2;
+}
+
+void AliasInfo::add_pair(uint32_t attr1, uint32_t attr2) { distinct_pairs.insert(encode(attr1, attr2)); }
+
+void AliasInfo::add_distinct_group(std::unordered_set<uint32_t> group) {
+    if (!group.empty()) distinct_groups.push_back(std::move(group));
+}
+
+void AliasInfo::add_value(std::shared_ptr<ir::Value> p, std::vector<uint32_t> attrs) {
+    pointer_attrs.emplace(p, std::move(attrs));
+}
+
+bool AliasInfo::is_distinct(std::shared_ptr<ir::Value> p1, std::shared_ptr<ir::Value> p2) const {
+    if (!pointer_attrs.count(p1) || !pointer_attrs.count(p2)) return false;
+    if (p1 == p2) return false;
+    const auto &attr1 = pointer_attrs.at(p1);
+    const auto &attr2 = pointer_attrs.at(p2);
+    for (auto attr_x : attr1) {
+        for (auto attr_y : attr2) {
+            if (attr_x == attr_y) continue;
+            if (distinct_pairs.count(encode(attr_x, attr_y))) return true;
+            for (const auto &group : distinct_groups) {
+                if (group.count(attr_x) && group.count(attr_y)) return true;
+            }
+        }
+    }
+    return false;
+}
+
+const std::vector<uint32_t> &AliasInfo::inherit_from(std::shared_ptr<ir::Value> ptr) const {
+    if (!pointer_attrs.count(ptr)) return empty;
+    return pointer_attrs.at(ptr);
+}
+
+bool AliasInfo::append_atrr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs) {
+    if (new_attrs.empty()) return false;
+    assert(pointer_attrs.count(p));
+    auto &attrs = pointer_attrs.at(p);
+    const auto old_size = attrs.size();
+    attrs.insert(attrs.cend(), new_attrs.cbegin(), new_attrs.cend());
+    std::sort(attrs.begin(), attrs.end());
+    attrs.erase(std::unique(attrs.begin(), attrs.end()), attrs.end());
+    return attrs.size() != old_size;
+}
+
+bool AliasInfo::append_attr(std::shared_ptr<ir::Value> p, uint32_t new_attr) {
+    assert(pointer_attrs.count(p));
+    auto &attrs = pointer_attrs.at(p);
+    if (std::find(attrs.cbegin(), attrs.cend(), new_attr) == attrs.end()) {
+        attrs.push_back(new_attr);
+        return true;
+    }
+    return false;
+}
+
+}  // namespace ir::opt_support
+
 namespace ir::opt_support {
 bool LoopInfo::contains(std::shared_ptr<ir::BasicBlock> block) const {
     if (std::find(blocks.begin(), blocks.end(), block) != blocks.end()) return true;

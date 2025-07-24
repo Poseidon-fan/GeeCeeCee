@@ -65,6 +65,9 @@ public:
         return str;
     }
 
+public:
+    opt_support::ModuleOptInfo opt_info;
+
 private:
     std::vector<std::shared_ptr<Function>> functions;
     std::vector<std::shared_ptr<GlobalVariable>> global_variables;

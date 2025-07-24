@@ -1,12 +1,13 @@
+// This file contains the support structures for the optimization passes.
 #ifndef GEECEECEE_IR_SUPPORT_HPP
 #define GEECEECEE_IR_SUPPORT_HPP
 
-// This file contains the support structures for the optimization passes.
-
 #include <algorithm>
+#include <cstdint>
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -17,6 +18,25 @@ class Value;
 class Function;
 class BasicBlock;
 }  // namespace ir
+
+namespace ir::opt_support {
+// referenced from https://github.com/dtcxzyw/cmmc/blob/main/cmmc/Analysis/AliasAnalysis.cpp
+class AliasInfo {
+    std::unordered_set<uint64_t> distinct_pairs;
+    std::vector<std::unordered_set<uint32_t>> distinct_groups;
+    std::unordered_map<std::shared_ptr<ir::Value>, std::vector<uint32_t>> pointer_attrs;
+    std::vector<uint32_t> empty;
+
+public:
+    void add_pair(uint32_t attr1, uint32_t attr2);
+    void add_distinct_group(std::unordered_set<uint32_t> group);
+    void add_value(std::shared_ptr<ir::Value> p, std::vector<uint32_t> attrs);
+    bool is_distinct(std::shared_ptr<ir::Value> p1, std::shared_ptr<ir::Value> p2) const;
+    const std::vector<uint32_t> &inherit_from(std::shared_ptr<ir::Value> ptr) const;
+    bool append_atrr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs);
+    bool append_attr(std::shared_ptr<ir::Value> p, uint32_t new_attr);
+};
+}  // namespace ir::opt_support
 
 namespace ir::opt_support {
 struct LoopInfo {
@@ -140,6 +160,10 @@ struct BasicBlockOptInfo {
     void remove_predecessor(const std::shared_ptr<ir::BasicBlock> &predecessor);
 
     bool dominates(std::shared_ptr<BasicBlock> block);
+};
+
+struct ModuleOptInfo {
+    AliasInfo alias_info;
 };
 
 }  // namespace ir::opt_support
