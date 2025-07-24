@@ -1,12 +1,13 @@
+// This file contains the support structures for the optimization passes.
 #ifndef GEECEECEE_IR_SUPPORT_HPP
 #define GEECEECEE_IR_SUPPORT_HPP
 
-// This file contains the support structures for the optimization passes.
-
 #include <algorithm>
+#include <cstdint>
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -17,6 +18,25 @@ class Value;
 class Function;
 class BasicBlock;
 }  // namespace ir
+
+namespace ir::opt_support {
+// referenced from https://github.com/dtcxzyw/cmmc/blob/main/cmmc/Analysis/AliasAnalysis.cpp
+class AliasInfo {
+    std::unordered_set<uint64_t> distinct_pairs;
+    std::vector<std::unordered_set<uint32_t>> distinct_groups;
+    std::unordered_map<std::shared_ptr<ir::Value>, std::vector<uint32_t>> pointer_attrs;
+    std::vector<uint32_t> empty;
+
+public:
+    void add_pair(uint32_t attr1, uint32_t attr2);
+    void add_distinct_group(std::unordered_set<uint32_t> group);
+    void add_value(std::shared_ptr<ir::Value> p, std::vector<uint32_t> attrs);
+    bool is_distinct(std::shared_ptr<ir::Value> p1, std::shared_ptr<ir::Value> p2) const;
+    const std::vector<uint32_t> &inherit_from(std::shared_ptr<ir::Value> ptr) const;
+    bool append_atrr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs);
+    bool append_attr(std::shared_ptr<ir::Value> p, uint32_t new_attr);
+};
+}  // namespace ir::opt_support
 
 namespace ir::opt_support {
 struct LoopInfo {
@@ -42,13 +62,7 @@ struct LoopInfo {
     int depth;
 
     // recursive judge if given block is in the loop
-    bool contains(std::shared_ptr<ir::BasicBlock> block) const {
-        if (std::find(blocks.begin(), blocks.end(), block) != blocks.end()) return true;
-        for (const auto &child : children) {
-            if (child->contains(block)) return true;
-        }
-        return false;
-    }
+    bool contains(std::shared_ptr<ir::BasicBlock> block) const;
 };
 class LoopForest {
     std::vector<std::shared_ptr<LoopInfo>> top_loops;
@@ -78,9 +92,7 @@ public:
         }
         std::shared_ptr<LoopInfo> operator->() const { return operator*(); }
         LoopIterator &operator++() {
-            if (stack.empty()) {
-                return *this;
-            }
+            if (stack.empty()) return *this;
             auto current = stack.back();
             stack.pop_back();
             if (visited.find(current) == visited.end()) {
@@ -144,28 +156,14 @@ struct BasicBlockOptInfo {
     std::weak_ptr<LoopInfo> loop{};
     bool is_loop_header = false;
 
-    void remove_successor(const std::shared_ptr<ir::BasicBlock> &successor) {
-        successors.erase(std::remove_if(successors.begin(),
-                                        successors.end(),
-                                        [&](const std::weak_ptr<BasicBlock> &weak_successor) {
-                                            return weak_successor.expired() || weak_successor.lock() == successor;
-                                        }),
-                         successors.end());
-    }
+    void remove_successor(const std::shared_ptr<ir::BasicBlock> &successor);
+    void remove_predecessor(const std::shared_ptr<ir::BasicBlock> &predecessor);
 
-    void remove_predecessor(const std::shared_ptr<ir::BasicBlock> &predecessor) {
-        predecessors.erase(std::remove_if(predecessors.begin(),
-                                          predecessors.end(),
-                                          [&](const std::weak_ptr<BasicBlock> &weak_predecessor) {
-                                              return weak_predecessor.expired() ||
-                                                     weak_predecessor.lock() == predecessor;
-                                          }),
-                           predecessors.end());
-    }
-    bool dominates(std::shared_ptr<BasicBlock> block) {
-        auto shared_dominated = to_shared_vector(dominated);
-        return std::find(shared_dominated.begin(), shared_dominated.end(), block) != shared_dominated.end();
-    }
+    bool dominates(std::shared_ptr<BasicBlock> block);
+};
+
+struct ModuleOptInfo {
+    AliasInfo alias_info;
 };
 
 }  // namespace ir::opt_support
