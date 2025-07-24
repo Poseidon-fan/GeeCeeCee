@@ -42,13 +42,7 @@ struct LoopInfo {
     int depth;
 
     // recursive judge if given block is in the loop
-    bool contains(std::shared_ptr<ir::BasicBlock> block) const {
-        if (std::find(blocks.begin(), blocks.end(), block) != blocks.end()) return true;
-        for (const auto &child : children) {
-            if (child->contains(block)) return true;
-        }
-        return false;
-    }
+    bool contains(std::shared_ptr<ir::BasicBlock> block) const;
 };
 class LoopForest {
     std::vector<std::shared_ptr<LoopInfo>> top_loops;
@@ -78,9 +72,7 @@ public:
         }
         std::shared_ptr<LoopInfo> operator->() const { return operator*(); }
         LoopIterator &operator++() {
-            if (stack.empty()) {
-                return *this;
-            }
+            if (stack.empty()) return *this;
             auto current = stack.back();
             stack.pop_back();
             if (visited.find(current) == visited.end()) {
@@ -144,28 +136,10 @@ struct BasicBlockOptInfo {
     std::weak_ptr<LoopInfo> loop{};
     bool is_loop_header = false;
 
-    void remove_successor(const std::shared_ptr<ir::BasicBlock> &successor) {
-        successors.erase(std::remove_if(successors.begin(),
-                                        successors.end(),
-                                        [&](const std::weak_ptr<BasicBlock> &weak_successor) {
-                                            return weak_successor.expired() || weak_successor.lock() == successor;
-                                        }),
-                         successors.end());
-    }
+    void remove_successor(const std::shared_ptr<ir::BasicBlock> &successor);
+    void remove_predecessor(const std::shared_ptr<ir::BasicBlock> &predecessor);
 
-    void remove_predecessor(const std::shared_ptr<ir::BasicBlock> &predecessor) {
-        predecessors.erase(std::remove_if(predecessors.begin(),
-                                          predecessors.end(),
-                                          [&](const std::weak_ptr<BasicBlock> &weak_predecessor) {
-                                              return weak_predecessor.expired() ||
-                                                     weak_predecessor.lock() == predecessor;
-                                          }),
-                           predecessors.end());
-    }
-    bool dominates(std::shared_ptr<BasicBlock> block) {
-        auto shared_dominated = to_shared_vector(dominated);
-        return std::find(shared_dominated.begin(), shared_dominated.end(), block) != shared_dominated.end();
-    }
+    bool dominates(std::shared_ptr<BasicBlock> block);
 };
 
 }  // namespace ir::opt_support
