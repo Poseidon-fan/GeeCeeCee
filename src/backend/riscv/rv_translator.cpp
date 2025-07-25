@@ -135,42 +135,42 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     }
 
     // --- 插入 sext.w 符号扩展指令 ---
-    for (auto &ir_bb : ir_func->get_basic_blocks()) {
-        auto rv_bb = bb_to_rvbb[ir_bb.get()];
-        auto &insts = rv_bb->get_insts();
-        // 注意：遍历时不能直接插入，需先收集要插入的位置
-        std::vector<std::pair<size_t, RVVirReg*>> sext_insert_points;
-        for (size_t i = 0; i < insts.size(); ++i) {
-            auto *ins = insts[i];
-            if (ins->get_type() != RVInstType::LW) continue;
-            auto *def_reg = ins->get_def();
-            if (!def_reg) continue;
-            // 只处理虚拟寄存器
-            auto *vreg = dynamic_cast<RVVirReg*>(def_reg);
-            if (!vreg) continue;
-            bool need_sext = false;
-            for (auto *user : def_reg->get_graph_uses()) {
-                // 只考虑 RVInstruction 类型
-                if (!user) continue;
-                if ((user->is64Ins() || user->isBranchIns())
-                    && user->get_def() && user->get_def() != def_reg) {
-                    need_sext = true;
-                    break;
-                }
-            }
-            if (need_sext) {
-                sext_insert_points.emplace_back(i, vreg);
-            }
-        }
-        // 倒序插入，避免下标混乱
-        for (auto it = sext_insert_points.rbegin(); it != sext_insert_points.rend(); ++it) {
-            size_t idx = it->first;
-            RVVirReg* reg = it->second;
-            auto *sext = RVSext_w::create(reg, reg);
-            insts.insert(insts.begin() + idx + 1, sext);
-            reg->add_graph_use(sext);
-        }
-    }
+    // for (auto &ir_bb : ir_func->get_basic_blocks()) {
+    //     auto rv_bb = bb_to_rvbb[ir_bb.get()];
+    //     auto &insts = rv_bb->get_insts();
+    //     // 注意：遍历时不能直接插入，需先收集要插入的位置
+    //     std::vector<std::pair<size_t, RVVirReg*>> sext_insert_points;
+    //     for (size_t i = 0; i < insts.size(); ++i) {
+    //         auto *ins = insts[i];
+    //         if (ins->get_type() != RVInstType::LW) continue;
+    //         auto *def_reg = ins->get_def();
+    //         if (!def_reg) continue;
+    //         // 只处理虚拟寄存器
+    //         auto *vreg = dynamic_cast<RVVirReg*>(def_reg);
+    //         if (!vreg) continue;
+    //         bool need_sext = false;
+    //         for (auto *user : def_reg->get_graph_uses()) {
+    //             // 只考虑 RVInstruction 类型
+    //             if (!user) continue;
+    //             if ((user->is64Ins() || user->isBranchIns())
+    //                 && user->get_def() && user->get_def() != def_reg) {
+    //                 need_sext = true;
+    //                 break;
+    //             }
+    //         }
+    //         if (need_sext) {
+    //             sext_insert_points.emplace_back(i, vreg);
+    //         }
+    //     }
+    //     // 倒序插入，避免下标混乱
+    //     for (auto it = sext_insert_points.rbegin(); it != sext_insert_points.rend(); ++it) {
+    //         size_t idx = it->first;
+    //         RVVirReg* reg = it->second;
+    //         auto *sext = RVSext_w::create(reg, reg);
+    //         insts.insert(insts.begin() + idx + 1, sext);
+    //         reg->add_graph_use(sext);
+    //     }
+    // }
 }
 
 void RVTranslator::translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVBasicBlock::Ptr rv_bb) {
@@ -181,7 +181,7 @@ void RVTranslator::translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, 
 }
 
 void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_inst, RVBasicBlock::Ptr bb) {
-    logger::INFO(ir_inst->to_string());
+    // logger::INFO(ir_inst->to_string());
 
     // 设置当前基本块，以便在递归调用时能够正确访问
     current_basic_block = bb;
@@ -368,10 +368,10 @@ void RVTranslator::translate_add(std::shared_ptr<ir::Instruction> inst, RVBasicB
         if (imm->value() == 0) {
             bb->add_inst(RVMv::create(res_reg, left));
         } else {
-            bb->add_inst(RVAddi::create(res_reg, left, right));
+            bb->add_inst(RVAddiw::create(res_reg, left, right));
         }
     } else {
-        bb->add_inst(RVAdd::create(res_reg, left, right));
+        bb->add_inst(RVAddw::create(res_reg, left, right));
     }
 
     value_to_operand[inst.get()] = res_reg;
@@ -403,10 +403,10 @@ void RVTranslator::translate_sub(std::shared_ptr<ir::Instruction> inst, RVBasicB
         if (imm->value() == 0) {
             bb->add_inst(RVMv::create(res_reg, left));
         } else {
-            bb->add_inst(RVAddi::create(res_reg, left, right));
+            bb->add_inst(RVAddiw::create(res_reg, left, right));
         }
     } else {
-        bb->add_inst(RVSub::create(res_reg, left, right));
+        bb->add_inst(RVSubw::create(res_reg, left, right));
     }
 
     value_to_operand[inst.get()] = res_reg;
@@ -754,7 +754,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
                     bb->add_inst(RVLd::create(res_reg, base_reg, RVImmediate::create(0)));
                 } else {
                     auto *load_inst = RVLw::create(res_reg, base_reg, RVImmediate::create(0));
-                    logger::INFO("case 3: " + load_inst->to_string());
+                    // logger::INFO("case 3: " + load_inst->to_string());
                     bb->add_inst(load_inst);
                 }
             }
@@ -791,7 +791,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
                     bb->add_inst(RVLd::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
                 } else {
                     auto *load_inst = RVLw::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset));
-                    logger::INFO("case 5: " + load_inst->to_string());
+                    // logger::INFO("case 5: " + load_inst->to_string());
                     bb->add_inst(load_inst);
                 }
             }
@@ -1531,6 +1531,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     bb->add_inst(RVLi::create(reg, RVStackFixer::create(current_function, offset)));
                     bb->add_inst(RVSub::create(reg, reg_info::get_sp(), reg));
                     bb->add_inst(RVFsd::create(reg, reg2, RVImmediate::create(0)));
+                    logger::INFO("fsd case 1: ", call->to_string());
                 } else if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(arg)) {
                     assert(false && "不支持将int常量作为float参数");
                 } else {
@@ -1539,6 +1540,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     bb->add_inst(RVLi::create(off_reg, RVStackFixer::create(current_function, offset)));
                     bb->add_inst(RVSub::create(off_reg, reg_info::get_sp(), off_reg));
                     bb->add_inst(RVFsd::create(off_reg, reg, RVImmediate::create(0)));
+                    logger::INFO("fsd case 2: ", call->to_string());
                 }
             }
             float_cur++;
@@ -1651,16 +1653,16 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
                     temp >>= 1;
                     shift++;
                 }
-                bb->add_inst(RVSlli::create(tmp, idx, RVImmediate::create(shift)));
+                bb->add_inst(RVSlliw::create(tmp, idx, RVImmediate::create(shift)));
             } else {
                 bb->add_inst(RVLi::create(tmp, RVImmediate::create(stride_val)));
-                bb->add_inst(RVMul::create(tmp, idx, tmp));
+                bb->add_inst(RVMulw::create(tmp, idx, tmp));
             }
         } else {
             bb->add_inst(RVMv::create(tmp, idx));
         }
         if (offset) {
-            bb->add_inst(RVAdd::create(offset, offset, tmp));
+            bb->add_inst(RVAddw::create(offset, offset, tmp));
         } else {
             offset = tmp;
         }
@@ -1677,11 +1679,11 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
             t >>= 1;
         }
         if ((1 << shift) == elem_bytes) {
-            bb->add_inst(RVSlli::create(offset, offset, RVImmediate::create(shift)));
+            bb->add_inst(RVSlliw::create(offset, offset, RVImmediate::create(shift)));
         } else {
             auto elem_reg = allocate_register();
             bb->add_inst(RVLi::create(elem_reg, RVImmediate::create(elem_bytes)));
-            bb->add_inst(RVMul::create(offset, offset, elem_reg));
+            bb->add_inst(RVMulw::create(offset, offset, elem_reg));
         }
     }
     bb->add_inst(RVAdd::create(result, base, offset));

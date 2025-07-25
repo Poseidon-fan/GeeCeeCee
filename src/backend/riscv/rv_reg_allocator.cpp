@@ -257,9 +257,9 @@ void RVRegAllocator::build_graph(RVFunction* func) {
             // logger::INFO(inst->to_string());
 
             // 处理 move 指令
-            if (auto *move_inst = dynamic_cast<RVMv*>(inst)) {
-                auto *dst = move_inst->get_def();
-                auto *src = move_inst->get_uses()[0];
+            if (dynamic_cast<RVMv*>(inst) || dynamic_cast<RVFmv_s*>(inst)) {
+                auto *dst = inst->get_def();
+                auto *src = inst->get_uses()[0];
 
                 if (src && dst) {
                     live_out.erase(src);
@@ -271,9 +271,9 @@ void RVRegAllocator::build_graph(RVFunction* func) {
                         move_list[dst] = std::unordered_set<RVInstruction*>();
                     }
 
-                    move_list[src].insert(move_inst);
-                    move_list[dst].insert(move_inst);
-                    worklist_moves.insert(move_inst);
+                    move_list[src].insert(inst);
+                    move_list[dst].insert(inst);
+                    worklist_moves.insert(inst);
                 }
             }
 
@@ -314,7 +314,7 @@ void RVRegAllocator::build_graph(RVFunction* func) {
                 live_out.insert(use);
             }
 
-            // 如果是调用指令，添加调用约定中的使用寄存器
+            // 如果是调用指令，添加调用约定中的使用寄存器（get_uses已经添加）
             // if (auto *call_inst = dynamic_cast<RVJal*>(inst)) {
             //     auto call_uses = call_inst->get_uses();
             //     for (auto *reg : call_uses) {
@@ -339,17 +339,17 @@ void RVRegAllocator::make_worklist(const RVFunction * func) {
         const auto &insts = block->get_insts();
         for (auto it = insts.rbegin(); it != insts.rend(); ++it) {
             const auto &inst = *it;
-            if (auto *const move_inst = dynamic_cast<RVMv*>(inst)) {
-                auto *const def = move_inst->get_def();
-                auto *src = move_inst->get_uses()[0];
+            if (dynamic_cast<RVMv*>(inst) || dynamic_cast<RVFmv_s*>(inst)) {
+                auto *const def = inst->get_def();
+                auto *src = inst->get_uses()[0];
 
                 if (def && src) {
                     if (adj_list.find(def) == adj_list.end()) {
                         adj_list[def] = OperandSet(); // 先插入空集合
                     }
                     if (adj_list[def].find(src) != adj_list[def].end()) {
-                        worklist_moves.erase(move_inst);
-                        constrained_moves.insert(move_inst);
+                        worklist_moves.erase(inst);
+                        constrained_moves.insert(inst);
                     }
                 }
             }
@@ -503,6 +503,7 @@ void RVRegAllocator::assign_color() {
 
         if (ok_colors.empty()) {
             spilled_nodes.insert(n);
+            // logger::INFO("spilled_nodes.insert: ", n->to_string());
         } else {
             colored_nodes.insert(n);
             auto c = *ok_colors.begin();
