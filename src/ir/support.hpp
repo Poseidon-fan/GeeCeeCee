@@ -2,16 +2,12 @@
 #ifndef GEECEECEE_IR_SUPPORT_HPP
 #define GEECEECEE_IR_SUPPORT_HPP
 
-#include <algorithm>
 #include <cstdint>
-#include <iostream>
 #include <memory>
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-
-#include "util.hpp"
 
 namespace ir {
 class Value;
@@ -20,7 +16,6 @@ class BasicBlock;
 }  // namespace ir
 
 namespace ir::opt_support {
-// referenced from https://github.com/dtcxzyw/cmmc/blob/main/cmmc/Analysis/AliasAnalysis.cpp
 class AliasInfo {
     std::unordered_set<uint64_t> distinct_pairs;
     std::vector<std::unordered_set<uint32_t>> distinct_groups;
@@ -33,8 +28,9 @@ public:
     void add_value(std::shared_ptr<ir::Value> p, std::vector<uint32_t> attrs);
     bool is_distinct(std::shared_ptr<ir::Value> p1, std::shared_ptr<ir::Value> p2) const;
     const std::vector<uint32_t> &inherit_from(std::shared_ptr<ir::Value> ptr) const;
-    bool append_atrr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs);
+    bool append_attr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs);
     bool append_attr(std::shared_ptr<ir::Value> p, uint32_t new_attr);
+    void clear();
 };
 }  // namespace ir::opt_support
 

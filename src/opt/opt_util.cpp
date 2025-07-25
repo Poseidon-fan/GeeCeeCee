@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <queue>
 #include <stack>
 #include <unordered_map>
 #include <vector>
@@ -213,6 +214,23 @@ std::vector<std::shared_ptr<ir::BasicBlock>> post_order_traversal_dom(std::share
             stack.push(idomee.lock());
         }
         can_visited.insert(parent);
+    }
+    return result;
+}
+
+std::vector<std::shared_ptr<ir::BasicBlock>> layer_traversal_dom(std::shared_ptr<ir::Function> func) {
+    if (func->get_basic_blocks_ref().empty()) return {};
+    std::vector<std::shared_ptr<ir::BasicBlock>> result;
+    auto entry = func->entry_block();
+    std::queue<std::shared_ptr<ir::BasicBlock>> queue;
+    queue.push(entry);
+    while (!queue.empty()) {
+        auto cur = queue.front();
+        queue.pop();
+        result.push_back(cur);
+        for (auto &idomee : cur->opt_info.immediate_dominated) {
+            queue.push(idomee.lock());
+        }
     }
     return result;
 }

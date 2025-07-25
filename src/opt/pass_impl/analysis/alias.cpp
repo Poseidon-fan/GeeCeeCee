@@ -1,0 +1,166 @@
+// referenced from https://github.com/dtcxzyw/cmmc/blob/main/cmmc/Analysis/AliasAnalysis.cpp
+
+#include <algorithm>
+#include <cstdint>
+#include <iostream>
+#include <iterator>
+#include <memory>
+#include <unordered_set>
+#include <vector>
+
+#include "ir/mod.hpp"
+#include "opt/opt_util.hpp"
+#include "opt/pass.hpp"
+
+namespace opt::pass {
+
+struct InheritEdge {
+    std::shared_ptr<ir::Value> dst;
+    std::shared_ptr<ir::Value> src1;
+    std::shared_ptr<ir::Value> src2;
+
+    bool operator==(const InheritEdge &other) const {
+        return dst == other.dst && src1 == other.src1 && src2 == other.src2;
+    }
+
+    InheritEdge(std::shared_ptr<ir::Value> dst,
+                std::shared_ptr<ir::Value> src1,
+                std::shared_ptr<ir::Value> src2 = nullptr)
+        : dst(dst), src1(src1), src2(src2) {}
+};
+
+struct EdgeHasher final {
+    size_t operator()(const InheritEdge &edge) const {
+        std::hash<std::shared_ptr<ir::Value>> hasher;
+        return (hasher(edge.dst) * 10007) ^ (hasher(edge.src1) * 131) ^ hasher(edge.src2);
+    }
+};
+
+// a copy of module->opt_info.alias_info
+static ir::opt_support::AliasInfo *alias_info = nullptr;
+static uint32_t alloca_id = 0;
+static uint32_t global_id = 1;
+static std::unordered_set<uint32_t> global_group;
+static std::unordered_set<uint32_t> stack_group;
+static std::unordered_set<InheritEdge, EdgeHasher> inherit_graph;
+
+static void analyze_func(std::shared_ptr<ir::Function> func);
+
+void AliasAnalyzation::run(ir::Module *module) {
+    alias_info = &module->opt_info.alias_info;
+    alias_info->clear();
+    global_group.clear();
+    alloca_id = 0;
+    global_id = alloca_id++;
+    module->for_each_global_variable([&](auto &&global_var) {
+        auto id = alloca_id++;
+        alias_info->add_value(global_var, {global_id, id});
+        global_group.insert(id);
+    });
+    module->for_each_func([](auto &func) { analyze_func(func); });
+}
+
+static void analyze_func(std::shared_ptr<ir::Function> func) {
+    stack_group.clear();
+    inherit_graph.clear();
+    auto stack_id = alloca_id++, arg_id = alloca_id++;
+    alias_info->add_pair(global_id, stack_id);
+    for (auto &arg : func->get_arguments_ref()) {
+        if (!arg->get_type()->is_pointer_ty()) continue;
+        alias_info->add_value(arg, {arg_id});
+    }
+
+    std::vector<std::shared_ptr<ir::Getelementptr>> geps;
+    // layer traversal dom tree
+    for (auto &block : util::layer_traversal_dom(func)) {
+        for (auto &inst : block->get_instructions_ref()) {
+            if (!inst->get_type()->is_pointer_ty()) continue;
+            if (auto alloca = std::dynamic_pointer_cast<ir::Alloca>(inst)) {
+                auto id = alloca_id++;
+                stack_group.insert(id);
+                alias_info->add_pair(id, arg_id);
+                alias_info->add_value(alloca, {stack_id, id});
+                continue;
+            }
+            if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(inst)) {
+                std::vector<uint32_t> attrs;
+                auto cur = gep;
+                while (true) {
+                    auto base_ptr = cur->base_ptr();
+                    if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(cur->get_indexes()[0]);
+                        const_int && const_int->get_val() == 0) {
+                        inherit_graph.emplace(gep, base_ptr);
+                        break;
+                    }
+                    if (cur == gep) {
+                        if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(cur->get_indexes()[0]);
+                            !const_int || const_int->get_val() != 0) {
+                            auto a1 = alloca_id++;
+                            auto a2 = alloca_id++;
+                            alias_info->add_pair(a1, a2);
+                            attrs.push_back(a1);
+                            alias_info->append_attr(cur->base_ptr(), a2);
+                        }
+                    }
+                    if (auto base_gep = std::dynamic_pointer_cast<ir::Getelementptr>(base_ptr))
+                        cur = base_gep;
+                    else
+                        break;
+                }
+                alias_info->add_value(gep, std::move(attrs));
+                geps.push_back(gep);
+                continue;
+            }
+            if (auto bitcast = std::dynamic_pointer_cast<ir::Bitcast>(inst)) {
+                alias_info->add_value(bitcast, {});
+                continue;
+            }
+            if (inst->is_type(ir::Instruction::InstructionType::LOAD) ||
+                inst->is_type(ir::Instruction::InstructionType::CALL)) {
+                alias_info->add_value(inst, {});
+                continue;
+            }
+            if (auto phi = std::dynamic_pointer_cast<ir::Phi>(inst)) {
+                alias_info->add_value(phi, {});
+                std::unordered_set<std::shared_ptr<ir::Value>> inherit_set;
+                for (auto &value : phi->values()) {
+                    if (std::dynamic_pointer_cast<ir::Constant>(value)) continue;
+                    inherit_set.insert(value);
+                    // NOTE: up to support 2 inherit edges now
+                    if (inherit_set.size() > 2) break;
+                }
+                if (inherit_set.size() == 1)
+                    inherit_graph.emplace(phi, *inherit_set.begin());
+                else if (inherit_set.size() == 2)
+                    inherit_graph.emplace(phi, *inherit_set.begin(), *std::next(inherit_set.begin()));
+            }
+        }
+    }
+
+    // TODO TBAA
+    // TODO geps
+
+    alias_info->add_distinct_group(global_group);
+    alias_info->add_distinct_group(stack_group);
+
+    // spred
+    while (true) {
+        bool modified = false;
+        for (const auto &edge : inherit_graph) {
+            if (edge.src2 == nullptr)
+                modified |= alias_info->append_attr(edge.dst, alias_info->inherit_from(edge.src1));
+            else {
+                auto lhs = alias_info->inherit_from(edge.src1);
+                auto rhs = alias_info->inherit_from(edge.src2);
+                std::sort(lhs.begin(), lhs.end());
+                std::sort(rhs.begin(), rhs.end());
+                std::vector<uint32_t> intersection;
+                std::set_intersection(
+                    lhs.cbegin(), lhs.cend(), rhs.cbegin(), rhs.cend(), std::back_inserter(intersection));
+                modified |= alias_info->append_attr(edge.dst, intersection);
+            }
+        }
+        if (!modified) break;
+    }
+}
+}  // namespace opt::pass

@@ -6,6 +6,8 @@
 #include <utility>
 #include <vector>
 
+#include "util.hpp"
+
 namespace ir::opt_support {
 static uint64_t encode(uint32_t v1, uint32_t v2) {
     assert(v1 != v2);
@@ -45,7 +47,7 @@ const std::vector<uint32_t> &AliasInfo::inherit_from(std::shared_ptr<ir::Value> 
     return pointer_attrs.at(ptr);
 }
 
-bool AliasInfo::append_atrr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs) {
+bool AliasInfo::append_attr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs) {
     if (new_attrs.empty()) return false;
     assert(pointer_attrs.count(p));
     auto &attrs = pointer_attrs.at(p);
@@ -64,6 +66,12 @@ bool AliasInfo::append_attr(std::shared_ptr<ir::Value> p, uint32_t new_attr) {
         return true;
     }
     return false;
+}
+
+void AliasInfo::clear() {
+    distinct_pairs.clear();
+    distinct_groups.clear();
+    pointer_attrs.clear();
 }
 
 }  // namespace ir::opt_support

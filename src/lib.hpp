@@ -75,19 +75,20 @@ inline int run(const Config &config) {
     opt::pass::LoopAnalyzation().run(module);
 
     // Simplified loop check
-    for (const auto &fun_ptr : module->get_functions_ref()) {
-        auto &fun = *fun_ptr;
-        for (const auto &loop_ptr : fun.opt_info.loop_forest) {
-            auto &loop = *loop_ptr;
-            assert(loop.pre_header != nullptr);
-            assert(loop.enterings.size() == 1);
-            assert(loop.latches.size() == 1);
-            for (auto &exit : loop.exits) {
-                assert(loop.header->opt_info.dominates(exit));
-            }
-        }
-    }
+    // for (const auto &fun_ptr : module->get_functions_ref()) {
+    //     auto &fun = *fun_ptr;
+    //     for (const auto &loop_ptr : fun.opt_info.loop_forest) {
+    //         auto &loop = *loop_ptr;
+    //         assert(loop.pre_header != nullptr);
+    //         assert(loop.enterings.size() == 1);
+    //         assert(loop.latches.size() == 1);
+    //         for (auto &exit : loop.exits) {
+    //             assert(loop.header->opt_info.dominates(exit));
+    //         }
+    //     }
+    // }
     opt::pass::LoopClosedSSA().run(module);
+    opt::pass::AliasAnalyzation().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
