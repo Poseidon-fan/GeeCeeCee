@@ -58,9 +58,11 @@ struct LoopInfo {
     int depth;
 
     // recursive judge if given block is in the loop
-    bool contains(std::shared_ptr<ir::BasicBlock> block) const;
+    [[nodiscard]] bool contains(std::shared_ptr<ir::BasicBlock> block) const;
     // recusive search all blocks in the loop
     std::unordered_set<std::shared_ptr<ir::BasicBlock>> all_blocks() const;
+    // determine if the loop defines a value
+    [[nodiscard]] bool defined(std::shared_ptr<ir::Value> value) const;
 };
 class LoopForest {
     std::vector<std::shared_ptr<LoopInfo>> top_loops;

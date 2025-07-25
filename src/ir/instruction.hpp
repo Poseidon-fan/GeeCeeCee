@@ -206,6 +206,7 @@ public:
     std::string to_string() const override;
     std::shared_ptr<Instruction> clone() const override;
     [[nodiscard]] std::shared_ptr<Value> addr() const { return operands[1]; }
+    [[nodiscard]] std::shared_ptr<Value> val() const { return operands[0]; }
 
 private:
     explicit Store(const std::shared_ptr<BasicBlock> &parent_block, std::string name = "")

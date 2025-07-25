@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
+#include <memory>
 #include <utility>
 #include <vector>
 
+#include "ir/value.hpp"
 #include "util.hpp"
 
 namespace ir::opt_support {
@@ -98,6 +100,14 @@ std::unordered_set<std::shared_ptr<ir::BasicBlock>> LoopInfo::all_blocks() const
     }
     return blocks;
 }
+
+bool LoopInfo::defined(std::shared_ptr<ir::Value> value) const {
+    if (std::dynamic_pointer_cast<ir::Constant>(value)) return false;
+    if (std::dynamic_pointer_cast<ir::Argument>(value)) return false;
+    assert(std::dynamic_pointer_cast<ir::Instruction>(value));
+    return this->contains((std::dynamic_pointer_cast<ir::Instruction>(value))->get_parent_block().lock());
+}
+
 void BasicBlockOptInfo::remove_successor(const std::shared_ptr<ir::BasicBlock> &successor) {
     successors.erase(std::remove_if(successors.begin(),
                                     successors.end(),
