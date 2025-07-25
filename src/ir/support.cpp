@@ -79,6 +79,22 @@ void AliasInfo::clear() {
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
+std::optional<std::shared_ptr<ir::Constant>> SCEVExpr::constant() {
+    if (std::holds_alternative<std::shared_ptr<ir::Constant>>(value)) {
+        return std::get<std::shared_ptr<ir::Constant>>(value);
+    }
+    return std::nullopt;
+}
+
+std::optional<std::reference_wrapper<std::vector<std::shared_ptr<SCEVExpr>>>> SCEVExpr::operands() {
+    if (std::holds_alternative<std::vector<std::shared_ptr<SCEVExpr>>>(value)) {
+        return std::ref(std::get<std::vector<std::shared_ptr<SCEVExpr>>>(value));
+    }
+    return std::nullopt;
+}
+}  // namespace ir::opt_support
+
+namespace ir::opt_support {
 bool LoopInfo::contains(std::shared_ptr<ir::BasicBlock> block) const {
     if (std::find(blocks.begin(), blocks.end(), block) != blocks.end()) return true;
     for (const auto &child : children) {

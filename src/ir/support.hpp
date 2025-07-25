@@ -3,16 +3,19 @@
 #define GEECEECEE_IR_SUPPORT_HPP
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <variant>
 #include <vector>
 
 namespace ir {
 class Value;
 class Function;
 class BasicBlock;
+class Constant;
 }  // namespace ir
 
 namespace ir::opt_support {
@@ -119,6 +122,22 @@ public:
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
+struct SCEVExpr {
+    enum class SCEVType { CONSTANT, ADD_REC } type;
+    std::variant<std::shared_ptr<ir::Constant>, std::vector<std::shared_ptr<SCEVExpr>>> value;
+    std::weak_ptr<LoopInfo> loop;
+
+    // helper function attributes, decode variant
+    std::optional<std::shared_ptr<ir::Constant>> constant();
+    std::optional<std::reference_wrapper<std::vector<std::shared_ptr<SCEVExpr>>>> operands();
+};
+
+class SCEVInfo {
+    std::unordered_map<std::shared_ptr<ir::Value>, std::unique_ptr<SCEVExpr>> expr_map;
+};
+}  // namespace ir::opt_support
+
+namespace ir::opt_support {
 struct FunctionOptInfo {
     ir::Function *parent_func;
 
@@ -164,6 +183,7 @@ struct BasicBlockOptInfo {
 
 struct ModuleOptInfo {
     AliasInfo alias_info;
+    SCEVInfo scev_info;
 };
 
 }  // namespace ir::opt_support
