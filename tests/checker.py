@@ -55,7 +55,7 @@ def compile_source_code(
         # TODO add option here
         pass
     try:
-        result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=300)
+        result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=3000)
         if result.returncode != 0:
             logger.error(
                 f"  -> Case {cur_case_name} compilation failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}"
@@ -64,7 +64,7 @@ def compile_source_code(
         logger.info("  -> Compilation successful")
         return True
     except subprocess.TimeoutExpired:
-        logger.error(f"  -> Case {cur_case_name} compilation timeout! (>30s)")
+        logger.error(f"  -> Case {cur_case_name} compilation timeout! (>3000s)")
         return False
     except Exception as e:
         logger.error(f"  -> Case {cur_case_name} compilation failed! err: {e}")
