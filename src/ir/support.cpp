@@ -85,6 +85,19 @@ bool LoopInfo::contains(std::shared_ptr<ir::BasicBlock> block) const {
     return false;
 }
 
+std::unordered_set<std::shared_ptr<ir::BasicBlock>> LoopInfo::all_blocks() const {
+    std::unordered_set<std::shared_ptr<ir::BasicBlock>> blocks;
+    blocks.insert(this->blocks.begin(), this->blocks.end());
+    for (const auto &child : children) {
+        auto child_blocks = child->all_blocks();
+        // FIXME: remove this assertion
+        for (const auto &child_block : child_blocks) {
+            assert(blocks.find(child_block) == blocks.end() && "block in child loop should not be in parent loop");
+        }
+        blocks.insert(child_blocks.begin(), child_blocks.end());
+    }
+    return blocks;
+}
 void BasicBlockOptInfo::remove_successor(const std::shared_ptr<ir::BasicBlock> &successor) {
     successors.erase(std::remove_if(successors.begin(),
                                     successors.end(),
