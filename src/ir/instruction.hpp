@@ -206,6 +206,7 @@ public:
     std::string to_string() const override;
     std::shared_ptr<Instruction> clone() const override;
     [[nodiscard]] std::shared_ptr<Value> addr() const { return operands[1]; }
+    [[nodiscard]] std::shared_ptr<Value> val() const { return operands[0]; }
 
 private:
     explicit Store(const std::shared_ptr<BasicBlock> &parent_block, std::string name = "")
@@ -340,6 +341,13 @@ public:
                                                      std::string name = "");
     bool is_lcssa = false;  // if the phi is inserted by `LoopClosedSSA`
     void update_operand(const std::shared_ptr<BasicBlock> &basic_block, const std::shared_ptr<Value> &value);
+    [[nodiscard]] std::vector<std::shared_ptr<Value>> values() const {
+        std::vector<std::shared_ptr<Value>> result;
+        for (size_t i = 0; i + 1 < operands.size(); i += 2) {
+            result.push_back(operands[i]);
+        }
+        return result;
+    }
     std::string to_string() const override;
     std::shared_ptr<Instruction> clone() const override;
 

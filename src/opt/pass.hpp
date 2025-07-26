@@ -39,6 +39,8 @@ COMMON_PASS(LoopRotation);
 COMMON_PASS(LoadReduce);
 COMMON_PASS(LoopSimplification);
 COMMON_PASS(LoopClosedSSA);
+COMMON_PASS(AliasAnalyzation);
+COMMON_PASS(LoopInvariantCodeMotion);
 
 }  // namespace opt::pass
 

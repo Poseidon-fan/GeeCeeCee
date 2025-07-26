@@ -2,25 +2,23 @@
 #ifndef GEECEECEE_IR_SUPPORT_HPP
 #define GEECEECEE_IR_SUPPORT_HPP
 
-#include <algorithm>
 #include <cstdint>
-#include <iostream>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <variant>
 #include <vector>
-
-#include "util.hpp"
 
 namespace ir {
 class Value;
 class Function;
 class BasicBlock;
+class Constant;
 }  // namespace ir
 
 namespace ir::opt_support {
-// referenced from https://github.com/dtcxzyw/cmmc/blob/main/cmmc/Analysis/AliasAnalysis.cpp
 class AliasInfo {
     std::unordered_set<uint64_t> distinct_pairs;
     std::vector<std::unordered_set<uint32_t>> distinct_groups;
@@ -33,8 +31,9 @@ public:
     void add_value(std::shared_ptr<ir::Value> p, std::vector<uint32_t> attrs);
     bool is_distinct(std::shared_ptr<ir::Value> p1, std::shared_ptr<ir::Value> p2) const;
     const std::vector<uint32_t> &inherit_from(std::shared_ptr<ir::Value> ptr) const;
-    bool append_atrr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs);
+    bool append_attr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs);
     bool append_attr(std::shared_ptr<ir::Value> p, uint32_t new_attr);
+    void clear();
 };
 }  // namespace ir::opt_support
 
@@ -62,7 +61,11 @@ struct LoopInfo {
     int depth;
 
     // recursive judge if given block is in the loop
-    bool contains(std::shared_ptr<ir::BasicBlock> block) const;
+    [[nodiscard]] bool contains(std::shared_ptr<ir::BasicBlock> block) const;
+    // recusive search all blocks in the loop
+    std::unordered_set<std::shared_ptr<ir::BasicBlock>> all_blocks() const;
+    // determine if the loop defines a value
+    [[nodiscard]] bool defined(std::shared_ptr<ir::Value> value) const;
 };
 class LoopForest {
     std::vector<std::shared_ptr<LoopInfo>> top_loops;
@@ -119,6 +122,22 @@ public:
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
+struct SCEVExpr {
+    enum class SCEVType { CONSTANT, ADD_REC } type;
+    std::variant<std::shared_ptr<ir::Constant>, std::vector<std::shared_ptr<SCEVExpr>>> value;
+    std::weak_ptr<LoopInfo> loop;
+
+    // helper function attributes, decode variant
+    std::optional<std::shared_ptr<ir::Constant>> constant();
+    std::optional<std::reference_wrapper<std::vector<std::shared_ptr<SCEVExpr>>>> operands();
+};
+
+class SCEVInfo {
+    std::unordered_map<std::shared_ptr<ir::Value>, std::unique_ptr<SCEVExpr>> expr_map;
+};
+}  // namespace ir::opt_support
+
+namespace ir::opt_support {
 struct FunctionOptInfo {
     ir::Function *parent_func;
 
@@ -164,6 +183,7 @@ struct BasicBlockOptInfo {
 
 struct ModuleOptInfo {
     AliasInfo alias_info;
+    SCEVInfo scev_info;
 };
 
 }  // namespace ir::opt_support

@@ -3,8 +3,12 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
+#include <memory>
 #include <utility>
 #include <vector>
+
+#include "ir/value.hpp"
+#include "util.hpp"
 
 namespace ir::opt_support {
 static uint64_t encode(uint32_t v1, uint32_t v2) {
@@ -45,7 +49,7 @@ const std::vector<uint32_t> &AliasInfo::inherit_from(std::shared_ptr<ir::Value> 
     return pointer_attrs.at(ptr);
 }
 
-bool AliasInfo::append_atrr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs) {
+bool AliasInfo::append_attr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs) {
     if (new_attrs.empty()) return false;
     assert(pointer_attrs.count(p));
     auto &attrs = pointer_attrs.at(p);
@@ -66,6 +70,28 @@ bool AliasInfo::append_attr(std::shared_ptr<ir::Value> p, uint32_t new_attr) {
     return false;
 }
 
+void AliasInfo::clear() {
+    distinct_pairs.clear();
+    distinct_groups.clear();
+    pointer_attrs.clear();
+}
+
+}  // namespace ir::opt_support
+
+namespace ir::opt_support {
+std::optional<std::shared_ptr<ir::Constant>> SCEVExpr::constant() {
+    if (std::holds_alternative<std::shared_ptr<ir::Constant>>(value)) {
+        return std::get<std::shared_ptr<ir::Constant>>(value);
+    }
+    return std::nullopt;
+}
+
+std::optional<std::reference_wrapper<std::vector<std::shared_ptr<SCEVExpr>>>> SCEVExpr::operands() {
+    if (std::holds_alternative<std::vector<std::shared_ptr<SCEVExpr>>>(value)) {
+        return std::ref(std::get<std::vector<std::shared_ptr<SCEVExpr>>>(value));
+    }
+    return std::nullopt;
+}
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
@@ -75,6 +101,27 @@ bool LoopInfo::contains(std::shared_ptr<ir::BasicBlock> block) const {
         if (child->contains(block)) return true;
     }
     return false;
+}
+
+std::unordered_set<std::shared_ptr<ir::BasicBlock>> LoopInfo::all_blocks() const {
+    std::unordered_set<std::shared_ptr<ir::BasicBlock>> blocks;
+    blocks.insert(this->blocks.begin(), this->blocks.end());
+    for (const auto &child : children) {
+        auto child_blocks = child->all_blocks();
+        // FIXME: remove this assertion
+        for (const auto &child_block : child_blocks) {
+            assert(blocks.find(child_block) == blocks.end() && "block in child loop should not be in parent loop");
+        }
+        blocks.insert(child_blocks.begin(), child_blocks.end());
+    }
+    return blocks;
+}
+
+bool LoopInfo::defined(std::shared_ptr<ir::Value> value) const {
+    if (std::dynamic_pointer_cast<ir::Constant>(value)) return false;
+    if (std::dynamic_pointer_cast<ir::Argument>(value)) return false;
+    assert(std::dynamic_pointer_cast<ir::Instruction>(value));
+    return this->contains((std::dynamic_pointer_cast<ir::Instruction>(value))->get_parent_block().lock());
 }
 
 void BasicBlockOptInfo::remove_successor(const std::shared_ptr<ir::BasicBlock> &successor) {

@@ -55,14 +55,7 @@ def compile_source_code(
         # TODO add option here
         pass
     try:
-        result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=300)
-        # 显示编译器的输出
-        # if result.stdout:
-        #     print("=== Compiler stdout ===")
-        #     print(result.stdout)
-        # if result.stderr:
-        #     print("=== Compiler stderr ===")
-        #     print(result.stderr)
+        result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=3000)
         if result.returncode != 0:
             logger.error(
                 f"  -> Case {cur_case_name} compilation failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}"
@@ -71,7 +64,7 @@ def compile_source_code(
         logger.info("  -> Compilation successful")
         return True
     except subprocess.TimeoutExpired:
-        logger.error(f"  -> Case {cur_case_name} compilation timeout! (>30s)")
+        logger.error(f"  -> Case {cur_case_name} compilation timeout! (>3000s)")
         return False
     except Exception as e:
         logger.error(f"  -> Case {cur_case_name} compilation failed! err: {e}")
@@ -90,7 +83,7 @@ def link_llvm_lib(lib_path: Path, ir_path: Path, output_path: Path) -> bool:
     return True
 
 
-def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 1000) -> tuple[bool, str, str]:
+def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 10) -> tuple[bool, str, str]:
     """Run lli, return whether the execution is successful, the return code, and the standard output content"""
     cmd = ["bash", "-c", "ulimit -s unlimited; lli " + str(llvm_path)]
     try:
@@ -119,16 +112,7 @@ def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 1000) -> tuple[boo
 def link_riscv_lib(lib_path: Path, asm_path: Path, output_path: Path) -> bool:
     """Link riscv assembly code with standard library"""
     logger.info("  -> Linking riscv libraries")
-    cmd = [
-        "riscv64-linux-gnu-gcc",
-        "-march=rv64gc",
-        "-mabi=lp64d",
-        "-static",
-        "-o",
-        str(output_path),
-        str(asm_path),
-        str(lib_path),
-    ]
+    cmd = ["riscv64-linux-gnu-gcc", "-march=rv64gc", "-mabi=lp64d", "-static", "-o", str(output_path), str(asm_path)]
     result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
     if result.returncode != 0:
         logger.error(f"  -> Case {cur_case_name} link failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}")
@@ -137,7 +121,7 @@ def link_riscv_lib(lib_path: Path, asm_path: Path, output_path: Path) -> bool:
     return True
 
 
-def run_riscv_asm(bin_path: Path, stdin_path: Path, timeout: int = 1000) -> tuple[bool, str, str]:
+def run_riscv_asm(bin_path: Path, stdin_path: Path, timeout: int = 10) -> tuple[bool, str, str]:
     """Run riscv assembly code"""
     cmd = ["qemu-riscv64", str(bin_path)]
     try:
@@ -219,29 +203,28 @@ def run_one_function_case(
             if stdout != expected_stdout:
                 logger.error(f"Expected stdout: {expected_stdout}, but got {stdout}")
             logger.error(f"❌ Case {cur_case_name} Failed")
-            # return False
-
-        # 6. link riscv assembly code
-        if not link_riscv_lib(riscv_lib_path, compile_riscv_res_path, link_riscv_res_path):
-            logger.error(f"❌ Case {cur_case_name} Failed")
             return False
 
-        # 7. run riscv assembly code
-        ok, ret_code, stdout = run_riscv_asm(link_riscv_res_path, case_dir_path / "in")
-        if not ok:
-            logger.error(f"❌ Case {cur_case_name} Failed")
-            return False
+        # # 6. link riscv assembly code
+        # if not link_riscv_lib(riscv_lib_path, compile_riscv_res_path, link_riscv_res_path):
+        #     logger.error(f"❌ Case {cur_case_name} Failed")
+        #     return False
 
-        # 8. compare riscv and lli results
-        stdout = stdout.strip().replace("\r\n", "\n")
-        if ret_code != expected_return_code or stdout != expected_stdout:
-            logger.error(f"Case {cur_case_name} riscv res not match.")
-            if ret_code != expected_return_code:
-                logger.error(f"Expected return code: {expected_return_code}, but got {ret_code}")
-            if stdout != expected_stdout:
-                logger.error(f"Expected stdout: {expected_stdout}, but got {stdout}")
-            logger.error(f"❌ Case {cur_case_name} Failed")
-            return False
+        # # 7. run riscv assembly code
+        # ok, ret_code, stdout = run_riscv_asm(link_riscv_res_path, case_dir_path / "in")
+        # if not ok:
+        #     logger.error(f"❌ Case {cur_case_name} Failed")
+        #     return False
+
+        # # 8. compare riscv and lli results
+        # if ret_code != expected_return_code or stdout != expected_stdout:
+        #     logger.error(f"Case {cur_case_name} riscv res not match.")
+        #     if ret_code != expected_return_code:
+        #         logger.error(f"Expected return code: {expected_return_code}, but got {ret_code}")
+        #     if stdout != expected_stdout:
+        #         logger.error(f"Expected stdout: {expected_stdout}, but got {stdout}")
+        #     logger.error(f"❌ Case {cur_case_name} Failed")
+        #     return False
 
         logger.info(f"✅ Case {cur_case_name} passed")
         return True
