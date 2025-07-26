@@ -60,18 +60,18 @@ inline int run(const Config &config) {
     // opt::pass::DeadCodeElimination().run(module);
     // opt::pass::FunctionInlining().run(module);
     // opt::pass::ConstArrayFold().run(module);
-    opt::pass::ConstFold().run(module);
+    // opt::pass::ConstFold().run(module);
     // opt::pass::TailRecursionElimination().run(module);
     // opt::pass::SparseConditionalConstantPropagation().run(module);
     //
-    opt::pass::RemoveUnreachableInstructions().run(module);
-    opt::pass::ControlFlowGraphAnalyzation().run(module);
-    opt::pass::RemoveUnreachableBasicBlocks().run(module);
-    opt::pass::DominanceAnalyzation().run(module);
+    // opt::pass::RemoveUnreachableInstructions().run(module);
+    // opt::pass::ControlFlowGraphAnalyzation().run(module);
+    // opt::pass::RemoveUnreachableBasicBlocks().run(module);
+    // opt::pass::DominanceAnalyzation().run(module);
     // opt::pass::LoopAnalyzation().run(module);
     // opt::pass::LoopSimplification().run(module);
-    opt::pass::ControlFlowGraphAnalyzation().run(module);
-    opt::pass::DominanceAnalyzation().run(module);
+    // opt::pass::ControlFlowGraphAnalyzation().run(module);
+    // opt::pass::DominanceAnalyzation().run(module);
     // opt::pass::LoopAnalyzation().run(module);
     // opt::pass::GlobalValueNumbering().run(module);
 

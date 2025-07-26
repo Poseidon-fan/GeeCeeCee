@@ -311,22 +311,11 @@ void RVTranslator::translate_binary_op(std::shared_ptr<ir::Instruction> inst, RV
         case ir::Instruction::InstructionType::ASHR:
             // 移位操作保持原有实现
             {
+            assert(false);
                 auto operand1 = get_operand(bb, operands[0]);
                 auto operand2 = get_operand(bb, operands[1]);
                 auto result = allocate_register();
                 value_to_operand[inst.get()] = result;
-
-                auto promote_to_reg = [&](RVOperand* op) -> RVOperand* {
-                    if (op->get_kind() == RVOperand::Kind::IMM) {
-                        auto *reg = allocate_register();
-                        bb->add_inst(RVLi::create(reg, op));
-                        return reg;
-                    }
-                    return op;
-                };
-
-                operand1 = promote_to_reg(operand1);
-                operand2 = promote_to_reg(operand2);
 
                 switch (inst->get_ins_type()) {
                     case ir::Instruction::InstructionType::SHL:
@@ -507,6 +496,44 @@ void RVTranslator::translate_xor(std::shared_ptr<ir::Instruction> inst, RVBasicB
     predefines[inst.get()] = std::vector<RVInstruction*>();
 }
 
+// 辅助函数：检查数字是否可以优化为移位操作
+std::vector<int> RVTranslator::can_optimize(long long num) {
+    std::vector<int> result;
+    long long i = 1;
+    while (i < num) {
+        i *= 2;
+    }
+    if (i == num) {
+        result.push_back(static_cast<int>(i));
+        return result;
+    }
+    
+    // 检查是否为2的幂次方
+    if (__builtin_popcountll(num) == 2) {
+        for (long long j = 1; j < i; j *= 2) {
+            if (((num - j) & (num - j - 1)) == 0) {
+                result.push_back(static_cast<int>(j));
+                result.push_back(static_cast<int>(num - j));
+                break;
+            }
+        }
+    } else if (__builtin_popcountll(i - num) == 1) {
+        result.push_back(static_cast<int>(i));
+        result.push_back(static_cast<int>(num - i));
+    }
+    return result;
+}
+
+// 辅助函数：计算移位位数
+int RVTranslator::get_shift(int temp) {
+    int shift = 0;
+    while (temp >= 2) {
+        shift++;
+        temp /= 2;
+    }
+    return shift;
+}
+
 void RVTranslator::translate_mul(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
     auto &operands = inst->get_operands_ref();
     auto left_val = operands[0];
@@ -521,20 +548,96 @@ void RVTranslator::translate_mul(std::shared_ptr<ir::Instruction> inst, RVBasicB
     auto left = get_operand(bb, left_val);
     auto right = get_operand_or_imm(bb, right_val, true);
 
-    // 简单的乘法实现，可以后续优化
-    if (right->get_kind() == RVOperand::Kind::IMM) {
-        auto imm = dynamic_cast<RVImmediate*>(right);
-        if (imm->value() == 1) {
-            bb->add_inst(RVMv::create(res_reg, left));
-        } else if (imm->value() == 0) {
-            bb->add_inst(RVLi::create(res_reg, RVImmediate::create(0)));
-        } else {
-            // 需要将立即数加载到寄存器
+    // 检查是否为64位操作
+    if (inst->get_type()->is_integer_ty() &&
+        std::dynamic_pointer_cast<ir::IntegerType>(inst->get_type())->bits_num() == 64) {
+        assert(false);
+        // 64位乘法，直接使用mul指令
+        if (right->get_kind() == RVOperand::Kind::IMM) {
+            auto imm = dynamic_cast<RVImmediate*>(right);
             auto right_reg = allocate_register();
             bb->add_inst(RVLi::create(right_reg, right));
-            bb->add_inst(RVMulw::create(res_reg, left, right_reg));
+            bb->add_inst(RVMul::create(res_reg, left, right_reg));
+        } else {
+            bb->add_inst(RVMul::create(res_reg, left, right));
+        }
+        value_to_operand[inst.get()] = res_reg;
+        predefines[inst.get()] = std::vector<RVInstruction*>();
+        return;
+    }
+
+    // 32位乘法的优化
+    if (right->get_kind() == RVOperand::Kind::IMM) {
+        auto imm = dynamic_cast<RVImmediate*>(right);
+        long long value = imm->value();
+        
+        if (value == 1) {
+            // 乘以1，直接移动
+            bb->add_inst(RVMv::create(res_reg, left));
+        } else if (value == -1) {
+            // 乘以-1，相当于0减去操作数
+            bb->add_inst(RVSubw::create(res_reg, reg_info::get_zero(), left));
+        } else if (value == 0) {
+            // 乘以0，直接加载0
+            bb->add_inst(RVLi::create(res_reg, RVImmediate::create(0)));
+        } else {
+            // 尝试优化为移位操作
+            std::vector<int> opt_result = can_optimize(std::abs(value));
+            if (!opt_result.empty()) {
+                // 如果原数为负数，先取负
+                if (value < 0) {
+                    auto temp_reg = allocate_register();
+                    bb->add_inst(RVSubw::create(temp_reg, reg_info::get_zero(), left));
+                    left = temp_reg;
+                }
+                
+                auto assist_reg = allocate_register();
+                
+                if (opt_result.size() == 1) {
+                    // 单个移位操作
+                    int shift = get_shift(std::abs(opt_result[0]));
+                    bb->add_inst(RVSlliw::create(res_reg, left, RVImmediate::create(shift)));
+                } else if (opt_result.size() == 2) {
+                    // 两个移位操作的组合
+                    assert(opt_result[0] > 0);
+                    int shift = get_shift(std::abs(opt_result[0]));
+                    
+                    if (shift == 0) {
+                        bb->add_inst(RVMv::create(res_reg, left));
+                    } else {
+                        bb->add_inst(RVSlliw::create(res_reg, left, RVImmediate::create(shift)));
+                    }
+                    
+                    bool flag = opt_result[1] > 0;
+                    shift = get_shift(std::abs(opt_result[1]));
+                    
+                    if (flag) {
+                        // 加法
+                        if (shift == 0) {
+                            bb->add_inst(RVAddw::create(res_reg, left, res_reg));
+                        } else {
+                            bb->add_inst(RVSlliw::create(assist_reg, left, RVImmediate::create(shift)));
+                            bb->add_inst(RVAddw::create(res_reg, assist_reg, res_reg));
+                        }
+                    } else {
+                        // 减法
+                        if (shift == 0) {
+                            bb->add_inst(RVSubw::create(res_reg, res_reg, left));
+                        } else {
+                            bb->add_inst(RVSlliw::create(assist_reg, left, RVImmediate::create(shift)));
+                            bb->add_inst(RVSubw::create(res_reg, res_reg, assist_reg));
+                        }
+                    }
+                }
+            } else {
+                // 无法优化，需要将立即数加载到寄存器
+                auto right_reg = allocate_register();
+                bb->add_inst(RVLi::create(right_reg, right));
+                bb->add_inst(RVMulw::create(res_reg, left, right_reg));
+            }
         }
     } else {
+        // 两个寄存器相乘
         bb->add_inst(RVMulw::create(res_reg, left, right));
     }
 
