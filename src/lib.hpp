@@ -88,9 +88,9 @@ inline int run(const Config &config) {
     //         }
     //     }
     // }
-    opt::pass::LoopClosedSSA().run(module);
-    opt::pass::AliasAnalyzation().run(module);
-    opt::pass::LoopInvariantCodeMotion().run(module);
+    // opt::pass::LoopClosedSSA().run(module);
+    // opt::pass::AliasAnalyzation().run(module);
+    // opt::pass::LoopInvariantCodeMotion().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
