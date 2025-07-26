@@ -84,7 +84,7 @@ private:
     // 映射表
     std::unordered_map<ir::Value *, RVOperand*> value_to_operand;
     std::unordered_map<ir::BasicBlock *, std::string> bb_to_label;
-    std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
+    // std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
     std::unordered_map<ir::Value*, int> ptr2offset; // GEP 指针到偏移的映射
 };
 
