@@ -11,17 +11,16 @@ namespace backend::riscv {
 
 class RVGlobalVar {
 public:
-    using Ptr = std::shared_ptr<RVGlobalVar>;
-
-    static Ptr create(ir::GlobalVariable *gv);
-
     std::string printAsm() const;
     bool is_zero_initialized() const;
 
-private:
-    explicit RVGlobalVar(ir::GlobalVariable *gv);
+    // 构造函数和析构函数公开
+    explicit RVGlobalVar(ir::GlobalVariable *gv, bool is_zero_init);
+    ~RVGlobalVar();
 
+private:
     ir::GlobalVariable *gv;
+    bool is_zero_init_ = false;
 };
 
 }  // namespace backend::riscv

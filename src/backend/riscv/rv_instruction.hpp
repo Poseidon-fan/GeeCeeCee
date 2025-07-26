@@ -2,7 +2,6 @@
 #define GEECEECEE_RV_INSTRUCTION_HPP
 
 #pragma once
-#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -12,7 +11,6 @@
 namespace backend::riscv {
 
 class RVInstruction;
-using RVInstPtr = std::shared_ptr<RVInstruction>;
 
 /* --- 指令枚举，与字符串映射 --- */
 enum class RVInstType {
@@ -75,8 +73,6 @@ enum class RVInstType {
     BNE,
     BLT,
     BGE,
-    BLTU,
-    BGEU,
     // U-type
     LUI,
     AUIPC,
@@ -95,32 +91,65 @@ enum class RVInstType {
     FLE,
     FMV_S,
     FCVT_S_W,
+    FCVT_W_S,
     FLW,
     FLD,
     // 伪指令等可再补充
+    EPILOGUE,  // 栈帧恢复指令
 };
 
 extern const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR;
 
 /* --- 指令基类 --- */
-class RVInstruction : public std::enable_shared_from_this<RVInstruction> {
+class RVInstruction {
 public:
-    virtual ~RVInstruction() = default;
+    virtual ~RVInstruction();
     RVInstType get_type() const { return type; }
     const auto &get_operands() const { return operands; }
     virtual std::string to_string() const;  // 形如：add x3, x1, x2
 
-    std::shared_ptr<RVRegister> get_def() const;
-    std::vector<std::shared_ptr<RVRegister>> get_uses() const;
+    RVReg* get_def() const;
+    std::vector<RVReg*> get_uses() const;
+    void add_call_used_reg(RVPhyReg* phy_reg) { operands.push_back(phy_reg); } // 只有 JAL 指令能用
 
-    void replace_def(std::shared_ptr<RVRegister> new_def);
-    void replace_use(std::shared_ptr<RVRegister> old_use, std::shared_ptr<RVRegister> new_use);
-    virtual void replace_operand(const std::shared_ptr<RVOperand> &old_op, const std::shared_ptr<RVOperand> &new_op);
+    void replace_def(RVReg* new_def);
+    void replace_regs(RVReg* old_reg, RVReg* new_reg);
+
+    // 判断该指令是否为 64 位整数操作
+    bool is64Ins() const {
+        switch (type) {
+            case RVInstType::ADD:
+            case RVInstType::SUB:
+            case RVInstType::MUL:
+            case RVInstType::ADDI:
+            case RVInstType::SLT:
+            case RVInstType::SLTI:
+            case RVInstType::SLTIU:
+            case RVInstType::SLTU:
+            case RVInstType::REM:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 判断该指令是否为分支指令
+    bool isBranchIns() const {
+        switch (type) {
+            case RVInstType::BEQ:
+            case RVInstType::BNE:
+            case RVInstType::BLT:
+            case RVInstType::BGE:
+                return true;
+            default:
+                return false;
+        }
+    }
 
 protected:
-    RVInstruction(RVInstType t, std::vector<std::shared_ptr<RVOperand>> ops) : type(t), operands(std::move(ops)) {}
+    RVInstruction(RVInstType t, std::vector<RVOperand*> ops) : type(t), operands(std::move(ops)) {}
     RVInstType type;
-    std::vector<std::shared_ptr<RVOperand>> operands;
+    std::vector<RVOperand*> operands;
 };
 
 /* --- 带 create 的具体指令模板 --- */
@@ -128,13 +157,15 @@ template <RVInstType Ty, size_t N>
 class RVInstImpl final : public RVInstruction {
 public:
     template <typename... Ops>
-    static std::shared_ptr<RVInstImpl> create(Ops &&...ops) {
+    static RVInstImpl* create(Ops&&... ops) {
         static_assert(sizeof...(Ops) == N, "operand number mismatch with riscv instruction spec");
-        return std::shared_ptr<RVInstImpl>(new RVInstImpl({std::forward<Ops>(ops)...}));
+        return new RVInstImpl(std::forward<Ops>(ops)...);
     }
 
 private:
-    explicit RVInstImpl(std::vector<std::shared_ptr<RVOperand>> ops) : RVInstruction(Ty, std::move(ops)) {}
+    template<typename... Ops>
+    explicit RVInstImpl(Ops&&... ops)
+        : RVInstruction(Ty, std::vector<RVOperand*>{std::forward<Ops>(ops)...}) {}
 };
 
 // R-type (3 operands: rd, rs1, rs2)
@@ -201,8 +232,6 @@ using RVBeq = RVInstImpl<RVInstType::BEQ, 3>;    // beq rs1, rs2, offset
 using RVBne = RVInstImpl<RVInstType::BNE, 3>;    // bne rs1, rs2, offset
 using RVBlt = RVInstImpl<RVInstType::BLT, 3>;    // blt rs1, rs2, offset
 using RVBge = RVInstImpl<RVInstType::BGE, 3>;    // bge rs1, rs2, offset
-using RVBltu = RVInstImpl<RVInstType::BLTU, 3>;  // bltu rs1, rs2, offset
-using RVBgeu = RVInstImpl<RVInstType::BGEU, 3>;  // bgeu rs1, rs2, offset
 
 // U-type (2 operands: rd, imm)
 using RVLui = RVInstImpl<RVInstType::LUI, 2>;      // lui rd, imm
@@ -224,8 +253,12 @@ using RVFlt = RVInstImpl<RVInstType::FLT, 3>;            // flt.s rd, fs1, fs2
 using RVFle = RVInstImpl<RVInstType::FLE, 3>;            // fle.s rd, fs1, fs2
 using RVFmv_s = RVInstImpl<RVInstType::FMV_S, 2>;        // fmv.s fd, fs1
 using RVFcvt_s_w = RVInstImpl<RVInstType::FCVT_S_W, 2>;  // fcvt.s.w fd, rs1
+using RVFcvt_w_s = RVInstImpl<RVInstType::FCVT_W_S, 2>;  // fcvt.w.s fd, rs1
 using RVFlw = RVInstImpl<RVInstType::FLW, 3>;            // flw fs1, offset(rs1)
 using RVFld = RVInstImpl<RVInstType::FLD, 3>;            // fld fs1, offset(rs1)
+
+// Epilogue instruction
+using RVEpilogue = RVInstImpl<RVInstType::EPILOGUE, 0>;  // epilogue (伪指令: 栈帧恢复), 已经弃用
 
 }  // namespace backend::riscv
 

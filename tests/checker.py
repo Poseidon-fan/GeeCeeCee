@@ -112,7 +112,7 @@ def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 10) -> tuple[bool,
 def link_riscv_lib(lib_path: Path, asm_path: Path, output_path: Path) -> bool:
     """Link riscv assembly code with standard library"""
     logger.info("  -> Linking riscv libraries")
-    cmd = ["riscv64-linux-gnu-gcc", "-march=rv64gc", "-mabi=lp64d", "-static", "-o", str(output_path), str(asm_path)]
+    cmd = ["riscv64-linux-gnu-gcc", "-march=rv64gc", "-mabi=lp64d", "-static", "-o", str(output_path), str(asm_path), str(lib_path)]
     result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
     if result.returncode != 0:
         logger.error(f"  -> Case {cur_case_name} link failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}")
@@ -205,26 +205,28 @@ def run_one_function_case(
             logger.error(f"❌ Case {cur_case_name} Failed")
             return False
 
-        # # 6. link riscv assembly code
-        # if not link_riscv_lib(riscv_lib_path, compile_riscv_res_path, link_riscv_res_path):
-        #     logger.error(f"❌ Case {cur_case_name} Failed")
-        #     return False
+        # 6. link riscv assembly code
+        if not link_riscv_lib(riscv_lib_path, compile_riscv_res_path, link_riscv_res_path):
+            logger.error(f"❌ Case {cur_case_name} Failed")
+            return False
 
-        # # 7. run riscv assembly code
-        # ok, ret_code, stdout = run_riscv_asm(link_riscv_res_path, case_dir_path / "in")
-        # if not ok:
-        #     logger.error(f"❌ Case {cur_case_name} Failed")
-        #     return False
+        # 7. run riscv assembly code
+        ok, ret_code, stdout = run_riscv_asm(link_riscv_res_path, case_dir_path / "in")
+        if not ok:
+            logger.error(f"❌ Case {cur_case_name} Failed")
+            return False
 
-        # # 8. compare riscv and lli results
-        # if ret_code != expected_return_code or stdout != expected_stdout:
-        #     logger.error(f"Case {cur_case_name} riscv res not match.")
-        #     if ret_code != expected_return_code:
-        #         logger.error(f"Expected return code: {expected_return_code}, but got {ret_code}")
-        #     if stdout != expected_stdout:
-        #         logger.error(f"Expected stdout: {expected_stdout}, but got {stdout}")
-        #     logger.error(f"❌ Case {cur_case_name} Failed")
-        #     return False
+        # 8. compare riscv and lli results
+        stdout = stdout.strip().replace("\r\n", "\n")
+        expected_stdout = expected_stdout.strip().replace("\r\n", "\n")
+        if ret_code != expected_return_code or stdout != expected_stdout:
+            logger.error(f"Case {cur_case_name} riscv res not match.")
+            if ret_code != expected_return_code:
+                logger.error(f"Expected return code: {expected_return_code}, but got {ret_code}")
+            if stdout != expected_stdout:
+                logger.error(f"Expected stdout: {expected_stdout}, but got {stdout}")
+            logger.error(f"❌ Case {cur_case_name} Failed")
+            return False
 
         logger.info(f"✅ Case {cur_case_name} passed")
         return True

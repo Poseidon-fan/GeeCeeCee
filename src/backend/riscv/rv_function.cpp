@@ -1,26 +1,29 @@
 #include "rv_function.hpp"
 
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
+#include <iostream>
 
+#include "rv_basic_block.hpp"
 #include "rv_instruction.hpp"
 #include "rv_operand.hpp"
-#include "rv_reg_info.hpp"
+#include "log.hpp"
 
 namespace backend::riscv {
 
-RVFunction::Ptr RVFunction::create(std::string name) { return Ptr(new RVFunction(std::move(name))); }
+RVFunction::Ptr RVFunction::create(std::string name) { return new RVFunction(std::move(name)); }
 
 RVFunction::RVFunction(std::string name) : name(std::move(name)) {}
 
-RVBasicBlock::Ptr RVFunction::new_block(const std::string &name) {
-    auto block = RVBasicBlock::create(name);
+RVBasicBlock* RVFunction::new_block(const std::string &name) {
+    auto* block = new RVBasicBlock(name);
+    block->set_function(this);
     blocks.push_back(block);
     return block;
 }
 
 std::string RVFunction::to_string() const {
+    // 避免输出空的库函数导致错误
+    if (blocks.empty()) return "";
     std::string ret;
     
     // Remove @ symbol from function name for assembly output
@@ -29,39 +32,50 @@ std::string RVFunction::to_string() const {
         asm_name = asm_name.substr(1);
     }
     
+    ret += ".align\t1\n";
     ret += ".globl " + asm_name + "\n";
     ret += asm_name + ":\n";
-
-    // Prologue
-    auto sp = reg_info::get_sp();
-    auto ra = reg_info::get_ra();
-    // 16-byte alignment
-    int real_stack_size = (stack_size + 15) / 16 * 16;
-    if (real_stack_size > 0) {
-        ret += "\taddi\tsp, sp, " + std::to_string(-real_stack_size) + "\n";
-        // save return address
-        ret += "\tsw\tra, " + std::to_string(real_stack_size - 4) + "(sp)\n";
-    }
 
     for (const auto &block : blocks) {
         ret += block->to_string();
     }
 
-    // Epilogue will be handled by the return instruction translation
     return ret;
 }
 
-int RVFunction::alloc_stack(int size) {
-    int old_size = stack_size;
+void RVFunction::alloc_stack(ir::Alloca* alloca) {
+    auto content_ty = alloca->get_content_type();
+    int size = 0;
+    
+    // 根据内容类型计算大小
+    if (content_ty->is_array_ty()) {
+        auto arr_ty = std::dynamic_pointer_cast<ir::ArrayType>(content_ty);
+        size = arr_ty->bits_num() / 8;
+    } else if (content_ty->is_pointer_ty() || content_ty->is_integer_ty() && content_ty->bits_num() == 64) {
+        size = 8;
+    } else {
+        size = 4;
+    }
+
+    // size = size - 1 - (size - 1) % 16 + 16;
     stack_size += size;
-    return old_size;
+    alloca_inst_offset_map[alloca] = stack_size;
 }
 
-void RVFunction::add_virtual_register(std::shared_ptr<RVVirtualRegister> vir_reg) {
-    virtual_registers.push_back(std::move(vir_reg));
+int RVFunction::get_alloca_inst_offset(ir::Alloca* alloca) {
+    auto it = alloca_inst_offset_map.find(alloca);
+    if (it == alloca_inst_offset_map.end()) {
+        assert(false);
+    }
+    return it->second;
+}
+
+void RVFunction::add_virtual_register(RVVirReg *vir_reg) {
+    all_vir_reg_used.insert(vir_reg);
 }
 
 void RVFunction::liveness_analysis() {
+    // logger::INFO(name + "::Liveness analysis");
     // 1. 初始化 live_use/live_def
     for (const auto &block : blocks) {
         auto &info = block->get_live_info();
@@ -70,16 +84,18 @@ void RVFunction::liveness_analysis() {
         info.live_in.clear();
         info.live_out.clear();
         for (const auto &inst : block->get_insts()) {
-            for (const auto &reg : inst->get_uses()) {
-                if (info.live_def.find(reg) == info.live_def.end()) {
-                    info.live_use.insert(reg);
+            for (auto *use : inst->get_uses()) {
+                if (info.live_def.find(use) == info.live_def.end()) {
+                    info.live_use.insert(use);
                 }
             }
-            if (auto def = inst->get_def()) {
+            if (auto *def = inst->get_def()) {
                 info.live_def.insert(def);
             }
         }
-        info.live_in = info.live_use;
+        for (auto *reg : info.live_use) {
+            info.live_in.insert(reg);
+        }
     }
     // 2. 迭代计算 live_in/live_out
     bool changed = true;
@@ -87,56 +103,97 @@ void RVFunction::liveness_analysis() {
         changed = false;
         for (auto it = blocks.rbegin(); it != blocks.rend(); ++it) {
             auto &block = *it;
-            auto &info = block->get_live_info();
-            std::unordered_set<std::shared_ptr<RVRegister>> new_live_out;
+            // logger::INFO(block->get_name() + "::++it");
+            auto &old_info = block->get_live_info();
+            std::unordered_set<RVReg*> new_live_out;
             for (const auto &succ : block->get_succs()) {
+                // logger::INFO(succ->get_name() + "::block->get_succs()");
                 for (const auto &reg : succ->get_live_info().live_in) {
                     new_live_out.insert(reg);
                 }
             }
-            std::unordered_set<std::shared_ptr<RVRegister>> new_live_in = new_live_out;
-            for (const auto &reg : info.live_def) {
-                new_live_in.erase(reg);
-            }
-            for (const auto &reg : info.live_use) {
+
+            std::unordered_set<RVReg*> new_live_in;
+            for (auto *reg : new_live_out) {
                 new_live_in.insert(reg);
             }
-            if (info.live_out != new_live_out) {
-                info.live_out = new_live_out;
+            for (const auto &reg : old_info.live_def) {
+                new_live_in.erase(reg);
+            }
+            for (const auto &reg : old_info.live_use) {
+                new_live_in.insert(reg);
+            }
+            if (old_info.live_out != new_live_out) {
+                // // 打印 old_info.live_out
+                // std::cout << "[DEBUG] " << block->get_name() << " old live_out: {";
+                // for (auto *reg : old_info.live_out) {
+                //     std::cout << reg->to_string() << ", "; // 或者 reg->id, 视你的实现而定
+                // }
+                // std::cout << "}" << std::endl;
+                //
+                // // 打印 new_live_out
+                // std::cout << "[DEBUG] " << block->get_name() << " new live_out: {";
+                // for (auto *reg : new_live_out) {
+                //     std::cout << reg->to_string() << ", ";
+                // }
+                // std::cout << "}" << std::endl;
+
+                old_info.live_out = new_live_out;
                 changed = true;
             }
-            if (info.live_in != new_live_in) {
-                info.live_in = new_live_in;
-                changed = true;
-            }
+            old_info.live_in.clear();
+            old_info.live_in = new_live_in;
         }
     }
 }
 
-void RVFunction::allocate_stack_space(std::shared_ptr<RVVirtualRegister> vir_reg) {
-    // 为溢出寄存器分配栈空间
-    int offset = stack_size;
-    stack_size += 8;  // 假设每个寄存器占用8字节
-    // 这里可以添加一个映射来记录虚拟寄存器到栈偏移的映射
-    // 暂时简化处理
+void RVFunction::allocate_stack_space(RVVirReg *vir_reg) {
+    // 为每个虚拟寄存器分配唯一的栈空间
+    stack_size += 8; // 每个寄存器占用8字节
+    vir_reg2stack_offset[vir_reg] = stack_size;
 }
 
-int RVFunction::get_stack_offset(std::shared_ptr<RVVirtualRegister> vir_reg) {
-    // 简化实现：假设所有虚拟寄存器都有相同的偏移
-    // 实际应该维护一个映射表
-    return 0;  // 临时返回0
+int RVFunction::get_stack_offset(RVVirReg *vir_reg) {
+    auto it = vir_reg2stack_offset.find(vir_reg);
+    if (it == vir_reg2stack_offset.end()) {
+        std::cerr << "Error: stack offset not found for given virtual register!" << std::endl;
+        assert(false);
+    }
+    return it->second;
 }
 
-void RVFunction::remap_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg,
-                                        std::shared_ptr<RVVirtualRegister> old_reg) {
-    // 简化实现：将新寄存器添加到虚拟寄存器列表
-    add_virtual_register(new_reg);
+void RVFunction::remap_virtual_register(RVVirReg *new_reg, RVVirReg *old_reg) {
+    auto it = vir_reg2stack_offset.find(old_reg);
+    if (it != vir_reg2stack_offset.end()) {
+        vir_reg2stack_offset[new_reg] = it->second;
+    } else {
+        assert(false);
+    }
+    all_vir_reg_used.erase(old_reg);
+    all_vir_reg_used.insert(new_reg);
 }
 
-void RVFunction::replace_virtual_register(std::shared_ptr<RVVirtualRegister> new_reg,
-                                          std::shared_ptr<RVVirtualRegister> old_reg) {
-    // 简化实现：将新寄存器添加到虚拟寄存器列表
-    add_virtual_register(new_reg);
+void RVFunction::replace_virtual_register(RVVirReg *new_reg, RVVirReg *old_reg) {
+    // 替换集合中的 old_reg 为 new_reg
+    all_vir_reg_used.erase(old_reg);
+    all_vir_reg_used.insert(new_reg);
+}
+
+// 参数偏移相关接口实现
+// 注意：模板已在hpp实现为inline，这里无需重复实现
+
+RVFunction::~RVFunction() {
+    for (auto block : blocks) {
+        if (block) delete block;
+    }
+    blocks.clear();
+    for (auto vir_reg : all_vir_reg_used) {
+        if (vir_reg) delete vir_reg;
+    }
+    all_vir_reg_used.clear();
+    vir_reg2stack_offset.clear();
+    stack_size = 0;
+    next_vreg_index = 0;
 }
 
 }  // namespace backend::riscv

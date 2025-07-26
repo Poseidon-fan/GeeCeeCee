@@ -4,40 +4,57 @@
 
 namespace backend::riscv::reg_info {
 
-RVRegister::Ptr get_zero() { return RVRegister::create(0); }
-RVRegister::Ptr get_ra() { return RVRegister::create(1); }
-RVRegister::Ptr get_sp() { return RVRegister::create(2); }
-RVRegister::Ptr get_gp() { return RVRegister::create(3); }
-RVRegister::Ptr get_tp() { return RVRegister::create(4); }
+// 静态物理寄存器组
+static std::vector<RVPhyReg*> cpu_reg_group = [] {
+    std::vector<RVPhyReg*> regs(32);
+    for (int i = 0; i < 32; ++i) {
+        regs[i] = RVPhyReg::create(i);
+    }
+    return regs;
+}();
 
-RVRegister::Ptr get_arg_reg(int index) {
+static std::vector<RVPhyReg*> fpu_reg_group = [] {
+    std::vector<RVPhyReg*> regs(32);
+    for (int i = 0; i < 32; ++i) {
+        regs[i] = RVPhyReg::create(i, "f" + std::to_string(i), RVPhyReg::Type::FLOAT);
+    }
+    return regs;
+}();
+
+RVPhyReg* get_zero() { return cpu_reg_group[0]; }
+RVPhyReg* get_ra() { return cpu_reg_group[1]; }
+RVPhyReg* get_sp() { return cpu_reg_group[2]; }
+RVPhyReg* get_gp() { return cpu_reg_group[3]; }
+RVPhyReg* get_tp() { return cpu_reg_group[4]; }
+
+RVPhyReg* get_arg_reg(int index) {
     if (index < 0 || index > 7) {
         throw std::out_of_range("Argument register index must be between 0 and 7");
     }
     // a0-a7 are x10-x17
-    return RVRegister::create(10 + index);
+    return cpu_reg_group[10 + index];
 }
 
-RVRegister::Ptr get_float_arg_reg(int index) {
+RVPhyReg* get_float_arg_reg(int index) {
     if (index < 0 || index > 7) {
         throw std::out_of_range("Float argument register index must be between 0 and 7");
     }
     // fa0-fa7 are f10-f17
-    return RVRegister::create(10 + index, "fa" + std::to_string(index), RVRegister::Type::FLOAT);
+    return fpu_reg_group[10 + index];
 }
 
-RVRegister::Ptr get_cpu_reg(int index) {
+RVPhyReg* get_cpu_reg(int index) {
     if (index < 0 || index > 31) {
         throw std::out_of_range("CPU register index must be between 0 and 31");
     }
-    return RVRegister::create(index);
+    return cpu_reg_group[index];
 }
 
-RVRegister::Ptr get_fpu_reg(int index) {
+RVPhyReg* get_fpu_reg(int index) {
     if (index < 0 || index > 31) {
         throw std::out_of_range("FPU register index must be between 0 and 31");
     }
-    return RVRegister::create(index, "f" + std::to_string(index), RVRegister::Type::FLOAT);
+    return fpu_reg_group[index];
 }
 
 bool is_caller_saved(int phys_id) {
@@ -78,22 +95,24 @@ bool is_float_callee_saved(int phys_id) {
     return false;
 }
 
-std::vector<RVRegister::Ptr> get_all_cpu_regs() {
-    std::vector<RVRegister::Ptr> cpu_regs;
-    // 创建所有 CPU 寄存器 (x0-x31)
-    for (int i = 0; i <= 31; i++) {
-        cpu_regs.push_back(RVRegister::create(i));
-    }
-    return cpu_regs;
+std::vector<RVPhyReg*> get_all_cpu_regs() {
+    return cpu_reg_group;
 }
 
-std::vector<RVRegister::Ptr> get_all_fpu_regs() {
-    std::vector<RVRegister::Ptr> fpu_regs;
-    // 创建所有 FPU 寄存器 (f0-f31)
-    for (int i = 0; i <= 31; i++) {
-        fpu_regs.push_back(RVRegister::create(i, "f" + std::to_string(i), RVRegister::Type::FLOAT));
+std::vector<RVPhyReg*> get_all_fpu_regs() {
+    return fpu_reg_group;
+}
+
+// 新增：释放所有静态分配的寄存器
+void free_all_regs() {
+    for (auto *reg : cpu_reg_group) {
+        delete reg;
     }
-    return fpu_regs;
+    cpu_reg_group.clear();
+    for (auto *reg : fpu_reg_group) {
+        delete reg;
+    }
+    fpu_reg_group.clear();
 }
 
 }  // namespace backend::riscv::reg_info
