@@ -127,8 +127,11 @@ struct SCEVExpr {
     std::weak_ptr<LoopInfo> loop;
 
     // helper function attributes, decode variant
-    std::optional<int> constant();
-    std::optional<std::reference_wrapper<std::vector<std::shared_ptr<SCEVExpr>>>> operands();
+    std::optional<int> constant() const;
+    std::optional<std::vector<std::shared_ptr<SCEVExpr>>> operands() const;
+    std::optional<std::reference_wrapper<std::vector<std::shared_ptr<SCEVExpr>>>> operands_ref();
+
+    std::shared_ptr<SCEVExpr> clone() const;
 
     SCEVExpr(SCEVType type,
              std::variant<int, std::vector<std::shared_ptr<SCEVExpr>>> value,

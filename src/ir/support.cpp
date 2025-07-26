@@ -79,14 +79,21 @@ void AliasInfo::clear() {
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
-std::optional<int> SCEVExpr::constant() {
+std::optional<int> SCEVExpr::constant() const {
     if (std::holds_alternative<int>(value)) {
         return std::get<int>(value);
     }
     return std::nullopt;
 }
 
-std::optional<std::reference_wrapper<std::vector<std::shared_ptr<SCEVExpr>>>> SCEVExpr::operands() {
+std::optional<std::vector<std::shared_ptr<SCEVExpr>>> SCEVExpr::operands() const {
+    if (std::holds_alternative<std::vector<std::shared_ptr<SCEVExpr>>>(value)) {
+        return std::get<std::vector<std::shared_ptr<SCEVExpr>>>(value);
+    }
+    return std::nullopt;
+}
+
+std::optional<std::reference_wrapper<std::vector<std::shared_ptr<SCEVExpr>>>> SCEVExpr::operands_ref() {
     if (std::holds_alternative<std::vector<std::shared_ptr<SCEVExpr>>>(value)) {
         return std::ref(std::get<std::vector<std::shared_ptr<SCEVExpr>>>(value));
     }
@@ -103,6 +110,23 @@ std::optional<std::shared_ptr<SCEVExpr>> SCEVInfo::query(std::shared_ptr<ir::Val
     }
     return expr_map.at(value);
 }
+
+std::shared_ptr<SCEVExpr> SCEVExpr::clone() const {
+    std::variant<int, std::vector<std::shared_ptr<SCEVExpr>>> cloned_value;
+    if (std::holds_alternative<int>(value)) {
+        cloned_value = constant().value();
+    } else {
+        auto ori_operands = operands().value();
+        std::vector<std::shared_ptr<SCEVExpr>> cloned_operands;
+        cloned_operands.reserve(ori_operands.size());
+        for (const auto &operand : ori_operands) {
+            cloned_operands.push_back(operand->clone());
+        }
+        cloned_value = std::move(cloned_operands);
+    }
+    return std::make_shared<SCEVExpr>(type, std::move(cloned_value), loop.lock());
+}
+
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {

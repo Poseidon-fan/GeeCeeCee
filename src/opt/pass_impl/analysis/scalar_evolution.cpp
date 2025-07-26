@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <unordered_set>
@@ -23,7 +24,7 @@ static void basic_induce_var_analysis(std::shared_ptr<ir::Phi> phi,
                                       std::optional<std::shared_ptr<ir::opt_support::LoopInfo>> loop);
 static void general_induce_var_analysis(std::shared_ptr<ir::Instruction> inst);
 
-void ScalarEvolution::run(ir::Module *module) {
+void ScalarEvolutionAnalyzation::run(ir::Module *module) {
     scev_info = &module->opt_info.scev_info;
     visited.clear();
     for (const auto &func : module->get_functions_ref()) {
@@ -65,11 +66,64 @@ static std::shared_ptr<ir::Value> get_next(std::shared_ptr<ir::Phi> phi,
     return util::get_phi_value(phi, *loop.value()->latches.begin());
 }
 
+static bool is_same_loop(std::shared_ptr<SCEVExpr> &lhs, std::shared_ptr<SCEVExpr> &rhs) {
+    return lhs->loop.lock() == rhs->loop.lock() && lhs->loop.lock() != nullptr;
+}
+
 static std::optional<std::shared_ptr<SCEVExpr>> fold_add(std::shared_ptr<SCEVExpr> &lhs,
-                                                         std::shared_ptr<SCEVExpr> &rhs) {}
+                                                         std::shared_ptr<SCEVExpr> &rhs) {
+    if (lhs->type == SCEVType::CONSTANT && rhs->type == SCEVType::CONSTANT)
+        return std::make_shared<SCEVExpr>(SCEVType::CONSTANT, lhs->constant().value() + rhs->constant().value());
+    if (lhs->type == SCEVType::ADD_REC && rhs->type == SCEVType::CONSTANT) {
+        auto base = lhs->operands().value()[0];
+        auto new_base = fold_add(base, rhs);
+        if (new_base.has_value()) {
+            auto expr = lhs->clone();
+            expr->operands_ref().value().get()[0] = new_base.value();
+            return expr;
+        }
+    }
+    if (lhs->type == SCEVType::ADD_REC && rhs->type == SCEVType::ADD_REC && is_same_loop(lhs, rhs)) {
+        std::vector<std::shared_ptr<SCEVExpr>> operands;
+        auto size = std::max(lhs->operands().value().size(), rhs->operands().value().size());
+        operands.reserve(size);
+        for (size_t i = 0; i < size; ++i) {
+            auto lsh_operand = i < lhs->operands().value().size() ? lhs->operands().value()[i] : nullptr;
+            auto rsh_operand = i < rhs->operands().value().size() ? rhs->operands().value()[i] : nullptr;
+            if (lsh_operand && rsh_operand) {
+                auto new_operand = fold_add(lsh_operand, rsh_operand);
+                if (new_operand.has_value())
+                    operands.push_back(new_operand.value());
+                else
+                    return std::nullopt;
+            } else if (lsh_operand)
+                operands.push_back(lsh_operand);
+            else
+                operands.push_back(rsh_operand);
+        }
+        return std::make_shared<SCEVExpr>(SCEVType::ADD_REC, std::move(operands), lhs->loop.lock());
+    }
+    return std::nullopt;
+}
 
 static std::optional<std::shared_ptr<SCEVExpr>> fold_mul(std::shared_ptr<SCEVExpr> &lhs,
-                                                         std::shared_ptr<SCEVExpr> &rhs) {}
+                                                         std::shared_ptr<SCEVExpr> &rhs) {
+    if (lhs->type == SCEVType::CONSTANT && rhs->type == SCEVType::CONSTANT)
+        return std::make_shared<SCEVExpr>(SCEVType::CONSTANT, lhs->constant().value() * rhs->constant().value());
+    if (lhs->type == SCEVType::ADD_REC && rhs->type == SCEVType::CONSTANT) {
+        std::vector<std::shared_ptr<SCEVExpr>> operands;
+        auto rhs_operands = lhs->operands().value();
+        for (auto operand : rhs_operands) {
+            auto expr = fold_mul(operand, rhs);
+            if (expr.has_value())
+                operands.push_back(expr.value());
+            else
+                return std::nullopt;
+        }
+        return std::make_shared<SCEVExpr>(SCEVType::ADD_REC, std::move(operands), lhs->loop.lock());
+    }
+    return std::nullopt;
+}
 
 static void basic_induce_var_analysis(std::shared_ptr<ir::Phi> phi,
                                       std::optional<std::shared_ptr<ir::opt_support::LoopInfo>> loop) {
