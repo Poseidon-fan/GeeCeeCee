@@ -112,7 +112,7 @@ def run_lli(llvm_path: Path, stdin_path: Path, timeout: int = 10) -> tuple[bool,
 def link_riscv_lib(lib_path: Path, asm_path: Path, output_path: Path) -> bool:
     """Link riscv assembly code with standard library"""
     logger.info("  -> Linking riscv libraries")
-    cmd = ["riscv64-linux-gnu-gcc", "-march=rv64gc", "-mabi=lp64d", "-static", "-o", str(output_path), str(asm_path)]
+    cmd = ["riscv64-linux-gnu-gcc", "-march=rv64gc", "-mabi=lp64d", "-static", "-o", str(output_path), str(asm_path), str(lib_path)]
     result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8")
     if result.returncode != 0:
         logger.error(f"  -> Case {cur_case_name} link failed! \n\tstdout:{result.stdout}\n\t stderr:{result.stderr}")
