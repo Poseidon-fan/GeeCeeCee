@@ -217,6 +217,8 @@ def run_one_function_case(
             return False
 
         # 8. compare riscv and lli results
+        stdout = stdout.strip().replace("\r\n", "\n")
+        expected_stdout = expected_stdout.strip().replace("\r\n", "\n")
         if ret_code != expected_return_code or stdout != expected_stdout:
             logger.error(f"Case {cur_case_name} riscv res not match.")
             if ret_code != expected_return_code:
