@@ -123,27 +123,25 @@ public:
 namespace ir::opt_support {
 struct SCEVExpr {
     enum SCEVType { CONSTANT, ADD_REC } type;
-    std::variant<int, std::vector<std::unique_ptr<SCEVExpr>>> value;
+    std::variant<int, std::vector<std::shared_ptr<SCEVExpr>>> value;
     std::weak_ptr<LoopInfo> loop;
 
     // helper function attributes, decode variant
     std::optional<int> constant();
-    std::optional<std::reference_wrapper<std::vector<std::unique_ptr<SCEVExpr>>>> operands();
+    std::optional<std::reference_wrapper<std::vector<std::shared_ptr<SCEVExpr>>>> operands();
 
     SCEVExpr(SCEVType type,
-             std::variant<int, std::vector<std::unique_ptr<SCEVExpr>>> value,
+             std::variant<int, std::vector<std::shared_ptr<SCEVExpr>>> value,
              std::shared_ptr<ir::opt_support::LoopInfo> loop = nullptr)
-        : type(type), value(std::move(value)), loop(loop) {}
+        : type(type), value(value), loop(loop) {}
 };
 
 class SCEVInfo {
-    std::unordered_map<std::shared_ptr<ir::Value>, std::unique_ptr<SCEVExpr>> expr_map;
+    std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<SCEVExpr>> expr_map;
 
 public:
-    std::optional<std::reference_wrapper<std::unique_ptr<SCEVExpr>>> query(std::shared_ptr<ir::Value> value);
-    void add_expr(std::shared_ptr<ir::Value> value, std::unique_ptr<SCEVExpr> expr) {
-        expr_map[value] = std::move(expr);
-    }
+    std::optional<std::shared_ptr<SCEVExpr>> query(std::shared_ptr<ir::Value> value);
+    void add_expr(std::shared_ptr<ir::Value> value, std::shared_ptr<SCEVExpr> expr) { expr_map[value] = expr; }
 };
 }  // namespace ir::opt_support
 

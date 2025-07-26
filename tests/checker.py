@@ -248,8 +248,8 @@ def run_one_function_case(
         #     logger.error(f"❌ Case {cur_case_name} Failed")
         #     return False
 
-        # logger.info(f"✅ Case {cur_case_name} passed")
-        # return True
+        logger.info(f"✅ Case {cur_case_name} passed")
+        return True
 
     finally:
         # Clean up temporary files

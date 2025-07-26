@@ -86,22 +86,22 @@ std::optional<int> SCEVExpr::constant() {
     return std::nullopt;
 }
 
-std::optional<std::reference_wrapper<std::vector<std::unique_ptr<SCEVExpr>>>> SCEVExpr::operands() {
-    if (std::holds_alternative<std::vector<std::unique_ptr<SCEVExpr>>>(value)) {
-        return std::ref(std::get<std::vector<std::unique_ptr<SCEVExpr>>>(value));
+std::optional<std::reference_wrapper<std::vector<std::shared_ptr<SCEVExpr>>>> SCEVExpr::operands() {
+    if (std::holds_alternative<std::vector<std::shared_ptr<SCEVExpr>>>(value)) {
+        return std::ref(std::get<std::vector<std::shared_ptr<SCEVExpr>>>(value));
     }
     return std::nullopt;
 }
 
-std::optional<std::reference_wrapper<std::unique_ptr<SCEVExpr>>> SCEVInfo::query(std::shared_ptr<ir::Value> value) {
+std::optional<std::shared_ptr<SCEVExpr>> SCEVInfo::query(std::shared_ptr<ir::Value> value) {
     if (!expr_map.count(value)) {
         if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(value)) {
-            expr_map[value] = std::make_unique<SCEVExpr>(SCEVExpr::SCEVType::CONSTANT, const_int->get_val());
+            expr_map[value] = std::make_shared<SCEVExpr>(SCEVExpr::SCEVType::CONSTANT, const_int->get_val());
         } else {
             return std::nullopt;
         }
     }
-    return std::ref(expr_map.at(value));
+    return expr_map.at(value);
 }
 }  // namespace ir::opt_support
 
