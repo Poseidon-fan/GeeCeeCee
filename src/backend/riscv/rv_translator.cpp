@@ -682,7 +682,7 @@ void RVTranslator::translate_div(std::shared_ptr<ir::Instruction> inst, RVBasicB
                     bb->add_inst(RVSubw::create(reg1, reg_info::get_zero(), left));
                     left = reg1;
                 }
-                
+
                 // 计算 (x + (x >> 31)) >> shift
                 auto reg = allocate_register();
                 bb->add_inst(RVSraiw::create(reg, left, RVImmediate::create(31)));
@@ -696,11 +696,11 @@ void RVTranslator::translate_div(std::shared_ptr<ir::Instruction> inst, RVBasicB
                 // 除法优化开关（默认启用）
                 // 使用乘法逆元优化
                 int divNum = val;
-                int le = static_cast<int>(std::max(std::log(std::abs(divNum)) / std::log(2), 1.0));
-                long long ini = (1LL + ((1LL << (31 + le)) / std::abs(divNum))) - (1LL << 32);
+                int le = static_cast<int>(std::max(std::log(divNum) / std::log(2), 1.0));
+                long long ini = (1LL + ((1LL << (31 + le)) / divNum)) - (1LL << 32);
                 int shift = le - 1;
                 
-                bb->add_inst(RVLi::create(res_reg, RVImmediate::create(static_cast<int>(ini))));
+                bb->add_inst(RVLi::create(res_reg, RVImmediate::create(ini)));
                 bb->add_inst(RVMul::create(res_reg, res_reg, left));
                 bb->add_inst(RVSrli::create(res_reg, res_reg, RVImmediate::create(32)));
                 bb->add_inst(RVAdd::create(res_reg, res_reg, left));
