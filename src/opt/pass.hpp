@@ -42,7 +42,7 @@ COMMON_PASS(LoopSimplification);
 COMMON_PASS(LoopClosedSSA);
 COMMON_PASS(AliasAnalyzation);
 COMMON_PASS(LoopInvariantCodeMotion);
-COMMON_PASS(ScalarEvolution);
+COMMON_PASS(ScalarEvolutionAnalyzation);
 
 }  // namespace opt::pass
 
