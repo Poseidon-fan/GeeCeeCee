@@ -101,14 +101,14 @@ inline int run(const Config &config) {
     if (config.assembly) {
         logger::INFO("Starting RISC-V backend translation...");
         // Translate IR to RISC-V
-        auto rv_module = backend::riscv::RVTranslator::translate(module);
+        auto *rv_module = backend::riscv::RVTranslator::translate(module);
         logger::INFO("RISC-V translation completed");
 
         // Perform register allocation (use simple allocator for now)
         logger::INFO("Starting register allocation...");
         backend::riscv::RVRegAllocator allocator;
         // allocator.allocate(*rv_module);  // Complex allocator - temporarily disabled
-        allocator.simple_allocate(*rv_module);  // Use simple allocator for testing
+        allocator.allocate(*rv_module);  // Use simple allocator for testing
         logger::INFO("Register allocation completed");
 
         // Generate and write assembly output
@@ -117,6 +117,8 @@ inline int run(const Config &config) {
         asm_file << rv_module->emit();
         asm_file.close();
         logger::INFO("Assembly output written to ", config.asm_path());
+
+        delete rv_module;
     }
 
     delete module;
