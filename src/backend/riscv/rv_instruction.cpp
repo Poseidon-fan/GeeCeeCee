@@ -68,6 +68,7 @@ const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
     {RVInstType::J, "j"},
     {RVInstType::JR, "jr"},
     {RVInstType::RET, "ret"},
+    {RVInstType::LLA, "lla"},
     {RVInstType::FADD, "fadd.s"},
     {RVInstType::FSUB, "fsub.s"},
     {RVInstType::FMUL, "fmul.s"},
@@ -184,6 +185,11 @@ std::string RVInstruction::to_string() const {
             ss << op_str(0);
             break;
 
+        // LLA: lla rd, symbol
+        case RVInstType::LLA:
+            ss << op_str(0) << ", " << op_str(1);
+            break;
+
         // RET (no operands)
         case RVInstType::RET:
             // RET has no operands, just the instruction name
@@ -267,6 +273,7 @@ RVReg* RVInstruction::get_def() const {
         case RVInstType::LI:
         case RVInstType::MV:
         case RVInstType::SEXT_W:
+        case RVInstType::LLA:
         case RVInstType::FADD:
         case RVInstType::FSUB:
         case RVInstType::FMUL:
@@ -351,6 +358,10 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
                     uses.push_back(reg);
                 }
             }
+            break;
+        // LLA: lla rd, symbol，通常不直接使用寄存器
+        case RVInstType::LLA:
+            // LLA指令通常不直接使用寄存器，而是使用标签
             break;
         // J, RET, EPILOGUE: 伪指令，可能有特殊use
         case RVInstType::J:
