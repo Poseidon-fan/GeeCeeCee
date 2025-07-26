@@ -58,6 +58,8 @@ struct LoopInfo {
     std::weak_ptr<LoopInfo> parent;
     // Depth of the loop
     int depth;
+    // execute times
+    std::optional<int> trip_count;
 
     // recursive judge if given block is in the loop
     [[nodiscard]] bool contains(std::shared_ptr<ir::BasicBlock> block) const;
@@ -145,6 +147,7 @@ class SCEVInfo {
 public:
     std::optional<std::shared_ptr<SCEVExpr>> query(std::shared_ptr<ir::Value> value);
     void add_expr(std::shared_ptr<ir::Value> value, std::shared_ptr<SCEVExpr> expr) { expr_map[value] = expr; }
+    bool contains(std::shared_ptr<ir::Value> value) { return expr_map.find(value) != expr_map.end(); }
 };
 }  // namespace ir::opt_support
 
