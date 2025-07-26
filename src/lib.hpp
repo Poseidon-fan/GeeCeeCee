@@ -73,6 +73,7 @@ inline int run(const Config &config) {
     opt::pass::ControlFlowGraphAnalyzation().run(module);
     opt::pass::DominanceAnalyzation().run(module);
     opt::pass::LoopAnalyzation().run(module);
+    opt::pass::GlobalValueNumbering().run(module);
 
     // Simplified loop check
     // for (const auto &fun_ptr : module->get_functions_ref()) {

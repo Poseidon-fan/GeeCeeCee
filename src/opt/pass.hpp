@@ -32,6 +32,7 @@ COMMON_PASS(TailRecursionElimination);
 COMMON_PASS(CallGraphAnalyzation);
 COMMON_PASS(PureFunctionAnalysis);
 COMMON_PASS(LocalArrayLift);
+COMMON_PASS(GlobalValueNumbering);
 COMMON_PASS(GlobalScalarLocalization);
 COMMON_PASS(SideEffectAnalyzation);
 COMMON_PASS(LoopAnalyzation);
