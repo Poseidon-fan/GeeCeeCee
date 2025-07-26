@@ -125,7 +125,7 @@ def run_riscv_asm(
         bin_path: Path,
         stdin_path: Path,
         timeout: int = 1000,
-        gdb_debug: bool = True,  # 新增参数：是否启用 GDB 调试
+        gdb_debug: bool = false,  # 新增参数：是否启用 GDB 调试
         gdb_port: int = 3333      # 新增参数：GDB Server 端口
 ) -> tuple[bool, str, str]:
     """Run riscv assembly code (支持普通执行或 GDB 调试模式)"""
