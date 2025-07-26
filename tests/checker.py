@@ -121,9 +121,24 @@ def link_riscv_lib(lib_path: Path, asm_path: Path, output_path: Path) -> bool:
     return True
 
 
-def run_riscv_asm(bin_path: Path, stdin_path: Path, timeout: int = 10) -> tuple[bool, str, str]:
-    """Run riscv assembly code"""
-    cmd = ["qemu-riscv64", str(bin_path)]
+def run_riscv_asm(
+        bin_path: Path,
+        stdin_path: Path,
+        timeout: int = 1000,
+        gdb_debug: bool = True,  # 新增参数：是否启用 GDB 调试
+        gdb_port: int = 3333      # 新增参数：GDB Server 端口
+) -> tuple[bool, str, str]:
+    """Run riscv assembly code (支持普通执行或 GDB 调试模式)"""
+    if gdb_debug:
+        # GDB 调试模式：通过 QEMU 启动 GDB Server
+        cmd = [
+            "qemu-riscv64",
+            "-g", str(gdb_port),  # QEMU 的 -g 参数指定 GDB 调试端口
+            str(bin_path)
+        ]
+    else:
+        # 普通执行模式
+        cmd = ["qemu-riscv64", str(bin_path)]
     try:
         if stdin_path.exists():
             with open(stdin_path, encoding="utf-8") as f_in:
