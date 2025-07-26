@@ -131,20 +131,16 @@ def link_riscv_lib(lib_path: Path, asm_path: Path, output_path: Path) -> bool:
 
 
 def run_riscv_asm(
-        bin_path: Path,
-        stdin_path: Path,
-        timeout: int = 1000,
-        gdb_debug: bool = False,  # 新增参数：是否启用 GDB 调试
-        gdb_port: int = 3333      # 新增参数：GDB Server 端口
+    bin_path: Path,
+    stdin_path: Path,
+    timeout: int = 1000,
+    gdb_debug: bool = False,  # 新增参数：是否启用 GDB 调试
+    gdb_port: int = 3333,  # 新增参数：GDB Server 端口
 ) -> tuple[bool, str, str]:
     """Run riscv assembly code (支持普通执行或 GDB 调试模式)"""
     if gdb_debug:
         # GDB 调试模式：通过 QEMU 启动 GDB Server
-        cmd = [
-            "qemu-riscv64",
-            "-g", str(gdb_port),  # QEMU 的 -g 参数指定 GDB 调试端口
-            str(bin_path)
-        ]
+        cmd = ["qemu-riscv64", "-g", str(gdb_port), str(bin_path)]  # QEMU 的 -g 参数指定 GDB 调试端口
     else:
         # 普通执行模式
         cmd = ["qemu-riscv64", str(bin_path)]
@@ -229,7 +225,7 @@ def run_one_function_case(
             logger.error(f"❌ Case {cur_case_name} Failed")
             return False
 
-        # 6. link riscv assembly code
+        # # 6. link riscv assembly code
         if not link_riscv_lib(riscv_lib_path, compile_riscv_res_path, link_riscv_res_path):
             logger.error(f"❌ Case {cur_case_name} Failed")
             return False
