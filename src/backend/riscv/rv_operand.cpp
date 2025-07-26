@@ -1,12 +1,9 @@
 #include "rv_operand.hpp"
 
-#include <array>
-#include <cstring>
 #include <utility>
 
 #include "ir/value.hpp"
 #include "rv_function.hpp"
-#include "rv_global_var.hpp"
 #include "rv_instruction.hpp"
 
 namespace backend::riscv {

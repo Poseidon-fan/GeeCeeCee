@@ -2,7 +2,6 @@
 #define GEECEECEE_RV_GLOBAL_VAR_HPP
 
 #pragma once
-#include <memory>
 #include <string>
 
 #include "../../ir/value.hpp"
