@@ -118,7 +118,7 @@ inline int run(const Config &config) {
         asm_file.close();
         logger::INFO("Assembly output written to ", config.asm_path());
 
-        delete rv_module;
+        // delete rv_module;
     }
 
     delete module;
