@@ -68,11 +68,6 @@ private:
     // 新增：库函数处理
     void translate_lib_functions();
 
-    // 辅助方法
-    int calculate_array_size(std::shared_ptr<ir::ArrayType> arr_ty);
-    bool pre_process(std::shared_ptr<ir::Instruction> instruction, bool predefine);
-    void add_instruction(RVInstruction* inst, RVBasicBlock::Ptr bb, bool predefine);
-
 private:
     ir::Module *ir_module;
     RVModule* rv_module;

@@ -56,7 +56,8 @@ void RVFunction::alloc_stack(ir::Alloca* alloca) {
     } else {
         size = 4;
     }
-    
+
+    // size = size - 1 - (size - 1) % 16 + 16;
     stack_size += size;
     alloca_inst_offset_map[alloca] = stack_size;
 }
@@ -64,9 +65,7 @@ void RVFunction::alloc_stack(ir::Alloca* alloca) {
 int RVFunction::get_alloca_inst_offset(ir::Alloca* alloca) {
     auto it = alloca_inst_offset_map.find(alloca);
     if (it == alloca_inst_offset_map.end()) {
-        logger::INFO("1145");
-        exit(1145);
-        return 0;
+        assert(false);
     }
     return it->second;
 }

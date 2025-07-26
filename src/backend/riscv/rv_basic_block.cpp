@@ -40,23 +40,7 @@ std::string RVBasicBlock::to_string() const {
 
     // 输出所有指令
     for (auto* inst : instructions) {
-        // 特殊处理 epilogue 指令
-        if (inst->get_type() == RVInstType::EPILOGUE) {
-            // 获取函数对象
-            auto* function = get_function();
-            
-            if (function) {
-                int real_stack_size = (function->get_stack_size() + 15) / 16 * 16;
-                real_stack_size += 4; // 给ra分配!!
-                
-                if (real_stack_size > 0) {
-                    output += "\tlw\tra, " + std::to_string(real_stack_size - 4) + "(sp)\n";
-                    output += "\taddi\tsp, sp, " + std::to_string(real_stack_size) + "\n";
-                }
-            }
-        } else {
-            output += "\t" + inst->to_string() + "\n";
-        }
+        output += "\t" + inst->to_string() + "\n";
     }
 
     return output;

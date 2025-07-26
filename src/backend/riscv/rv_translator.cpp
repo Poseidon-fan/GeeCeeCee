@@ -319,7 +319,7 @@ void RVTranslator::translate_binary_op(std::shared_ptr<ir::Instruction> inst, RV
 
                 switch (inst->get_ins_type()) {
                     case ir::Instruction::InstructionType::SHL:
-                        bb->add_inst(RVSll::create(result, operand1, operand2));
+                        bb->add_inst(RVSllw::create(result, operand1, operand2));
                         break;
                     case ir::Instruction::InstructionType::LSHR:
                         bb->add_inst(RVSrl::create(result, operand1, operand2));
@@ -346,10 +346,6 @@ void RVTranslator::translate_binary_op(std::shared_ptr<ir::Instruction> inst, RV
 }
 
 void RVTranslator::translate_add(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
-    if (pre_process(inst, false)) {
-        return;
-    }
-
     auto &operands = inst->get_operands_ref();
     auto left_val = operands[0];
     auto right_val = operands[1];
@@ -379,10 +375,6 @@ void RVTranslator::translate_add(std::shared_ptr<ir::Instruction> inst, RVBasicB
 }
 
 void RVTranslator::translate_sub(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
-    if (pre_process(inst, false)) {
-        return;
-    }
-
     auto &operands = inst->get_operands_ref();
     auto left_val = operands[0];
     auto right_val = operands[1];
@@ -390,10 +382,13 @@ void RVTranslator::translate_sub(std::shared_ptr<ir::Instruction> inst, RVBasicB
     auto res_reg = get_res_reg(inst, RVVirReg::RegType::INT_TYPE);
     auto left = get_operand(bb, left_val);
 
-    // 如果右操作数是常量，将其转换为负数
+    // 如果右操作数是小常量，将其转换为负数
     if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(right_val)) {
-        auto neg_val = std::make_shared<ir::ConstantInt>(const_int->get_type(), -const_int->get_val());
-        right_val = neg_val;
+        int val = const_int->get_val();
+        if (val < 2048 && val >= -2048) {
+            auto neg_val = std::make_shared<ir::ConstantInt>(const_int->get_type(), -val);
+            right_val = neg_val;
+        }
     }
 
     auto *right = get_operand_or_imm(bb, right_val, true);
@@ -414,9 +409,6 @@ void RVTranslator::translate_sub(std::shared_ptr<ir::Instruction> inst, RVBasicB
 }
 
 void RVTranslator::translate_and(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
-    if (pre_process(inst, false)) {
-        return;
-    }
 
     auto &operands = inst->get_operands_ref();
     auto left_val = operands[0];
@@ -447,10 +439,6 @@ void RVTranslator::translate_and(std::shared_ptr<ir::Instruction> inst, RVBasicB
 }
 
 void RVTranslator::translate_or(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
-    if (pre_process(inst, false)) {
-        return;
-    }
-
     auto &operands = inst->get_operands_ref();
     auto left_val = operands[0];
     auto right_val = operands[1];
@@ -480,10 +468,6 @@ void RVTranslator::translate_or(std::shared_ptr<ir::Instruction> inst, RVBasicBl
 }
 
 void RVTranslator::translate_xor(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
-    if (pre_process(inst, false)) {
-        return;
-    }
-
     auto &operands = inst->get_operands_ref();
     auto left_val = operands[0];
     auto right_val = operands[1];
@@ -513,10 +497,6 @@ void RVTranslator::translate_xor(std::shared_ptr<ir::Instruction> inst, RVBasicB
 }
 
 void RVTranslator::translate_mul(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
-    if (pre_process(inst, false)) {
-        return;
-    }
-
     auto &operands = inst->get_operands_ref();
     auto left_val = operands[0];
     auto right_val = operands[1];
@@ -552,10 +532,6 @@ void RVTranslator::translate_mul(std::shared_ptr<ir::Instruction> inst, RVBasicB
 }
 
 void RVTranslator::translate_div(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
-    if (pre_process(inst, false)) {
-        return;
-    }
-
     auto &operands = inst->get_operands_ref();
     auto left_val = operands[0];
     auto right_val = operands[1];
@@ -584,10 +560,6 @@ void RVTranslator::translate_div(std::shared_ptr<ir::Instruction> inst, RVBasicB
 }
 
 void RVTranslator::translate_mod(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
-    if (pre_process(inst, false)) {
-        return;
-    }
-
     auto &operands = inst->get_operands_ref();
     auto left_val = operands[0];
     auto right_val = operands[1];
@@ -616,10 +588,6 @@ void RVTranslator::translate_mod(std::shared_ptr<ir::Instruction> inst, RVBasicB
 }
 
 void RVTranslator::translate_fbin(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
-    if (pre_process(inst, false)) {
-        return;
-    }
-
     auto &operands = inst->get_operands_ref();
     auto left_val = operands[0];
     auto right_val = operands[1];
@@ -688,9 +656,6 @@ void RVTranslator::translate_unary_op(std::shared_ptr<ir::Instruction> inst, RVB
 }
 
 void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::Ptr bb) {
-    // 预处理
-    if (pre_process(load, false)) return;
-
     auto &operands = load->get_operands_ref();
     auto ptr = operands[0];
     auto content_ty = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
@@ -731,7 +696,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
                 if (content_ty->is_float_ty()) {
                     res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
                     bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
-                } else { 
+                } else {
                     // 整数 或 指针
                     res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
                     if (is_8byte) {
@@ -840,9 +805,6 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
 }
 
 void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBlock::Ptr bb) {
-    if (pre_process(store, false)) {
-        return;
-    }
     auto &operands = store->get_operands_ref();
     auto *value_op = get_operand(bb, operands[0]);
     auto ptr = operands[1];
@@ -1184,9 +1146,6 @@ RVOperand* RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
 
     // alloca
     if (auto alloca = std::dynamic_pointer_cast<ir::Alloca>(ir_value)) {
-        if (value_to_operand.find(ir_value.get()) != value_to_operand.end()) {
-            return value_to_operand[ir_value.get()];
-        }
         int offset = 0;
         if (current_function) {
             offset = -current_function->get_alloca_inst_offset(alloca.get());
@@ -1292,34 +1251,6 @@ RVVirReg* RVTranslator::get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVir
 
 RVVirReg* RVTranslator::get_new_vir_reg(RVVirReg::RegType reg_type) {
     return allocate_virtual_register(reg_type);
-}
-
-bool RVTranslator::pre_process(std::shared_ptr<ir::Instruction> instruction, bool predefine) {
-    auto it = predefines.find(instruction.get());
-    if (it != predefines.end()) {
-        if (!predefine) {
-            auto &ins_list = it->second;
-            for (auto &ins : ins_list) {
-                add_instruction(ins, current_basic_block, false);
-            }
-        }
-        return true;
-    }
-    return false;
-}
-
-void RVTranslator::add_instruction(RVInstruction* inst, RVBasicBlock::Ptr bb, bool predefine) {
-    if (predefine) {
-        // 在预定义模式下，将指令添加到预定义列表中
-        // 这里需要根据具体的实现来调整
-        // 暂时使用当前指令的预定义列表
-        if (current_basic_block) {
-            // 将指令添加到当前基本块的预定义列表中
-            // 这个实现可能需要根据具体的需求进行调整
-        }
-    } else {
-        bb->add_inst(inst);
-    }
 }
 
 std::string RVTranslator::get_label_name(std::shared_ptr<ir::BasicBlock> bb) { return bb_to_label[bb.get()]; }
@@ -1476,10 +1407,7 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
 }
 
 void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::Ptr bb) {
-    // 预处理（如有）
-    if (pre_process(call, false)) {
-        return;
-    }
+
     // 1. 获取被调用函数
     auto callee = std::dynamic_pointer_cast<ir::Function>(call->get_operands_ref().at(0));
     if (!callee) {
@@ -1598,17 +1526,16 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
 
 void RVTranslator::translate_alloca(std::shared_ptr<ir::Alloca> alloca, RVBasicBlock::Ptr bb) {
     // 不预先存在寄存器里, 先存个信息, 用到再加载出来
+    // 注意alloca不能存进value2operand里！！
     current_function->alloc_stack(alloca.get());
 }
 
 // GEP指令翻译：支持指针+多级偏移寻址
 void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasicBlock::Ptr bb) {
-    if (pre_process(gep, false)) return;
     auto indexes = gep->get_indexes();
     auto base = get_operand(bb, gep->base_ptr());
     auto result = allocate_register();
     value_to_operand[gep.get()] = result;
-    int n = indexes.size();
 
     // 获取数组类型信息
     auto type = gep->base_ptr()->get_type();
