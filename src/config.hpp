@@ -1,5 +1,6 @@
 #ifndef GEECEECEE_CONFIG_HPP
 #define GEECEECEE_CONFIG_HPP
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 
@@ -19,7 +20,7 @@ struct Config {
         input_path = "testcase.sysy";
         output_path = "testcase";
         assembly = true;
-        llvm_ir = true;
+        llvm_ir = false;
         opt_level = 0;
     }
 
@@ -31,7 +32,13 @@ struct Config {
             } else if (arg == "-emit-llvm") {
                 llvm_ir = true;
             } else if (arg == "-o" && i + 1 < argc) {
-                output_path = argv[++i];
+                std::string out = argv[++i];
+                if (out.size() > 2 && out.substr(out.size() - 2) == ".s") {
+                    out = out.substr(0, out.size() - 2);
+                } else if (out.size() > 3 && out.substr(out.size() - 3) == ".ll") {
+                    out = out.substr(0, out.size() - 3);
+                }
+                output_path = out;
             } else if (arg.substr(0, 1) != "-") {
                 input_path = arg;
             } else {
