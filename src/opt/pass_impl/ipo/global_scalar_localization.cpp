@@ -65,7 +65,7 @@ static void try_localize(const std::shared_ptr<ir::GlobalVariable> &global_var) 
         delete_list.insert(global_var);
         auto main_func = *user_funcs.begin();
         auto entry_block = main_func->entry_block();
-        auto alloca = ir::Alloca::create(entry_block, ref_type);
+        auto alloca = ir::Alloca::create(entry_block, ref_type, gen_local_var_name());
         auto store =
             ref_type->is_integer_ty()
                 ? ir::Store::create(entry_block,
