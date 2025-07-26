@@ -47,32 +47,32 @@ inline int run(const Config &config) {
         file << module->to_string();
     }
 
-    // opt::pass::RemoveUnreachableInstructions().run(module);
-    // opt::pass::ControlFlowGraphAnalyzation().run(module);
-    // opt::pass::RemoveUnreachableBasicBlocks().run(module);
-    // opt::pass::DominanceAnalyzation().run(module);
-    // opt::pass::ConstFold().run(module);
-    // opt::pass::GlobalScalarLocalization().run(module);
-    // opt::pass::Mem2Reg().run(module);
-    // opt::pass::CallGraphAnalyzation().run(module);
-    // opt::pass::PureFunctionAnalysis().run(module);
-    // opt::pass::SideEffectAnalyzation().run(module);
-    // opt::pass::DeadCodeElimination().run(module);
-    // opt::pass::FunctionInlining().run(module);
-    // opt::pass::ConstArrayFold().run(module);
-    // opt::pass::ConstFold().run(module);
-    // opt::pass::TailRecursionElimination().run(module);
-    // opt::pass::SparseConditionalConstantPropagation().run(module);
-
-    // opt::pass::RemoveUnreachableInstructions().run(module);
+    opt::pass::RemoveUnreachableInstructions().run(module);
     opt::pass::ControlFlowGraphAnalyzation().run(module);
-    // opt::pass::RemoveUnreachableBasicBlocks().run(module);
-    // opt::pass::DominanceAnalyzation().run(module);
-    // opt::pass::LoopAnalyzation().run(module);
-    // opt::pass::LoopSimplification().run(module);
-    // opt::pass::ControlFlowGraphAnalyzation().run(module);
-    // opt::pass::DominanceAnalyzation().run(module);
-    // opt::pass::LoopAnalyzation().run(module);
+    opt::pass::RemoveUnreachableBasicBlocks().run(module);
+    opt::pass::DominanceAnalyzation().run(module);
+    opt::pass::ConstFold().run(module);
+    opt::pass::GlobalScalarLocalization().run(module);
+    opt::pass::Mem2Reg().run(module);
+    opt::pass::CallGraphAnalyzation().run(module);
+    opt::pass::PureFunctionAnalysis().run(module);
+    opt::pass::SideEffectAnalyzation().run(module);
+    opt::pass::DeadCodeElimination().run(module);
+    opt::pass::FunctionInlining().run(module);
+    opt::pass::ConstArrayFold().run(module);
+    opt::pass::ConstFold().run(module);
+    opt::pass::TailRecursionElimination().run(module);
+    opt::pass::SparseConditionalConstantPropagation().run(module);
+
+    opt::pass::RemoveUnreachableInstructions().run(module);
+    opt::pass::ControlFlowGraphAnalyzation().run(module);
+    opt::pass::RemoveUnreachableBasicBlocks().run(module);
+    opt::pass::DominanceAnalyzation().run(module);
+    opt::pass::LoopAnalyzation().run(module);
+    opt::pass::LoopSimplification().run(module);
+    opt::pass::ControlFlowGraphAnalyzation().run(module);
+    opt::pass::DominanceAnalyzation().run(module);
+    opt::pass::LoopAnalyzation().run(module);
 
     // Simplified loop check
     // for (const auto &fun_ptr : module->get_functions_ref()) {
@@ -87,9 +87,9 @@ inline int run(const Config &config) {
     //         }
     //     }
     // }
-    // opt::pass::LoopClosedSSA().run(module);
-    // opt::pass::AliasAnalyzation().run(module);
-    // opt::pass::LoopInvariantCodeMotion().run(module);
+    opt::pass::LoopClosedSSA().run(module);
+    opt::pass::AliasAnalyzation().run(module);
+    opt::pass::LoopInvariantCodeMotion().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
@@ -97,25 +97,26 @@ inline int run(const Config &config) {
     }
 
     // RISC-V backend translation and code generation
-    if (config.assembly) {
-        logger::INFO("Starting RISC-V backend translation...");
-        // Translate IR to RISC-V
-        auto *rv_module = backend::riscv::RVTranslator::translate(module);
-        logger::INFO("RISC-V translation completed");
+    // if (config.assembly) {
+    //     logger::INFO("Starting RISC-V backend translation...");
+    //     // Translate IR to RISC-V
+    //     auto rv_module = backend::riscv::RVTranslator::translate(module);
+    //     logger::INFO("RISC-V translation completed");
 
-        // Perform register allocation (use simple allocator for now)
-        logger::INFO("Starting register allocation...");
-        backend::riscv::RVRegAllocator allocator;
-        allocator.allocate(*rv_module);
-        logger::INFO("Register allocation completed");
+    //     // Perform register allocation (use simple allocator for now)
+    //     logger::INFO("Starting register allocation...");
+    //     backend::riscv::RVRegAllocator allocator;
+    //     // allocator.allocate(*rv_module);  // Complex allocator - temporarily disabled
+    //     allocator.simple_allocate(*rv_module);  // Use simple allocator for testing
+    //     logger::INFO("Register allocation completed");
 
-        // Generate and write assembly output
-        logger::INFO("Generating assembly output...");
-        std::ofstream asm_file(config.asm_path());
-        asm_file << rv_module->emit();
-        asm_file.close();
-        logger::INFO("Assembly output written to ", config.asm_path());
-    }
+    //     // Generate and write assembly output
+    //     logger::INFO("Generating assembly output...");
+    //     std::ofstream asm_file(config.asm_path());
+    //     asm_file << rv_module->emit();
+    //     asm_file.close();
+    //     logger::INFO("Assembly output written to ", config.asm_path());
+    // }
 
     delete module;
     return 0;
