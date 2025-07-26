@@ -242,39 +242,48 @@ std::string Store::to_string() const {
     return "store " + val->get_type()->to_string() + " " + val->get_name() + ", " + addr->get_type()->to_string() +
            " " + addr->get_name();
 }
-
+using ICmpType = ICmp::ICmpType;
+const static std::unordered_map<ICmpType, std::string> ICMP_TYPE_TO_STRING_MAP = {{ICmpType::EQ, "eq"},
+                                                                                  {ICmpType::NE, "ne"},
+                                                                                  {ICmpType::UGT, "ugt"},
+                                                                                  {ICmpType::UGE, "uge"},
+                                                                                  {ICmpType::ULT, "ult"},
+                                                                                  {ICmpType::ULE, "ule"},
+                                                                                  {ICmpType::SGT, "sgt"},
+                                                                                  {ICmpType::SGE, "sge"},
+                                                                                  {ICmpType::SLT, "slt"},
+                                                                                  {ICmpType::SLE, "sle"}};
 std::string ICmp::to_string() const {
-    const static std::unordered_map<ICmpType, std::string> icmp_type_to_string_map = {{ICmpType::EQ, "eq"},
-                                                                                      {ICmpType::NE, "ne"},
-                                                                                      {ICmpType::UGT, "ugt"},
-                                                                                      {ICmpType::UGE, "uge"},
-                                                                                      {ICmpType::ULT, "ult"},
-                                                                                      {ICmpType::ULE, "ule"},
-                                                                                      {ICmpType::SGT, "sgt"},
-                                                                                      {ICmpType::SGE, "sge"},
-                                                                                      {ICmpType::SLT, "slt"},
-                                                                                      {ICmpType::SLE, "sle"}};
-    return name + " = " + "icmp " + icmp_type_to_string_map.at(cmp_type) + " " + operands[0]->get_type()->to_string() +
+    return name + " = " + "icmp " + ICMP_TYPE_TO_STRING_MAP.at(cmp_type) + " " + operands[0]->get_type()->to_string() +
            " " + operands[0]->get_name() + ", " + operands[1]->get_name();
 }
+std::ostream &operator<<(std::ostream &os, const ICmpType &type) {
+    os << ICMP_TYPE_TO_STRING_MAP.at(type);
+    return os;
+}
 
+using FCmpType = FCmp::FCmpType;
+const static std::unordered_map<FCmpType, std::string> FCMP_TYPE_TO_STRING_MAP = {{FCmpType::OEQ, "oeq"},
+                                                                                  {FCmpType::OGT, "ogt"},
+                                                                                  {FCmpType::OGE, "oge"},
+                                                                                  {FCmpType::OLT, "olt"},
+                                                                                  {FCmpType::OLE, "ole"},
+                                                                                  {FCmpType::ONE, "one"},
+                                                                                  {FCmpType::ORD, "ord"},
+                                                                                  {FCmpType::UEQ, "ueq"},
+                                                                                  {FCmpType::UGT, "ugt"},
+                                                                                  {FCmpType::UGE, "uge"},
+                                                                                  {FCmpType::ULT, "ult"},
+                                                                                  {FCmpType::ULE, "ule"},
+                                                                                  {FCmpType::UNE, "une"},
+                                                                                  {FCmpType::UNO, "uno"}};
 std::string FCmp::to_string() const {
-    const static std::unordered_map<FCmpType, std::string> fcmp_type_to_string_map = {{FCmpType::OEQ, "oeq"},
-                                                                                      {FCmpType::OGT, "ogt"},
-                                                                                      {FCmpType::OGE, "oge"},
-                                                                                      {FCmpType::OLT, "olt"},
-                                                                                      {FCmpType::OLE, "ole"},
-                                                                                      {FCmpType::ONE, "one"},
-                                                                                      {FCmpType::ORD, "ord"},
-                                                                                      {FCmpType::UEQ, "ueq"},
-                                                                                      {FCmpType::UGT, "ugt"},
-                                                                                      {FCmpType::UGE, "uge"},
-                                                                                      {FCmpType::ULT, "ult"},
-                                                                                      {FCmpType::ULE, "ule"},
-                                                                                      {FCmpType::UNE, "une"},
-                                                                                      {FCmpType::UNO, "uno"}};
-    return name + " = " + "fcmp " + fcmp_type_to_string_map.at(cmp_type) + " " + operands[0]->get_type()->to_string() +
+    return name + " = " + "fcmp " + FCMP_TYPE_TO_STRING_MAP.at(cmp_type) + " " + operands[0]->get_type()->to_string() +
            " " + operands[0]->get_name() + ", " + operands[1]->get_name();
+}
+std::ostream &operator<<(std::ostream &os, const FCmpType &type) {
+    os << FCMP_TYPE_TO_STRING_MAP.at(type);
+    return os;
 }
 
 std::string Call::to_string() const {
