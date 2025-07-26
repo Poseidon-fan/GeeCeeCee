@@ -1,7 +1,6 @@
 #include "rv_global_var.hpp"
 
 #include <cstring>
-#include <utility>
 
 namespace {
 // Helper to print constants
