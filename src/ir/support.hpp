@@ -133,7 +133,7 @@ struct SCEVExpr {
     SCEVExpr(SCEVType type,
              std::variant<int, std::vector<std::unique_ptr<SCEVExpr>>> value,
              std::shared_ptr<ir::opt_support::LoopInfo> loop = nullptr)
-        : type(type), value(value), loop(loop) {}
+        : type(type), value(std::move(value)), loop(loop) {}
 };
 
 class SCEVInfo {
