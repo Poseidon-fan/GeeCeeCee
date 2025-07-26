@@ -620,10 +620,17 @@ void RVTranslator::translate_fbin(std::shared_ptr<ir::Instruction> inst, RVBasic
 
 void RVTranslator::translate_phi(std::shared_ptr<ir::Phi> phi, RVBasicBlock::Ptr bb) {
     // PHI指令在SSA形式中用于合并来自不同基本块的值
-    // 在RISC-V中，我们只需要分配一个寄存器来存储结果
-    auto result = allocate_register();
-    value_to_operand[phi.get()] = result;
-    // PHI指令的具体值会在寄存器分配阶段处理
+    if (value_to_operand.find(phi.get()) == value_to_operand.end()) {
+        // 根据PHI指令的类型分配相应的虚拟寄存器
+        RVVirReg::RegType reg_type;
+        if (phi->get_type()->is_float_ty()) {
+            reg_type = RVVirReg::RegType::FLOAT_TYPE;
+        } else {
+            reg_type = RVVirReg::RegType::INT_TYPE;
+        }
+        auto result = get_new_vir_reg(reg_type);
+        value_to_operand[phi.get()] = result;
+    }
 }
 
 void RVTranslator::translate_unary_op(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
@@ -1617,14 +1624,6 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
 void RVTranslator::translate_conversion(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
     // 检查操作数数量
     auto &operands = inst->get_operands_ref();
-    if (operands.size() < 1) {
-        fprintf(stderr, "[RVTranslator] 错误：类型转换指令操作数不足\n");
-        return;
-    }
-    if (!operands[0]) {
-        fprintf(stderr, "[RVTranslator] 错误：类型转换指令操作数为空\n");
-        return;
-    }
     using InstrType = ir::Instruction::InstructionType;
     auto src = get_operand(bb, operands[0]);
     // 只分配一次虚拟寄存器并记录
