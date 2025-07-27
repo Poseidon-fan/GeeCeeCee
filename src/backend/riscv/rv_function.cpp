@@ -57,7 +57,7 @@ void RVFunction::alloc_stack(ir::Alloca* alloca) {
         size = 4;
     }
 
-    // size = size - 1 - (size - 1) % 16 + 16;
+    size = size - 1 - (size - 1) % 8 + 8; // 8字节对齐
     stack_size += size;
     alloca_inst_offset_map[alloca] = stack_size;
 }
