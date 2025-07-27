@@ -74,10 +74,6 @@ private:
                   std::vector<RVInstruction*>::iterator br_iter,
                   RVOperand* op1, RVOperand* op2, 
                   std::vector<RVInstruction*>& instructions);
-    
-    // 输出函数
-    void dump();
-    void data_flow_dump();
 };
 
 }  // namespace backend::riscv

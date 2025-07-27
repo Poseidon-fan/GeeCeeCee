@@ -666,20 +666,4 @@ bool PeepHole::ok2_move(std::vector<RVInstruction*>::iterator cmp_iter,
     return false;
 }
 
-void PeepHole::dump() {
-    std::ofstream out("rv_peephole.s");
-    if (out.is_open()) {
-        out << riscv_module->to_string();
-        out.close();
-    }
-}
-
-void PeepHole::data_flow_dump() {
-    std::ofstream out("rv_DataFlowPeephole.s");
-    if (out.is_open()) {
-        out << riscv_module->to_string();
-        out.close();
-    }
-}
-
 }  // namespace backend::riscv 
