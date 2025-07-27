@@ -47,6 +47,7 @@ COMMON_PASS(InductionVariableCanonicalization);
 COMMON_PASS(InductionVariableAnalyzation);
 COMMON_PASS(InductionVariableReplacement);
 COMMON_PASS(LoopUnrolling);
+COMMON_PASS(LoopStrengthReduction);
 
 }  // namespace opt::pass
 

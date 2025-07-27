@@ -93,6 +93,7 @@ inline int run(const Config &config) {
     opt::pass::LoopInvariantCodeMotion().run(module);
     opt::pass::ScalarEvolutionAnalyzation().run(module);
     opt::pass::InductionVariableAnalyzation().run(module);
+    opt::pass::LoopStrengthReduction().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
