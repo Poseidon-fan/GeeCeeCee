@@ -545,7 +545,9 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                 func->remap_virtual_register(new_def_reg, vir_reg);
                 int offset = func->get_stack_offset(new_def_reg);
 
+                assert(offset % 8 == 0);
                 if (offset > -2048 && offset <= 2048) {
+
                     // 直接使用偏移量
                     RVInstruction* store_inst;
                     if (vir_reg->get_reg_type() == RVVirReg::RegType::FLOAT_TYPE) {
@@ -554,7 +556,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                         store_inst = RVSd::create(reg_info::get_sp(), new_def_reg, RVImmediate::create(-offset));
                     }
 
-                    logger::INFO(store_inst->to_string());
+                    // logger::INFO(store_inst->to_string());
                     // 插入 store 指令
                     insert_instruction_after(user, store_inst);
                     user->replace_def(new_def_reg);
@@ -576,7 +578,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                         store_inst = RVSd::create(assist_reg, new_def_reg, RVImmediate::create(0));
                     }
 
-                    logger::INFO(store_inst->to_string());
+                    // logger::INFO(store_inst->to_string());
                     // 插入指令并维护use-def链, 由于逐条插入, 要倒序插入
                     insert_instruction_after(user, store_inst);
                     insert_instruction_after(user, add_inst);
@@ -595,12 +597,13 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                     func->remap_virtual_register(new_def_reg, vir_reg);
                     int offset = func->get_stack_offset(new_def_reg);
 
+                    assert(offset % 8 == 0);
                     if (vir_reg->get_reg_type() == RVVirReg::RegType::INT_TYPE) {
                         if (offset > -2048 && offset <= 2048) {
                             // 直接加载
                             auto *load_inst =
                                 RVLd::create(new_def_reg, reg_info::get_sp(), RVImmediate::create(-offset));
-                            logger::INFO(load_inst->to_string());
+                            // logger::INFO(load_inst->to_string());
                             insert_instruction_before(user, load_inst);
                             user->replace_regs(spilled_node, new_def_reg);
                         } else {
@@ -608,7 +611,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                             auto *add_inst = RVAdd::create(new_def_reg, reg_info::get_sp(), new_def_reg);
                             auto *load_inst = RVLd::create(new_def_reg, new_def_reg, RVImmediate::create(0));
 
-                            logger::INFO(load_inst->to_string());
+                            // logger::INFO(load_inst->to_string());
                             insert_instruction_before(user, li_inst);
                             insert_instruction_before(user, add_inst);
                             insert_instruction_before(user, load_inst);
@@ -619,7 +622,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                             // 直接加载浮点
                             auto *load_inst =
                                 RVFld::create(new_def_reg, reg_info::get_sp(), RVImmediate::create(-offset));
-                            logger::INFO(load_inst->to_string());
+                            // logger::INFO(load_inst->to_string());
                             insert_instruction_before(user, load_inst);
                             user->replace_regs(spilled_node, new_def_reg);
                         } else {
@@ -631,7 +634,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                             auto *add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
                             auto *load_inst = RVFld::create(new_def_reg, assist_reg, RVImmediate::create(0));
 
-                            logger::INFO(load_inst->to_string());
+                            // logger::INFO(load_inst->to_string());
                             insert_instruction_before(user, li_inst);
                             insert_instruction_before(user, add_inst);
                             insert_instruction_before(user, load_inst);

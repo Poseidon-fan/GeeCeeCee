@@ -1123,6 +1123,7 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
                 }
             } else {
                 if (is_8byte) {
+                    assert(offset % 8 == 0);
                     bb->add_inst(RVSd::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
                 } else {
                     bb->add_inst(RVSw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
@@ -1141,6 +1142,7 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
                 }
             } else {
                 if (is_8byte) {
+                    assert(offset % 8 == 0);
                     bb->add_inst(RVSd::create(assist_reg, value_op, RVImmediate::create(0)));
                 } else {
                     bb->add_inst(RVSw::create(assist_reg, value_op, RVImmediate::create(0)));

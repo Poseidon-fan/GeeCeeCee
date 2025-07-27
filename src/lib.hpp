@@ -7,6 +7,7 @@
 #include <sstream>
 
 #include "backend/riscv/rv_reg_allocator.hpp"
+#include "backend/riscv/rv_reordering.hpp"
 #include "backend/riscv/rv_translator.hpp"
 #include "config.hpp"
 #include "frontend/lexer.hpp"
@@ -116,6 +117,11 @@ inline int run(const Config &config) {
         backend::riscv::RVRegAllocator allocator;
         allocator.allocate(*rv_module);
         logger::INFO("Register allocation completed");
+
+        logger::INFO("Starting reordering...");
+        backend::riscv::ReOrdering reordering(rv_module);
+        reordering.run();
+        logger::INFO("Reordering completed...");
 
         // Generate and write assembly output
         logger::INFO("Generating assembly output...");
