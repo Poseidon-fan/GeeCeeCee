@@ -34,6 +34,20 @@ void jump(std::shared_ptr<ir::BasicBlock> from, std::shared_ptr<ir::BasicBlock> 
 std::shared_ptr<ir::BasicBlock> split_block_predcessors(std::shared_ptr<ir::BasicBlock> block,
                                                         std::unordered_set<std::shared_ptr<ir::BasicBlock>> &preds,
                                                         std::shared_ptr<ir::BasicBlock> trampoline = nullptr);
+template <typename T, typename U>
+std::optional<std::pair<std::shared_ptr<T>, std::shared_ptr<U>>> match_binary_operands(
+    std::shared_ptr<ir::Instruction> inst) {
+    auto operands = inst->get_operands_ref();
+    if (std::dynamic_pointer_cast<T>(operands[0]) && std::dynamic_pointer_cast<U>(operands[1]))
+        return std::make_optional(
+            std::make_pair(std::dynamic_pointer_cast<T>(operands[0]), std::dynamic_pointer_cast<U>(operands[1])));
+
+    if (std::dynamic_pointer_cast<U>(operands[0]) && std::dynamic_pointer_cast<T>(operands[1]))
+        return std::make_optional(
+            std::make_pair(std::dynamic_pointer_cast<T>(operands[1]), std::dynamic_pointer_cast<U>(operands[0])));
+
+    return std::nullopt;
+}
 }  // namespace opt::util
 
 #endif  // GEECEECEE_OPT_OPT_UTIL_HPP
