@@ -288,9 +288,9 @@ std::shared_ptr<ir::BasicBlock> get_phi_block(std::shared_ptr<ir::Phi> phi, std:
     __builtin_unreachable();
 }
 
-std::shared_ptr<ir::BasicBlock> split_block_predcessors(std::shared_ptr<ir::BasicBlock> block,
-                                                        std::unordered_set<std::shared_ptr<ir::BasicBlock>> &preds,
-                                                        std::shared_ptr<ir::BasicBlock> trampoline) {
+std::shared_ptr<ir::BasicBlock> split_block_predecessors(std::shared_ptr<ir::BasicBlock> block,
+                                                         std::unordered_set<std::shared_ptr<ir::BasicBlock>> &preds,
+                                                         std::shared_ptr<ir::BasicBlock> trampoline) {
     auto function = block->get_parent_func().lock();
     if (!trampoline) {
         trampoline = std::make_shared<ir::BasicBlock>(function, gen_block_name());
@@ -316,6 +316,18 @@ std::shared_ptr<ir::BasicBlock> split_block_predcessors(std::shared_ptr<ir::Basi
     }
     jump(trampoline, block);
     return trampoline;
+}
+
+void remove_instruction_from_parent_basic_block(std::shared_ptr<ir::Instruction> instruction) {
+    instruction->get_parent_block().lock()->get_instructions_ref().remove(instruction);
+    instruction->set_parent_block(nullptr);
+}
+
+void add_instruction_before(std::shared_ptr<ir::Instruction> instruction,
+                            std::shared_ptr<ir::Instruction> destination) {
+    auto destination_block = destination->get_parent_block().lock();
+    instruction->set_parent_block(destination_block);
+    destination_block->add_instruction(destination->node, instruction);
 }
 
 }  // namespace opt::util

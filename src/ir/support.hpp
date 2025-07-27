@@ -202,6 +202,10 @@ struct BasicBlockOptInfo {
 
     void remove_successor(const std::shared_ptr<ir::BasicBlock> &successor);
     void remove_predecessor(const std::shared_ptr<ir::BasicBlock> &predecessor);
+    int get_loop_depth() const {
+        if (loop.expired()) return 0;
+        return loop.lock()->depth;
+    }
 
     bool dominates(std::shared_ptr<BasicBlock> block);
 };

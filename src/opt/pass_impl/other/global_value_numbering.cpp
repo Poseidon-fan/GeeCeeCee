@@ -48,6 +48,7 @@ bool dfs_gvn(std::shared_ptr<ir::BasicBlock> root,
 std::string get_gvm_key(std::shared_ptr<ir::Instruction> inst) {
     auto ins_type = inst->get_ins_type();
     switch (ins_type) {
+        // TODO: More can be done
         case ir::Instruction::InstructionType::ADD:
         case ir::Instruction::InstructionType::MUL:
         case ir::Instruction::InstructionType::FADD:
@@ -140,11 +141,12 @@ bool can_gvn(std::shared_ptr<ir::Instruction> inst) {
         case ir::Instruction::InstructionType::ASHR:
         case ir::Instruction::InstructionType::LSHR:
         case ir::Instruction::InstructionType::TRUNC:
+        case ir::Instruction::InstructionType::MEMSET:
             return false;
         case ir::Instruction::InstructionType::CALL: {
             auto func = std::dynamic_pointer_cast<ir::Call>(inst)->get_function();
             auto func_info = func->opt_info;
-            //  func->get_return_type() == ir::VoidType::get() && !ir::Function::is_lib(func) && ...
+            //  TODO: func->get_return_type() == ir::VoidType::get() && !ir::Function::is_lib(func) && ...
             return false;
         }
         default:

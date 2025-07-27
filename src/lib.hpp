@@ -73,7 +73,12 @@ inline int run(const Config &config) {
     opt::pass::ControlFlowGraphAnalyzation().run(module);
     opt::pass::DominanceAnalyzation().run(module);
     opt::pass::LoopAnalyzation().run(module);
+    opt::pass::GlobalCodeMotion().run(module);
     opt::pass::GlobalValueNumbering().run(module);
+    opt::pass::LoopClosedSSA().run(module);
+    opt::pass::AliasAnalyzation().run(module);
+    opt::pass::LoopInvariantCodeMotion().run(module);
+    opt::pass::ScalarEvolutionAnalyzation().run(module);
 
     // Simplified loop check
     // for (const auto &fun_ptr : module->get_functions_ref()) {
@@ -88,6 +93,7 @@ inline int run(const Config &config) {
     //         }
     //     }
     // }
+
     opt::pass::LoopClosedSSA().run(module);
     opt::pass::AliasAnalyzation().run(module);
     opt::pass::LoopInvariantCodeMotion().run(module);
@@ -107,16 +113,11 @@ inline int run(const Config &config) {
     //     auto *rv_module = backend::riscv::RVTranslator::translate(module);
     //     logger::INFO("RISC-V translation completed");
 
-    //     logger::INFO("Generating assembly output(not allocated)...");
-    //     std::ofstream asm_not_allocated_file(config.asm_not_allocated_path());
-    //     asm_not_allocated_file << rv_module->emit();
-    //     asm_not_allocated_file.close();
-    //     logger::INFO("Assembly output(not allocated) written to ", config.asm_not_allocated_path());
-
     //     // Perform register allocation (use simple allocator for now)
     //     logger::INFO("Starting register allocation...");
     //     backend::riscv::RVRegAllocator allocator;
-    //     allocator.allocate(*rv_module);
+    //     // allocator.allocate(*rv_module);  // Complex allocator - temporarily disabled
+    //     allocator.allocate(*rv_module);  // Use simple allocator for testing
     //     logger::INFO("Register allocation completed");
 
     //     // Generate and write assembly output
@@ -125,6 +126,8 @@ inline int run(const Config &config) {
     //     asm_file << rv_module->emit();
     //     asm_file.close();
     //     logger::INFO("Assembly output written to ", config.asm_path());
+
+    //     // delete rv_module;
     // }
 
     delete module;
