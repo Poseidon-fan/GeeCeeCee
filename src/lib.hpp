@@ -113,16 +113,15 @@ inline int run(const Config &config) {
         asm_not_allocated_file.close();
         logger::INFO("Assembly output(not allocated) written to ", config.asm_not_allocated_path());
 
-        // Perform register allocation (use simple allocator for now)
-        logger::INFO("Starting register allocation...");
-        backend::riscv::RVRegAllocator allocator;
-        allocator.allocate(*rv_module);
-        logger::INFO("Register allocation completed");
-
         logger::INFO("Starting reordering...");
         backend::riscv::ReOrdering reordering(rv_module);
         reordering.run();
         logger::INFO("Reordering completed...");
+
+        logger::INFO("Starting register allocation...");
+        backend::riscv::RVRegAllocator allocator;
+        allocator.allocate(*rv_module);
+        logger::INFO("Register allocation completed");
 
         // logger::INFO("Starting peephole...");
         // backend::riscv::PeepHole peephole(rv_module);

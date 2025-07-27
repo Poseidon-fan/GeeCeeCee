@@ -268,7 +268,7 @@ void ReOrdering::run() {
             
             while (change) {
                 change = reorder_block(bb, bb->get_live_info());
-                logger::INFO("change: ", change);
+                // logger::INFO("change: ", change);
             }
         }
     }
