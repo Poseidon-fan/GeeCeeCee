@@ -229,6 +229,7 @@ public:
     ICmpType get_cmp_type() const { return cmp_type; }
     std::shared_ptr<Instruction> clone() const override;
     friend std::ostream &operator<<(std::ostream &os, const ICmpType &type);
+    void set_cmp_type(ICmpType cmp_type) { this->cmp_type = cmp_type; }
 
 private:
     explicit ICmp(const std::shared_ptr<BasicBlock> &parent_block, ICmpType cmp_type, std::string name)

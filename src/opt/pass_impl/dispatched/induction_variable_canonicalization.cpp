@@ -23,6 +23,7 @@ void InductionVariableCanonicalization::run(ir::Module *module) {
             }
 
             // i <= n -> i < n + 1
+            // TODO(Xingkun): need rotate
             auto true_target = std::dynamic_pointer_cast<ir::BasicBlock>(tail_br->get_operands_ref()[1]);
             auto false_target = std::dynamic_pointer_cast<ir::BasicBlock>(tail_br->get_operands_ref()[2]);
             if (true_target != false_target && cond_cmp->get_users_ref().size() == 1 &&

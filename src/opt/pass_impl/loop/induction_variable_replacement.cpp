@@ -23,7 +23,7 @@ void InductionVariableReplacement::run(ir::Module *module) {
 static void execute(std::shared_ptr<ir::opt_support::LoopInfo> loop) {}
 
 static bool could_cal_trip_count(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
-    if (loop->trip_count.has_value()) return true;
+    // if (loop->trip_count.has_value()) return true;
     auto tail_br = std::dynamic_pointer_cast<ir::Br>(loop->header->tail_instruction());
     if (!tail_br || !tail_br->is_cond_branch()) return false;
     auto cond = tail_br->get_operands_ref()[0];

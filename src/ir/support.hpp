@@ -37,6 +37,15 @@ public:
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
+struct IndVarInfo {
+    std::shared_ptr<ir::Value> ind_var;  // header's arg
+    std::shared_ptr<ir::Value> init;
+    std::shared_ptr<ir::Value> bound;
+    std::shared_ptr<ir::Value> alu;
+    enum CondType { LE, LT, GE, GT, EQ, NE } cond_type;
+    std::shared_ptr<ir::Value> step;
+};
+
 struct LoopInfo {
     // The unique Basic Block that dominates all Basic Blocks in the Loop. This Basic Block is called Header
     std::shared_ptr<ir::BasicBlock> header;
@@ -58,8 +67,8 @@ struct LoopInfo {
     std::weak_ptr<LoopInfo> parent;
     // Depth of the loop
     int depth;
-    // execute times
-    std::optional<int> trip_count;
+    // induction var info
+    std::optional<IndVarInfo> ind_var_info;
 
     // recursive judge if given block is in the loop
     [[nodiscard]] bool contains(std::shared_ptr<ir::BasicBlock> block) const;
@@ -67,6 +76,8 @@ struct LoopInfo {
     std::unordered_set<std::shared_ptr<ir::BasicBlock>> all_blocks() const;
     // determine if the loop defines a value
     [[nodiscard]] bool defined(std::shared_ptr<ir::Value> value) const;
+    // get the first latch block, assume the loop has been simplified
+    [[nodiscard]] std::shared_ptr<ir::BasicBlock> latch() const { return *latches.begin(); }
 };
 class LoopForest {
     std::vector<std::shared_ptr<LoopInfo>> top_loops;

@@ -18,14 +18,14 @@ void LoopRotation::run(ir::Module *module) {
 
 static void rotate(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
     if (loop->header == loop->latch()) return;
-    if (std::any_of(loop->header->get_instructions_ref().begin(),
-                    loop->header->get_instructions_ref().end(),
-                    [](const auto &inst) { return inst->is_type(ir::Instruction::InstructionType::CALL); }))
+    // if (std::any_of(loop->header->get_instructions_ref().begin(),
+    //                 loop->header->get_instructions_ref().end(),
+    //                 [](const auto &inst) { return inst->is_type(ir::Instruction::InstructionType::CALL); }))
+    //     return;
+    auto header = loop->header;
+    if (loop->exitings.size() != 1) {
+        logger::WARN("[LoopRotation::rotate] loop has ", loop->exitings.size(), " exitings, skip rotate");
         return;
-
-    auto &header_succ = loop->header->opt_info.successors;
-    if (header_succ.size() != 2) {
-        logger::WARN("[LoopRotation::rotate] header has {} successors, expected 2", header_succ.size());
     }
 }
 
