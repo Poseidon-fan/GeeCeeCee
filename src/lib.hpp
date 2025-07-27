@@ -6,6 +6,7 @@
 #include <iostream>
 #include <sstream>
 
+#include "backend/riscv/rv_peephole.hpp"
 #include "backend/riscv/rv_reg_allocator.hpp"
 #include "backend/riscv/rv_reordering.hpp"
 #include "backend/riscv/rv_translator.hpp"
@@ -122,6 +123,11 @@ inline int run(const Config &config) {
         backend::riscv::ReOrdering reordering(rv_module);
         reordering.run();
         logger::INFO("Reordering completed...");
+
+        // logger::INFO("Starting peephole...");
+        // backend::riscv::PeepHole peephole(rv_module);
+        // peephole.run();
+        // logger::INFO("Peephole completed...");
 
         // Generate and write assembly output
         logger::INFO("Generating assembly output...");
