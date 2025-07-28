@@ -62,10 +62,12 @@ void RVBasicBlock::delete_all_insts() {
     }
     instructions.clear();
 }
+
 void RVBasicBlock::delete_all_operands() {
     // 如果有操作数容器，遍历delete
     // 示例：for (auto op : operands) { delete op; }
 }
+
 void RVBasicBlock::delete_all_virtual_registers() {
     // 如果有虚拟寄存器容器，遍历delete
     // 示例：for (auto vreg : vir_regs) { delete vreg; }

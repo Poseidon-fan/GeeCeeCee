@@ -83,6 +83,7 @@ enum class RVInstType {
     RET,
     // 伪指令
     LLA,
+    LA,
     // Floating-point
     FADD,
     FSUB,
@@ -191,6 +192,10 @@ public:
             default:
                 return false;
         }
+    }
+
+    bool is_memory_ins() const {
+        return is_load_ins() || is_store_ins();
     }
 
     // 判断该指令是否为移动指令
@@ -392,6 +397,7 @@ using RVJ = RVInstImpl<RVInstType::J, 1>;      // j offset (伪指令: jal x0, o
 using RVJr = RVInstImpl<RVInstType::JR, 1>;    // jr rs1 (伪指令: jalr x0, rs1, 0)
 using RVRet = RVInstImpl<RVInstType::RET, 0>;  // ret (伪指令: jalr x0, ra, 0)
 using RVLla = RVInstImpl<RVInstType::LLA, 2>;  // lla rd, symbol (伪指令: 加载标签地址)
+using RVLa = RVInstImpl<RVInstType::LA, 2>;  // la rd, symbol (伪指令: 加载标签地址)
 
 // Floating-point instructions
 using RVFadd = RVInstImpl<RVInstType::FADD, 3>;          // fadd.s fd, fs1, fs2

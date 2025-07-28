@@ -4,7 +4,7 @@
 #pragma once
 #include <string>
 #include <unordered_set>
-#include <vector>
+#include <list>
 
 #include "rv_instruction.hpp"
 #include "rv_operand.hpp"
@@ -24,12 +24,17 @@ struct BlockLiveInfo {
 class RVBasicBlock {
 public:
     using Ptr = RVBasicBlock*;
+    using InstList = std::list<RVInstruction*>;
+    using InstIterator = InstList::iterator;
+    using InstConstIterator = InstList::const_iterator;
+    
     explicit RVBasicBlock(std::string l);
     ~RVBasicBlock();
 
     // 指令相关方法
     void add_inst(RVInstruction* inst);
-    std::vector<RVInstruction*>& get_insts() { return instructions; }
+    InstList& get_insts() { return instructions; }
+    const InstList& get_insts() const { return instructions; }
     void delete_all_insts();
     void delete_all_operands();
     void delete_all_virtual_registers();
@@ -62,7 +67,7 @@ public:
 
 private:
     std::string name;
-    std::vector<RVInstruction*> instructions;
+    InstList instructions;
     std::unordered_set<RVBasicBlock*> preds;  // 前驱块列表
     std::unordered_set<RVBasicBlock*> succs;  // 后继块列表
     BlockLiveInfo live_info;

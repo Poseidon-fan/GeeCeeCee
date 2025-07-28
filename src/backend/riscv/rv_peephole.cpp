@@ -53,35 +53,36 @@ bool PeepHole::peephole() {
                 if (!move_same_reg_optimize(inst_iter, instructions)) {
                     should_increment = false;
                 }
-                if (inst_iter != instructions.end() && !addi_optimize(inst_iter, instructions)) {
+                if (!addi_optimize(inst_iter, instructions)) {
                     should_increment = false;
                 }
-                if (inst_iter != instructions.end() && !store_load_optimize(inst_iter, instructions)) {
+                if (!store_load_optimize(inst_iter, instructions)) {
                     should_increment = false;
                 }
-                if (inst_iter != instructions.end() && !remove_useless_stack_fixer(inst_iter, instructions)) {
+                if (!remove_useless_stack_fixer(inst_iter, instructions)) {
                     should_increment = false;
                 }
-                if (inst_iter != instructions.end() && !merge_addi_sp(inst_iter, instructions, block)) {
+                if (!merge_addi_sp(inst_iter, instructions, block)) {
                     should_increment = false;
                 }
                 
                 if (should_increment) {
                     ++inst_iter;
+                } else {
+                    is_finished = false;
                 }
             }
         }
 
-        // 倒序遍历blocks
-        for (auto block_iter = function->get_blocks().rbegin(); 
-             block_iter != function->get_blocks().rend(); ++block_iter) {
+        // 倒序遍历blocks - 使用正向迭代器避免失效问题
+        auto& blocks_list = function->get_blocks();
+        for (int i = blocks_list.size() - 1; i >= 0; --i) {
+            auto block_iter = std::next(blocks_list.begin(), i);
             auto* block = *block_iter;
             auto& instructions = block->get_insts();
-            
+
             for (auto inst_iter = instructions.begin(); inst_iter != instructions.end(); ) {
-                if (!move_useless_mv(inst_iter, instructions)) {
-                    // 如果删除了指令，不要递增迭代器
-                } else {
+                if (move_useless_mv(inst_iter, instructions)) {
                     ++inst_iter;
                 }
             }
@@ -111,7 +112,6 @@ void PeepHole::j_next_optimize() {
                         if (next_block->get_name() == target->to_string()) {
                             // 删除多余的j指令
                             instructions.pop_back();
-                            // delete last_inst;
                         }
                     }
                 }
@@ -122,14 +122,14 @@ void PeepHole::j_next_optimize() {
     }
 }
 
-bool PeepHole::move_same_reg_optimize(std::vector<RVInstruction*>::iterator& inst_iter, 
-                                       std::vector<RVInstruction*>& instructions) {
+bool PeepHole::move_same_reg_optimize(RVBasicBlock::InstIterator& inst_iter, 
+                                       RVBasicBlock::InstList& instructions) {
     bool finished = true;
     if (inst_iter != instructions.end() && (*inst_iter)->is_move_ins()) {
         auto* def_reg = (*inst_iter)->get_def();
         auto uses = (*inst_iter)->get_uses();
         if (def_reg == uses[0]) {
-            // delete *inst_iter;
+            delete_graph_use(*inst_iter);
             inst_iter = instructions.erase(inst_iter);
             finished = false;
         }
@@ -137,8 +137,8 @@ bool PeepHole::move_same_reg_optimize(std::vector<RVInstruction*>::iterator& ins
     return finished;
 }
 
-bool PeepHole::addi_optimize(std::vector<RVInstruction*>::iterator& inst_iter, 
-                              std::vector<RVInstruction*>& instructions) {
+bool PeepHole::addi_optimize(RVBasicBlock::InstIterator& inst_iter, 
+                              RVBasicBlock::InstList& instructions) {
     bool finished = true;
     if (inst_iter != instructions.end() && (*inst_iter)->is_addi_ins()) {
         auto operands = (*inst_iter)->get_operands();
@@ -146,14 +146,15 @@ bool PeepHole::addi_optimize(std::vector<RVInstruction*>::iterator& inst_iter,
         if (imm && imm->value() == 0) {
             auto* def_reg = (*inst_iter)->get_def();
             if (def_reg == operands[1]) {
-                // delete *inst_iter;
+                delete_graph_use(*inst_iter);
                 inst_iter = instructions.erase(inst_iter);
                 finished = false;
             } else {
                 auto* new_mv = RVMv::create(def_reg, operands[1]);
                 update_graph_use(new_mv);
-                // delete *inst_iter;
-                *inst_iter = new_mv;
+                instructions.insert(inst_iter, new_mv);
+                delete_graph_use(*inst_iter);
+                inst_iter = instructions.erase(inst_iter);
                 finished = false;
             }
         }
@@ -161,8 +162,8 @@ bool PeepHole::addi_optimize(std::vector<RVInstruction*>::iterator& inst_iter,
     return finished;
 }
 
-bool PeepHole::store_load_optimize(std::vector<RVInstruction*>::iterator& inst_iter, 
-                                   std::vector<RVInstruction*>& instructions) {
+bool PeepHole::store_load_optimize(RVBasicBlock::InstIterator& inst_iter, 
+                                   RVBasicBlock::InstList& instructions) {
     bool finished = true;
     if (inst_iter != instructions.end() && inst_iter != instructions.begin()) {
         auto prev_iter = std::prev(inst_iter);
@@ -188,23 +189,19 @@ bool PeepHole::store_load_optimize(std::vector<RVInstruction*>::iterator& inst_i
             if (store_ops[0] == load_ops[1] && store_ops[2] == load_ops[2]) {
                 auto* new_mv = RVMv::create(load_inst->get_def(), store_ops[1]);
                 update_graph_use(new_mv);
-                // delete store_inst;
-                // delete load_inst;
+                delete_graph_use(*prev_iter);
                 instructions.erase(prev_iter);
+                delete_graph_use(*inst_iter);
                 inst_iter = instructions.erase(inst_iter);
                 finished = false;
-                // 由于删除了两条指令，需要重新检查当前位置
-                if (inst_iter != instructions.begin()) {
-                    --inst_iter;
-                }
             }
         }
     }
     return finished;
 }
 
-bool PeepHole::remove_useless_stack_fixer(std::vector<RVInstruction*>::iterator& inst_iter, 
-                                          std::vector<RVInstruction*>& instructions) {
+bool PeepHole::remove_useless_stack_fixer(RVBasicBlock::InstIterator& inst_iter, 
+                                          RVBasicBlock::InstList& instructions) {
     bool finished = true;
     
     // 检查当前指令是否为LI指令
@@ -256,23 +253,16 @@ bool PeepHole::remove_useless_stack_fixer(std::vector<RVInstruction*>::iterator&
                                 update_graph_use(new_addi1);
                                 update_graph_use(new_addi2);
 
-                                                            // 插入新指令并删除旧指令
-                            instructions.insert(inst_iter, new_addi1);
-                            // delete *inst_iter;
-                            inst_iter = instructions.erase(inst_iter);
-
-                            // delete *next_iter;
-                            instructions.erase(next_iter);
-
-                            instructions.insert(node_iter, new_addi2);
-                            // delete *node_iter;
-                            instructions.erase(node_iter);
-
-                            // 由于删除了指令，需要重新检查当前位置
-                            if (inst_iter != instructions.begin()) {
-                                --inst_iter;
-                            }
-                            return false;
+                                // 插入新指令并删除旧指令
+                                instructions.insert(inst_iter, new_addi1);
+                                delete_graph_use(*inst_iter);
+                                inst_iter = instructions.erase(inst_iter);
+                                delete_graph_use(*inst_iter);
+                                inst_iter = instructions.erase(inst_iter);
+                                instructions.insert(node_iter, new_addi2);
+                                delete_graph_use(*node_iter);
+                                instructions.erase(node_iter);
+                                return false;
                             }
                         }
                     }
@@ -286,14 +276,10 @@ bool PeepHole::remove_useless_stack_fixer(std::vector<RVInstruction*>::iterator&
                                                            RVImmediate::create(aligned_offset));
                             update_graph_use(new_addi);
                             instructions.insert(inst_iter, new_addi);
-                            // delete *inst_iter;
+                            delete_graph_use(*inst_iter);
                             inst_iter = instructions.erase(inst_iter);
-                            // delete *next_iter;
-                            instructions.erase(next_iter);
-                            // 由于删除了指令，需要重新检查当前位置
-                            if (inst_iter != instructions.begin()) {
-                                --inst_iter;
-                            }
+                            delete_graph_use(*inst_iter);
+                            inst_iter = instructions.erase(inst_iter);
                         } else if (next_operands[2] == def_reg && aligned_offset < 2048 && aligned_offset >= -2048) {
                             finished = false;
                             auto* new_addi = RVAddi::create(next_inst->get_def(),
@@ -301,14 +287,10 @@ bool PeepHole::remove_useless_stack_fixer(std::vector<RVInstruction*>::iterator&
                                                            RVImmediate::create(aligned_offset));
                             update_graph_use(new_addi);
                             instructions.insert(inst_iter, new_addi);
-                            // delete *inst_iter;
+                            delete_graph_use(*inst_iter);
                             inst_iter = instructions.erase(inst_iter);
-                            // delete *next_iter;
-                            instructions.erase(next_iter);
-                            // 由于删除了指令，需要重新检查当前位置
-                            if (inst_iter != instructions.begin()) {
-                                --inst_iter;
-                            }
+                            delete_graph_use(*inst_iter);
+                            inst_iter = instructions.erase(inst_iter);
                         }
                     }
                     // 处理SUB指令
@@ -320,14 +302,10 @@ bool PeepHole::remove_useless_stack_fixer(std::vector<RVInstruction*>::iterator&
                                                            RVImmediate::create(-aligned_offset));
                             update_graph_use(new_addi);
                             instructions.insert(inst_iter, new_addi);
-                            // delete *inst_iter;
+                            delete_graph_use(*inst_iter);
                             inst_iter = instructions.erase(inst_iter);
-                            // delete *next_iter;
-                            instructions.erase(next_iter);
-                            // 由于删除了指令，需要重新检查当前位置
-                            if (inst_iter != instructions.begin()) {
-                                --inst_iter;
-                            }
+                            delete_graph_use(*inst_iter);
+                            inst_iter = instructions.erase(inst_iter);
                         }
                     }
                     // 处理SUBW指令
@@ -339,14 +317,10 @@ bool PeepHole::remove_useless_stack_fixer(std::vector<RVInstruction*>::iterator&
                                                              RVImmediate::create(-aligned_offset));
                             update_graph_use(new_addiw);
                             instructions.insert(inst_iter, new_addiw);
-                            // delete *inst_iter;
+                            delete_graph_use(*inst_iter);
                             inst_iter = instructions.erase(inst_iter);
-                            // delete *next_iter;
-                            instructions.erase(next_iter);
-                            // 由于删除了指令，需要重新检查当前位置
-                            if (inst_iter != instructions.begin()) {
-                                --inst_iter;
-                            }
+                            delete_graph_use(*inst_iter);
+                            inst_iter = instructions.erase(inst_iter);
                         }
                     }
                     // 处理ADDW指令
@@ -358,14 +332,10 @@ bool PeepHole::remove_useless_stack_fixer(std::vector<RVInstruction*>::iterator&
                                                              RVImmediate::create(aligned_offset));
                             update_graph_use(new_addiw);
                             instructions.insert(inst_iter, new_addiw);
-                            // delete *inst_iter;
+                            delete_graph_use(*inst_iter);
                             inst_iter = instructions.erase(inst_iter);
-                            // delete *next_iter;
-                            instructions.erase(next_iter);
-                            // 由于删除了指令，需要重新检查当前位置
-                            if (inst_iter != instructions.begin()) {
-                                --inst_iter;
-                            }
+                            delete_graph_use(*inst_iter);
+                            inst_iter = instructions.erase(inst_iter);
                         } else if (next_operands[2] == def_reg && aligned_offset < 2048 && aligned_offset >= -2048) {
                             finished = false;
                             auto* new_addiw = RVAddiw::create(next_inst->get_def(),
@@ -373,14 +343,10 @@ bool PeepHole::remove_useless_stack_fixer(std::vector<RVInstruction*>::iterator&
                                                              RVImmediate::create(aligned_offset));
                             update_graph_use(new_addiw);
                             instructions.insert(inst_iter, new_addiw);
-                            // delete *inst_iter;
+                            delete_graph_use(*inst_iter);
                             inst_iter = instructions.erase(inst_iter);
-                            // delete *next_iter;
-                            instructions.erase(next_iter);
-                            // 由于删除了指令，需要重新检查当前位置
-                            if (inst_iter != instructions.begin()) {
-                                --inst_iter;
-                            }
+                            delete_graph_use(*inst_iter);
+                            inst_iter = instructions.erase(inst_iter);
                         }
                     }
                 }
@@ -392,8 +358,8 @@ bool PeepHole::remove_useless_stack_fixer(std::vector<RVInstruction*>::iterator&
 }
 
 // 合并条件前提是初步生成的后端指令中，sw\lw等指令读写内存时，只有和sp相关的指令有偏移，其余没有
-bool PeepHole::merge_addi_sp(std::vector<RVInstruction*>::iterator& inst_iter, 
-                              std::vector<RVInstruction*>& instructions, RVBasicBlock* block) {
+bool PeepHole::merge_addi_sp(RVBasicBlock::InstIterator& inst_iter, 
+                              RVBasicBlock::InstList& instructions, RVBasicBlock* block) {
     bool finished = true;
     
     // 检查当前指令是否为addi或addiw
@@ -461,49 +427,34 @@ bool PeepHole::merge_addi_sp(std::vector<RVInstruction*>::iterator& inst_iter,
     // 如果创建了新指令，则替换原来的指令
     if (new_inst != nullptr) {
         finished = false;
-        
-        // 删除原来的两条指令
-        // delete current_inst;
-        // delete next_inst;
-        
-        // 替换当前指令为新指令
-        *inst_iter = new_inst;
-        
-        // 删除下一条指令
-        instructions.erase(next_iter);
-        
-        // 由于删除了指令，需要重新检查当前位置
-        if (inst_iter != instructions.begin()) {
-            --inst_iter;
-        }
+        update_graph_use(new_inst);
+        instructions.insert(inst_iter, new_inst);
+        delete_graph_use(*inst_iter);
+        inst_iter = instructions.erase(inst_iter);
+        delete_graph_use(*inst_iter);
+        inst_iter = instructions.erase(inst_iter);
     }
     
     return finished;
 }
 
-bool PeepHole::move_useless_mv(std::vector<RVInstruction*>::iterator& inst_iter,
-                                      std::vector<RVInstruction*>& instructions) {
+bool PeepHole::move_useless_mv(RVBasicBlock::InstIterator& inst_iter,
+                                      RVBasicBlock::InstList& instructions) {
     bool finished = true;
     if (inst_iter != instructions.end() && (*inst_iter)->is_move_ins()) {
         
         auto* def_reg = (*inst_iter)->get_def();
         auto operands = (*inst_iter)->get_operands();
         if (def_reg == operands[1]) {
-            // delete *inst_iter;
+            delete_graph_use(*inst_iter);
             inst_iter = instructions.erase(inst_iter);
             finished = false;
-        }
-        
-        if (inst_iter != instructions.begin()) {
+        } else if (inst_iter != instructions.begin()) {
             auto prev_iter = std::prev(inst_iter);
             if ((*prev_iter)->is_move_ins() && (*prev_iter)->get_def() == def_reg) {
-                // delete *prev_iter;
+                delete_graph_use(*prev_iter);
                 instructions.erase(prev_iter);
                 finished = false;
-                // 由于删除了前一条指令，需要重新检查当前位置
-                if (inst_iter != instructions.begin()) {
-                    --inst_iter;
-                }
             }
         }
     }
@@ -606,7 +557,6 @@ bool PeepHole::jump_optimize(RVFunction* function, RVBasicBlock* block) {
         // 如果没有其他地方跳转到target_block，则合并两个block
         if (!has_other_jumps) {
             // 删除最后的跳转指令
-            // delete last_inst;
             instructions.pop_back();
             
             // target_block的所有后继肯定已经被当前block包含，只需从当前block的后继中移除target_block
@@ -621,10 +571,7 @@ bool PeepHole::jump_optimize(RVFunction* function, RVBasicBlock* block) {
             
             // 从函数中移除target_block
             function->remove_block(target_block);
-            
-            // 删除target_block
-            // delete target_block;
-            
+
             finished = false;
         }
     }
@@ -675,7 +622,7 @@ void PeepHole::loop_peephole() {
                                         for (auto* use_inst : next_def->get_graph_uses()) {
                                             use_inst->replace_regs(next_def, vir_reg);
                                         }
-                                        // delete *next_iter;
+                                        delete_graph_use(*next_iter);
                                         instructions.erase(next_iter);
                                         break;
                                     }
@@ -721,8 +668,7 @@ void PeepHole::loop_peephole() {
                                     for (auto* use_inst : next_def->get_graph_uses()) {
                                         use_inst->replace_regs(next_def, vir_reg);
                                     }
-                                    // delete_graph_use(*next_iter);
-                                    // delete *next_iter;
+                                    delete_graph_use(*next_iter);
                                     instructions.erase(next_iter);
                                     break;
                                 }
@@ -740,13 +686,18 @@ void PeepHole::delete_useless_def() {
         for (auto* block : function->get_blocks()) {
             auto& instructions = block->get_insts();
             
-            for (auto inst_iter = instructions.begin(); inst_iter != instructions.end(); ++inst_iter) {
+            for (auto inst_iter = instructions.begin(); inst_iter != instructions.end();) {
                 auto* def_reg = (*inst_iter)->get_def();
+                bool should_increment = true;
                 if (def_reg && dynamic_cast<RVVirReg*>(def_reg)) {
                     if (def_reg->get_graph_uses().empty()) {
-                        // delete *inst_iter;
+                        delete_graph_use(*inst_iter);
                         inst_iter = instructions.erase(inst_iter);
+                        should_increment = false;
                     }
+                }
+                if (should_increment) {
+                    ++inst_iter;
                 }
             }
         }
@@ -821,27 +772,17 @@ void PeepHole::branch_optimize() {
                         }
                         
                         // 执行指令替换
-                        for (auto* add_inst : add_instructions) {
-                            auto insert_pos = std::find(instructions.begin(), instructions.end(), del_instructions[0]);
-                            instructions.insert(insert_pos, add_inst);
-                            update_graph_use(add_inst);
+                        for (size_t i = 0; i < add_instructions.size(); ++i) {
+                            auto insert_pos = std::find(instructions.begin(), instructions.end(), del_instructions[i]);
+                            instructions.insert(insert_pos, add_instructions[i]);
+                            update_graph_use(add_instructions[i]);
+                            delete_graph_use(del_instructions[i]);
+                            instructions.erase(std::next(insert_pos));
                         }
-                        
-                        for (auto* del_inst : del_instructions) {
-                            auto del_pos = std::find(instructions.begin(), instructions.end(), del_inst);
-                            if (del_pos != instructions.end()) {
-                                delete_graph_use(del_inst);
-                                instructions.erase(del_pos);
-                            }
-                        }
-                        
+
                         // 删除原始的SLT指令
-                        delete_graph_use(instr);
+                        delete_graph_use(*inst_iter);
                         inst_iter = instructions.erase(inst_iter);
-                        // 由于删除了指令，需要重新检查当前位置
-                        if (inst_iter != instructions.begin()) {
-                            --inst_iter;
-                        }
                     }
                 }
                 
@@ -900,29 +841,19 @@ void PeepHole::branch_optimize() {
                             }
                             
                             // 执行指令替换
-                            for (auto* add_inst : add_instructions) {
-                                auto insert_pos = std::find(instructions.begin(), instructions.end(), del_instructions[0]);
-                                instructions.insert(insert_pos, add_inst);
-                                update_graph_use(add_inst);
-                            }
-                            
-                            for (auto* del_inst : del_instructions) {
-                                auto del_pos = std::find(instructions.begin(), instructions.end(), del_inst);
-                                if (del_pos != instructions.end()) {
-                                    delete_graph_use(del_inst);
-                                    instructions.erase(del_pos);
-                                }
+                            for (size_t i = 0; i < add_instructions.size(); ++i) {
+                                auto insert_pos = std::find(instructions.begin(), instructions.end(), del_instructions[i]);
+                                instructions.insert(insert_pos, add_instructions[i]);
+                                update_graph_use(add_instructions[i]);
+                                delete_graph_use(del_instructions[i]);
+                                instructions.erase(std::next(insert_pos));
                             }
                             
                             // 删除SLTI和SUB指令
                             delete_graph_use(instr);
                             delete_graph_use(prev_instr);
-                            instructions.erase(inst_iter);
                             instructions.erase(prev_iter);
-                            // 由于删除了两条指令，需要重新检查当前位置
-                            if (inst_iter != instructions.begin()) {
-                                --inst_iter;
-                            }
+                            inst_iter = instructions.erase(inst_iter);
                         }
                     }
                 }
@@ -982,29 +913,19 @@ void PeepHole::branch_optimize() {
                             }
                             
                             // 执行指令替换
-                            for (auto* add_inst : add_instructions) {
-                                auto insert_pos = std::find(instructions.begin(), instructions.end(), del_instructions[0]);
-                                instructions.insert(insert_pos, add_inst);
-                                update_graph_use(add_inst);
-                            }
-                            
-                            for (auto* del_inst : del_instructions) {
-                                auto del_pos = std::find(instructions.begin(), instructions.end(), del_inst);
-                                if (del_pos != instructions.end()) {
-                                    delete_graph_use(del_inst);
-                                    instructions.erase(del_pos);
-                                }
+                            for (size_t i = 0; i < add_instructions.size(); ++i) {
+                                auto insert_pos = std::find(instructions.begin(), instructions.end(), del_instructions[i]);
+                                instructions.insert(insert_pos, add_instructions[i]);
+                                update_graph_use(add_instructions[i]);
+                                delete_graph_use(del_instructions[i]);
+                                instructions.erase(std::next(insert_pos));
                             }
                             
                             // 删除SLTIU和SUB指令
                             delete_graph_use(instr);
                             delete_graph_use(prev_instr);
-                            instructions.erase(inst_iter);
                             instructions.erase(prev_iter);
-                            // 由于删除了两条指令，需要重新检查当前位置
-                            if (inst_iter != instructions.begin()) {
-                                --inst_iter;
-                            }
+                            inst_iter = instructions.erase(inst_iter);
                         }
                     }
                 }
@@ -1064,29 +985,19 @@ void PeepHole::branch_optimize() {
                             }
                             
                             // 执行指令替换
-                            for (auto* add_inst : add_instructions) {
-                                auto insert_pos = std::find(instructions.begin(), instructions.end(), del_instructions[0]);
-                                instructions.insert(insert_pos, add_inst);
-                                update_graph_use(add_inst);
-                            }
-                            
-                            for (auto* del_inst : del_instructions) {
-                                auto del_pos = std::find(instructions.begin(), instructions.end(), del_inst);
-                                if (del_pos != instructions.end()) {
-                                    delete_graph_use(del_inst);
-                                    instructions.erase(del_pos);
-                                }
+                            for (size_t i = 0; i < add_instructions.size(); ++i) {
+                                auto insert_pos = std::find(instructions.begin(), instructions.end(), del_instructions[i]);
+                                instructions.insert(insert_pos, add_instructions[i]);
+                                update_graph_use(add_instructions[i]);
+                                delete_graph_use(del_instructions[i]);
+                                instructions.erase(std::next(insert_pos));
                             }
                             
                             // 删除SLTU和SUB指令
                             delete_graph_use(instr);
                             delete_graph_use(prev_instr);
-                            instructions.erase(inst_iter);
                             instructions.erase(prev_iter);
-                            // 由于删除了两条指令，需要重新检查当前位置
-                            if (inst_iter != instructions.begin()) {
-                                --inst_iter;
-                            }
+                            inst_iter = instructions.erase(inst_iter);
                         }
                     }
                 }
@@ -1107,7 +1018,7 @@ void PeepHole::delete_graph_use(RVInstruction* inst) {
     }
 }
 
-bool PeepHole::can_delete_addi(RVBasicBlock* block, std::vector<RVInstruction*>::iterator inst_iter, RVReg* reg) {
+bool PeepHole::can_delete_addi(RVBasicBlock* block, RVBasicBlock::InstIterator inst_iter, RVReg* reg) {
     // 优先对当前块进行遍历
     auto* current_inst = *inst_iter;
     if (current_inst->is_load_ins()) {
@@ -1195,9 +1106,6 @@ std::unordered_set<RVPhyReg*> PeepHole::get_def_phi_reg(RVInstruction* inst) {
             if (auto* phy_reg = dynamic_cast<RVPhyReg*>(def_reg)) {
                 ret.insert(phy_reg);
             }
-            // Todo
-            // 如果是虚拟寄存器，需要找到对应的物理寄存器
-            // 这里简化处理，暂时不处理虚拟寄存器的情况
         }
     } else {
         // JAL指令会修改多个寄存器
@@ -1215,10 +1123,10 @@ std::unordered_set<RVPhyReg*> PeepHole::get_def_phi_reg(RVInstruction* inst) {
     return ret;
 }
 
-bool PeepHole::ok2_move(std::vector<RVInstruction*>::iterator cmp_iter, 
-                         std::vector<RVInstruction*>::iterator br_iter,
+bool PeepHole::ok2_move(RVBasicBlock::InstIterator cmp_iter, 
+                         RVBasicBlock::InstIterator br_iter,
                          RVOperand* op1, RVOperand* op2, 
-                         std::vector<RVInstruction*>& instructions) {
+                         RVBasicBlock::InstList& instructions) {
     // 在同一个块内，且中间无其他节点 defReg 为cmp_iter的Op
     auto ins_iter = cmp_iter;
     while (ins_iter != instructions.end()) {

@@ -22,7 +22,10 @@ RVBasicBlock* RVFunction::new_block(const std::string &name) {
 }
 
 void RVFunction::remove_block(RVBasicBlock* block) {
-    blocks.remove(block);
+    auto it = std::find(blocks.begin(), blocks.end(), block);
+    if (it != blocks.end()) {
+        blocks.erase(it);
+    }
 }
 
 std::string RVFunction::to_string() const {

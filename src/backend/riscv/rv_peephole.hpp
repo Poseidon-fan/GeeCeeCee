@@ -3,7 +3,7 @@
 
 #pragma once
 #include <unordered_set>
-#include <vector>
+#include <list>
 #include <memory>
 
 #include "rv_module.hpp"
@@ -45,18 +45,18 @@ private:
     bool peephole();
     
     // 各种具体的优化函数
-    bool move_same_reg_optimize(std::vector<RVInstruction*>::iterator& inst_iter, 
-                                std::vector<RVInstruction*>& instructions);
-    bool addi_optimize(std::vector<RVInstruction*>::iterator& inst_iter, 
-                       std::vector<RVInstruction*>& instructions);
-    bool store_load_optimize(std::vector<RVInstruction*>::iterator& inst_iter, 
-                             std::vector<RVInstruction*>& instructions);
-    bool remove_useless_stack_fixer(std::vector<RVInstruction*>::iterator& inst_iter, 
-                                   std::vector<RVInstruction*>& instructions);
-    bool merge_addi_sp(std::vector<RVInstruction*>::iterator& inst_iter, 
-                       std::vector<RVInstruction*>& instructions, RVBasicBlock* block);
-    bool move_useless_mv(std::vector<RVInstruction*>::iterator& inst_iter, 
-                               std::vector<RVInstruction*>& instructions);
+    bool move_same_reg_optimize(RVBasicBlock::InstIterator& inst_iter, 
+                                RVBasicBlock::InstList& instructions);
+    bool addi_optimize(RVBasicBlock::InstIterator& inst_iter, 
+                       RVBasicBlock::InstList& instructions);
+    bool store_load_optimize(RVBasicBlock::InstIterator& inst_iter, 
+                             RVBasicBlock::InstList& instructions);
+    bool remove_useless_stack_fixer(RVBasicBlock::InstIterator& inst_iter, 
+                                   RVBasicBlock::InstList& instructions);
+    bool merge_addi_sp(RVBasicBlock::InstIterator& inst_iter, 
+                       RVBasicBlock::InstList& instructions, RVBasicBlock* block);
+    bool move_useless_mv(RVBasicBlock::InstIterator& inst_iter, 
+                               RVBasicBlock::InstList& instructions);
     bool jump_optimize(RVFunction* function, RVBasicBlock* block);
     
     // 数据流优化相关函数
@@ -68,12 +68,12 @@ private:
     // 辅助函数
     void update_graph_use(RVInstruction* inst);
     void delete_graph_use(RVInstruction* inst);
-    bool can_delete_addi(RVBasicBlock* block, std::vector<RVInstruction*>::iterator inst_iter, RVReg* reg);
+    bool can_delete_addi(RVBasicBlock* block, RVBasicBlock::InstIterator inst_iter, RVReg* reg);
     std::unordered_set<RVPhyReg*> get_def_phi_reg(RVInstruction* inst);
-    bool ok2_move(std::vector<RVInstruction*>::iterator cmp_iter, 
-                  std::vector<RVInstruction*>::iterator br_iter,
+    bool ok2_move(RVBasicBlock::InstIterator cmp_iter, 
+                  RVBasicBlock::InstIterator br_iter,
                   RVOperand* op1, RVOperand* op2, 
-                  std::vector<RVInstruction*>& instructions);
+                  RVBasicBlock::InstList& instructions);
 };
 
 }  // namespace backend::riscv

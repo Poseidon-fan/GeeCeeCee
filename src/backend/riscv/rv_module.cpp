@@ -75,9 +75,9 @@ std::string RVModule::emit() const {
     }
 
     // 生成浮点常量数据段
-    output += ".section .srodata.cst4,\"aM\",@progbits,4\n";
-    output += "    .align 2\n";
     if (!float_constants.empty()) {
+        output += ".section .srodata.cst4,\"aM\",@progbits,4\n";
+        output += "    .align 2\n";
         for (const auto &[val, f_const] : float_constants) {
             output += f_const->getName() + ":\n";
             int i_val;

@@ -69,6 +69,7 @@ const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
     {RVInstType::JR, "jr"},
     {RVInstType::RET, "ret"},
     {RVInstType::LLA, "lla"},
+    {RVInstType::LA, "la"},
     {RVInstType::FADD, "fadd.s"},
     {RVInstType::FSUB, "fsub.s"},
     {RVInstType::FMUL, "fmul.s"},
@@ -187,6 +188,7 @@ std::string RVInstruction::to_string() const {
 
         // LLA: lla rd, symbol
         case RVInstType::LLA:
+        case RVInstType::LA:
             ss << op_str(0) << ", " << op_str(1);
             break;
 
@@ -274,6 +276,7 @@ RVReg* RVInstruction::get_def() const {
         case RVInstType::MV:
         case RVInstType::SEXT_W:
         case RVInstType::LLA:
+        case RVInstType::LA:
         case RVInstType::FADD:
         case RVInstType::FSUB:
         case RVInstType::FMUL:
@@ -361,6 +364,7 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
             break;
         // LLA: lla rd, symbol，通常不直接使用寄存器
         case RVInstType::LLA:
+        case RVInstType::LA:
             // LLA指令通常不直接使用寄存器，而是使用标签
             break;
         // J, RET, EPILOGUE: 伪指令，可能有特殊use

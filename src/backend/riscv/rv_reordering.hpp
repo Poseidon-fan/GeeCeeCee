@@ -3,7 +3,7 @@
 
 #pragma once
 #include <unordered_set>
-#include <vector>
+#include <list>
 #include <memory>
 
 #include "rv_module.hpp"
@@ -32,16 +32,10 @@ private:
     // 检查指令是否包含固定的物理寄存器
     bool has_fix_phy_reg(RVInstruction* inst);
     
-    // 检查是否为加载/存储指令
-    bool is_load_store(RVInstruction* inst);
-    
-    // 检查是否为跳转指令
-    bool is_jump(RVInstruction* inst);
-    
     // 计算需要重排序的指令数量
     int need_reorder(const std::unordered_set<RVReg*>& live_out, 
-                     std::vector<RVInstruction*>::iterator inst_iter,
-                     const std::vector<RVInstruction*>& instructions);
+                     RVBasicBlock::InstIterator inst_iter,
+                     const RVBasicBlock::InstList& instructions);
     
     // 对基本块进行重排序
     bool reorder_block(RVBasicBlock* bb, const BlockLiveInfo& live_info);
