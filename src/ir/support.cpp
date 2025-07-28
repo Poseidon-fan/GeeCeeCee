@@ -127,6 +127,30 @@ std::shared_ptr<SCEVExpr> SCEVExpr::clone() const {
     return std::make_shared<SCEVExpr>(type, std::move(cloned_value), loop.lock());
 }
 
+std::ostream &operator<<(std::ostream &os, const SCEVExpr &expr) {
+    if (auto constant = expr.constant()) {
+        os << "constant " << constant.value();
+    } else {
+        os << "AddRec{";
+        auto operands = expr.operands().value();
+        for (size_t i = 0; i < operands.size(); ++i) {
+            os << *operands[i];
+            if (i < operands.size() - 1) {
+                os << " + ";
+            }
+        }
+        os << "}";
+    }
+    return os;
+}
+
+std::ostream &operator<<(std::ostream &os, const SCEVInfo &info) {
+    for (const auto &[value, expr] : info.expr_map) {
+        os << value->get_name() << " -> " << *expr << std::endl;
+    }
+    return os;
+}
+
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {

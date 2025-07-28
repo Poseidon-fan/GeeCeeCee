@@ -150,6 +150,7 @@ struct SCEVExpr {
              std::variant<int, std::vector<std::shared_ptr<SCEVExpr>>> value,
              std::shared_ptr<ir::opt_support::LoopInfo> loop = nullptr)
         : type(type), value(value), loop(loop) {}
+    friend std::ostream &operator<<(std::ostream &os, const SCEVExpr &expr);
 };
 
 class SCEVInfo {
@@ -159,6 +160,7 @@ public:
     std::optional<std::shared_ptr<SCEVExpr>> query(std::shared_ptr<ir::Value> value);
     void add_expr(std::shared_ptr<ir::Value> value, std::shared_ptr<SCEVExpr> expr) { expr_map[value] = expr; }
     bool contains(std::shared_ptr<ir::Value> value) { return expr_map.find(value) != expr_map.end(); }
+    friend std::ostream &operator<<(std::ostream &os, const SCEVInfo &info);
 };
 }  // namespace ir::opt_support
 
