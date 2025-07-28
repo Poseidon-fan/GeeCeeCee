@@ -44,7 +44,7 @@ void ScalarEvolutionAnalyzation::run(ir::Module *module) {
             }
         }
     }
-    std::cout << *scev_info << std::endl;
+    // std::cout << *scev_info << std::endl;
 }
 
 static std::optional<std::shared_ptr<ir::opt_support::LoopInfo>> find_in_loop_header(

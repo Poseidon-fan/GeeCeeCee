@@ -46,7 +46,7 @@ static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
     for (const auto &ind_var : util::get_phis(loop->header)) {
         std::shared_ptr<ir::Value> init, bound, alu;
         std::shared_ptr<ir::ICmp> icmp;
-        for (const auto &exiting : loop->exitings) {
+        for (const auto &exiting : loop->blocks) {
             auto tail_br = std::dynamic_pointer_cast<ir::Br>(exiting->tail_instruction());
             if (!tail_br || !tail_br->is_cond_branch()) continue;
             auto icmp = std::dynamic_pointer_cast<ir::ICmp>(tail_br->get_operands_ref()[0]);
