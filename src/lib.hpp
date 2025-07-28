@@ -100,6 +100,7 @@ inline int run(const Config &config) {
     opt::pass::LoopStrengthReduction().run(module);
 
     opt::pass::ScalarEvolutionAnalyzation().run(module);
+    opt::pass::TripCountAnalyzation().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());

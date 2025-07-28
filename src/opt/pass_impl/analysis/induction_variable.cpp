@@ -70,6 +70,8 @@ static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
             if (!alu_inst || !alu_inst->is_binary()) continue;
             auto step = alu_inst->get_operands_ref()[0] == ind_var ? alu_inst->get_operands_ref()[1]
                                                                    : alu_inst->get_operands_ref()[0];
+            if (auto step_int = std::dynamic_pointer_cast<ir::ConstantInt>(step); step_int && step_int->get_val() == 0)
+                continue;
             if (alu_inst->get_ins_type() == ir::Instruction::InstructionType::ADD ||
                 alu_inst->get_ins_type() == ir::Instruction::InstructionType::SUB ||
                 alu_inst->get_ins_type() == ir::Instruction::InstructionType::MUL) {

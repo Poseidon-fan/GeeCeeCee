@@ -69,6 +69,8 @@ struct LoopInfo {
     int depth;
     // induction var info
     std::vector<IndVarInfo> ind_vars;
+    // times the loop will be executed
+    std::optional<int> trip_count;
 
     // recursive judge if given block is in the loop
     [[nodiscard]] bool contains(std::shared_ptr<ir::BasicBlock> block) const;
