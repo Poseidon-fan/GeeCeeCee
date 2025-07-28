@@ -67,6 +67,7 @@ static void insert_phi_at_exit(std::shared_ptr<ir::Instruction> inst, std::share
             std::vector<std::shared_ptr<ir::Value>> phi_values(exit->opt_info.predecessors.size(), inst);
             std::vector<std::shared_ptr<ir::BasicBlock>> phi_blocks = to_shared_vector(exit->opt_info.predecessors);
             auto phi = ir::Phi::create(exit, phi_values, phi_blocks, inst->get_type(), gen_local_var_name());
+            phi->is_lcssa = true;
             exit->add_instruction(exit->get_instructions_ref().begin(), phi);
             exit_phi_map[exit] = phi;
         }
