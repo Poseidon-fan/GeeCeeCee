@@ -27,7 +27,7 @@ public:
     void data_flow_run();
     
     // 最终窥孔优化
-    void final_peephole();
+    void j_next_optimize();
 
 private:
     RVModule* riscv_module;
@@ -66,10 +66,10 @@ private:
     void branch_optimize();
     
     // 辅助函数
-    void update_be_used(RVInstruction* inst);
-    void delete_be_used(RVInstruction* inst);
+    void update_graph_use(RVInstruction* inst);
+    void delete_graph_use(RVInstruction* inst);
     bool can_delete_addi(RVBasicBlock* block, std::vector<RVInstruction*>::iterator inst_iter, RVReg* reg);
-    std::unordered_set<RVPhyReg*> get_def_reg(RVInstruction* inst);
+    std::unordered_set<RVPhyReg*> get_def_phi_reg(RVInstruction* inst);
     bool ok2_move(std::vector<RVInstruction*>::iterator cmp_iter, 
                   std::vector<RVInstruction*>::iterator br_iter,
                   RVOperand* op1, RVOperand* op2, 

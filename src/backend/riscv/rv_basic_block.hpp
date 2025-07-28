@@ -37,6 +37,7 @@ public:
     // 前驱和后继块相关方法
     void add_pred(RVBasicBlock* block);
     void add_succ(RVBasicBlock* block);
+    void remove_succ(RVBasicBlock* block);
     const std::unordered_set<RVBasicBlock*>& get_preds() const { return preds; }
     const std::unordered_set<RVBasicBlock*>& get_succs() const { return succs; }
 
@@ -49,7 +50,6 @@ public:
 
     // 输出方法
     std::string to_string() const;  // label:\n  inst\n  inst\n
-    std::string dump() const;       // 与Java版本匹配的dump方法
 
     // 活跃信息相关接口
     BlockLiveInfo& get_live_info() { return live_info; }

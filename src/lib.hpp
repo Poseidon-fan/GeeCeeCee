@@ -118,15 +118,19 @@ inline int run(const Config &config) {
         reordering.run();
         logger::INFO("Reordering completed...");
 
+        logger::INFO("Starting data flow peephole...");
+        backend::riscv::PeepHole peephole(rv_module);
+        peephole.data_flow_run();
+        logger::INFO("Data flow peephole completed...");
+
         logger::INFO("Starting register allocation...");
         backend::riscv::RVRegAllocator allocator;
         allocator.allocate(*rv_module);
         logger::INFO("Register allocation completed");
 
-        // logger::INFO("Starting peephole...");
-        // backend::riscv::PeepHole peephole(rv_module);
+        // logger::INFO("Starting final peephole...");
         // peephole.run();
-        // logger::INFO("Peephole completed...");
+        // logger::INFO("Final peephole completed...");
 
         // Generate and write assembly output
         logger::INFO("Generating assembly output...");

@@ -23,6 +23,7 @@ public:
     std::string to_string() const;
 
     RVBasicBlock* new_block(const std::string &name);
+    void remove_block(RVBasicBlock* block);
     const std::string &get_name() const { return name; }
     const std::list<RVBasicBlock*> &get_blocks() const { return blocks; }
 

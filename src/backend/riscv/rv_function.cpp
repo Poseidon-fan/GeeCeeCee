@@ -21,6 +21,10 @@ RVBasicBlock* RVFunction::new_block(const std::string &name) {
     return block;
 }
 
+void RVFunction::remove_block(RVBasicBlock* block) {
+    blocks.remove(block);
+}
+
 std::string RVFunction::to_string() const {
     // 避免输出空的库函数导致错误
     if (blocks.empty()) return "";

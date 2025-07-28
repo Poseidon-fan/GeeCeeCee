@@ -121,7 +121,7 @@ bool ReOrdering::is_jump(RVInstruction* inst) {
     RVInstType type = inst->get_type();
     return type == RVInstType::J || type == RVInstType::JAL || 
            type == RVInstType::JR || type == RVInstType::RET ||
-           inst->isBranchIns();
+           inst->is_branch_ins();
 }
 
 int ReOrdering::need_reorder(const std::unordered_set<RVReg*>& live_out,

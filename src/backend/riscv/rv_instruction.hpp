@@ -118,7 +118,7 @@ public:
     void replace_regs(RVReg* old_reg, RVReg* new_reg);
 
     // 判断该指令是否为 64 位整数操作
-    bool is64Ins() const {
+    bool is_64_ins() const {
         switch (type) {
             case RVInstType::ADD:
             case RVInstType::SUB:
@@ -136,12 +136,159 @@ public:
     }
 
     // 判断该指令是否为分支指令
-    bool isBranchIns() const {
+    bool is_branch_ins() const {
         switch (type) {
             case RVInstType::BEQ:
             case RVInstType::BNE:
             case RVInstType::BLT:
             case RVInstType::BGE:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 判断该指令是否为跳转指令
+    bool is_jump_ins() const {
+        switch (type) {
+            case RVInstType::J:
+            case RVInstType::JAL:
+            case RVInstType::JR:
+            case RVInstType::RET:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 判断该指令是否为加载指令
+    bool is_load_ins() const {
+        switch (type) {
+            case RVInstType::LW:
+            case RVInstType::LH:
+            case RVInstType::LB:
+            case RVInstType::LHU:
+            case RVInstType::LBU:
+            case RVInstType::LD:
+            case RVInstType::FLW:
+            case RVInstType::FLD:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 判断该指令是否为存储指令
+    bool is_store_ins() const {
+        switch (type) {
+            case RVInstType::SW:
+            case RVInstType::SH:
+            case RVInstType::SB:
+            case RVInstType::SD:
+            case RVInstType::FSW:
+            case RVInstType::FSD:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 判断该指令是否为移动指令
+    bool is_move_ins() const {
+        switch (type) {
+            case RVInstType::MV:
+            case RVInstType::FMV_S:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 判断该指令是否为B型指令
+    bool is_b_type_ins() const {
+        switch (type) {
+            case RVInstType::BEQ:
+            case RVInstType::BNE:
+            case RVInstType::BLT:
+            case RVInstType::BGE:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 判断该指令是否为U型指令
+    bool is_u_type_ins() const {
+        switch (type) {
+            case RVInstType::LUI:
+            case RVInstType::AUIPC:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 判断该指令是否为ADDI/ADDIW指令
+    bool is_addi_ins() const {
+        switch (type) {
+            case RVInstType::ADDI:
+            case RVInstType::ADDIW:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 判断该指令是否为ADD/SUB/ADDW/SUBW指令
+    bool is_add_sub_ins() const {
+        switch (type) {
+            case RVInstType::ADD:
+            case RVInstType::SUB:
+            case RVInstType::ADDW:
+            case RVInstType::SUBW:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 判断该指令是否为二元运算指令
+    bool is_binary_ins() const {
+        switch (type) {
+            case RVInstType::ADDW:
+            case RVInstType::ADD:
+            case RVInstType::ADDIW:
+            case RVInstType::ADDI:
+            case RVInstType::SUBW:
+            case RVInstType::SUB:
+            case RVInstType::SLLIW:
+            case RVInstType::SRAIW:
+            case RVInstType::MULW:
+            case RVInstType::MUL:
+            case RVInstType::DIVW:
+            case RVInstType::REMW:
+            case RVInstType::FADD:
+            case RVInstType::FSUB:
+            case RVInstType::FMUL:
+            case RVInstType::FDIV:
+            case RVInstType::FEQ:
+            case RVInstType::FLT:
+            case RVInstType::FLE:
+            case RVInstType::SLTIU:
+            case RVInstType::AND:
+            case RVInstType::ANDI:
+            case RVInstType::OR:
+            case RVInstType::ORI:
+            case RVInstType::XOR:
+            case RVInstType::XORI:
+            case RVInstType::SLT:
+            case RVInstType::SLTI:
+            case RVInstType::SLTU:
+            case RVInstType::SRLIW:
+            case RVInstType::SLLI:
+            case RVInstType::MULH:
+            case RVInstType::SRLI:
+            case RVInstType::REM:
                 return true;
             default:
                 return false;
