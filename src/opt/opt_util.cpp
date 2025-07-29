@@ -12,6 +12,7 @@
 #include "ir/instruction.hpp"
 #include "ir/mod.hpp"
 #include "ir/module.hpp"
+#include "ir/support.hpp"
 #include "ir/value.hpp"
 #include "log.hpp"
 #include "util.hpp"

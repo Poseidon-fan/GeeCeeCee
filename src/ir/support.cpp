@@ -176,6 +176,15 @@ std::unordered_set<std::shared_ptr<ir::BasicBlock>> LoopInfo::all_blocks() const
     return blocks;
 }
 
+std::optional<int> LoopInfo::size() const {
+    if (!trip_count.has_value()) return std::nullopt;
+    int size = 0;
+    for (const auto &block : all_blocks()) {
+        size += static_cast<int>(block->get_instructions_ref().size());
+    }
+    return trip_count.value() * size;
+}
+
 bool LoopInfo::defined(std::shared_ptr<ir::Value> value) const {
     if (std::dynamic_pointer_cast<ir::Constant>(value)) return false;
     if (std::dynamic_pointer_cast<ir::Argument>(value)) return false;

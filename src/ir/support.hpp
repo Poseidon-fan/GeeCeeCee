@@ -80,6 +80,8 @@ struct LoopInfo {
     [[nodiscard]] bool defined(std::shared_ptr<ir::Value> value) const;
     // get the first latch block, assume the loop has been simplified
     [[nodiscard]] std::shared_ptr<ir::BasicBlock> latch() const { return *latches.begin(); }
+    // trick count * instructions count
+    [[nodiscard]] std::optional<int> size() const;
 };
 class LoopForest {
     std::vector<std::shared_ptr<LoopInfo>> top_loops;
