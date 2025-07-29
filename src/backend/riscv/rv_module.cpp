@@ -35,7 +35,7 @@ std::string RVModule::emit() const {
     std::string output;
 
     // 添加汇编代码开头的指令
-    output += ".option nopic\n";
+    output += ".option pic\n";
     output += ".attribute arch, \"rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_zicsr2p0_zifencei2p0_zba1p0_zbb1p0\"\n";
     output += ".attribute unaligned_access, 0\n";
     output += ".attribute stack_align, 16\n";
@@ -74,6 +74,19 @@ std::string RVModule::emit() const {
         output += "\n";
     }
 
+    // 生成浮点常量数据段
+    if (!float_constants.empty()) {
+        output += ".section .srodata.cst4,\"aM\",@progbits,4\n";
+        output += "    .align 2\n";
+        for (const auto &[val, f_const] : float_constants) {
+            output += f_const->getName() + ":\n";
+            int i_val;
+            std::memcpy(&i_val, &val, sizeof(int));
+            output += "    .word " + std::to_string(i_val) + "\n";
+        }
+        output += "\n";
+    }
+
     // 生成.text段
     output += ".text\n";
     
@@ -94,18 +107,6 @@ std::string RVModule::emit() const {
         }
     }
 
-    // 生成浮点常量数据段
-    if (!float_constants.empty()) {
-        output += ".section .srodata.cst4,\"aM\",@progbits,4\n";
-        output += "    .align 2\n";
-        for (const auto &[val, f_const] : float_constants) {
-            output += f_const->getName() + ":\n";
-            int i_val;
-            std::memcpy(&i_val, &val, sizeof(int));
-            output += "    .word " + std::to_string(i_val) + "\n";
-        }
-        output += "\n";
-    }
     return output;
 }
 
