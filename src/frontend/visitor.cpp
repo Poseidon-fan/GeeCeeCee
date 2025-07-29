@@ -310,7 +310,7 @@ VisitExpsResult Visitor::visit_exps<NodeType::UNARY_EXP>(ASTNodePtr &unary_exp) 
                                  func,
                                  {std::make_shared<ConstantInt>(IntegerType::get(32), ident->get_line())},
                                  gen_local_var_name());
-        return {call, {}};
+        return {call, {call}};
     }
     auto call_func = std::dynamic_pointer_cast<Function>(symbol_table.lookup(ident_name)->first);
     std::vector<std::shared_ptr<Value>> args;
