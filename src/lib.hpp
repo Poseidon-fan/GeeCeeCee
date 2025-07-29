@@ -107,42 +107,42 @@ inline int run(const Config &config) {
         auto *rv_module = backend::riscv::RVTranslator::translate(module);
         logger::INFO("RISC-V translation completed");
 
-            logger::INFO("Generating assembly output(after translate)...");
-            std::ofstream asm_after_translate_file(config.asm_after_translate_path());
-            asm_after_translate_file << rv_module->emit();
-            asm_after_translate_file.close();
-            logger::INFO("Assembly output(after translate) written to ", config.asm_after_translate_path());
+            // logger::INFO("Generating assembly output(after translate)...");
+            // std::ofstream asm_after_translate_file(config.asm_after_translate_path());
+            // asm_after_translate_file << rv_module->emit();
+            // asm_after_translate_file.close();
+            // logger::INFO("Assembly output(after translate) written to ", config.asm_after_translate_path());
 
-        logger::INFO("Starting reordering...");
-        backend::riscv::ReOrdering reordering(rv_module);
-        reordering.run();
-        logger::INFO("Reordering completed...");
+        // logger::INFO("Starting reordering...");
+        // backend::riscv::ReOrdering reordering(rv_module);
+        // reordering.run();
+        // logger::INFO("Reordering completed...");
 
-            logger::INFO("Generating assembly output(after reorder)...");
-            std::ofstream asm_after_reorder_file(config.asm_after_reorder_path());
-            asm_after_reorder_file << rv_module->emit();
-            asm_after_reorder_file.close();
-            logger::INFO("Assembly output(after reorder) written to ", config.asm_after_reorder_path());
+            // logger::INFO("Generating assembly output(after reorder)...");
+            // std::ofstream asm_after_reorder_file(config.asm_after_reorder_path());
+            // asm_after_reorder_file << rv_module->emit();
+            // asm_after_reorder_file.close();
+            // logger::INFO("Assembly output(after reorder) written to ", config.asm_after_reorder_path());
 
-        logger::INFO("Starting data flow peephole...");
-        backend::riscv::PeepHole peephole(rv_module);
-        peephole.data_flow_run();
-        logger::INFO("Data flow peephole completed...");
+        // logger::INFO("Starting data flow peephole...");
+        // backend::riscv::PeepHole peephole(rv_module);
+        // peephole.data_flow_run();
+        // logger::INFO("Data flow peephole completed...");
 
-            logger::INFO("Generating assembly output(not allocated)...");
-            std::ofstream asm_not_allocated_file(config.asm_not_allocated_path());
-            asm_not_allocated_file << rv_module->emit();
-            asm_not_allocated_file.close();
-            logger::INFO("Assembly output(not allocated) written to ", config.asm_not_allocated_path());
+            // logger::INFO("Generating assembly output(not allocated)...");
+            // std::ofstream asm_not_allocated_file(config.asm_not_allocated_path());
+            // asm_not_allocated_file << rv_module->emit();
+            // asm_not_allocated_file.close();
+            // logger::INFO("Assembly output(not allocated) written to ", config.asm_not_allocated_path());
 
         logger::INFO("Starting register allocation...");
         backend::riscv::RVRegAllocator allocator;
         allocator.allocate(*rv_module);
         logger::INFO("Register allocation completed");
 
-        logger::INFO("Starting final peephole...");
-        peephole.run();
-        logger::INFO("Final peephole completed...");
+        // logger::INFO("Starting final peephole...");
+        // peephole.run();
+        // logger::INFO("Final peephole completed...");
 
             // Generate and write assembly output
             logger::INFO("Generating assembly output...");
