@@ -149,6 +149,7 @@ public:
     Kind get_kind() const override { return Kind::STACK_FIXER; }
     std::string to_string() const override;
     int get_extra_offset() const { return _extra_offset; }
+    int get_aligned_offset() const;
     RVFunction *get_function() const { return _function; }
     virtual ~RVStackFixer() override;
 

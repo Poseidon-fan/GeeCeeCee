@@ -4,12 +4,15 @@
 #pragma once
 #include <memory>
 #include <map>
+#include <vector>
+#include <cstdlib>
 
 #include "../../ir/mod.hpp"
 #include "rv_module.hpp"
 #include "rv_operand.hpp"
 #include "rv_basic_block.hpp"
 #include "rv_function.hpp"
+#include "rv_reg_info.hpp"
 
 namespace backend::riscv {
 
@@ -68,6 +71,10 @@ private:
     // 新增：库函数处理
     void translate_lib_functions();
 
+    // 乘法优化辅助函数
+    std::vector<int> can_optimize(long long num);
+    int get_shift(int temp);
+
 private:
     ir::Module *ir_module;
     RVModule* rv_module;
@@ -77,7 +84,7 @@ private:
     // 映射表
     std::unordered_map<ir::Value *, RVOperand*> value_to_operand;
     std::unordered_map<ir::BasicBlock *, std::string> bb_to_label;
-    std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
+    // std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
     std::unordered_map<ir::Value*, int> ptr2offset; // GEP 指针到偏移的映射
 };
 

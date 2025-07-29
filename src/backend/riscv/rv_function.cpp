@@ -21,6 +21,13 @@ RVBasicBlock* RVFunction::new_block(const std::string &name) {
     return block;
 }
 
+void RVFunction::remove_block(RVBasicBlock* block) {
+    auto it = std::find(blocks.begin(), blocks.end(), block);
+    if (it != blocks.end()) {
+        blocks.erase(it);
+    }
+}
+
 std::string RVFunction::to_string() const {
     // 避免输出空的库函数导致错误
     if (blocks.empty()) return "";
@@ -57,7 +64,7 @@ void RVFunction::alloc_stack(ir::Alloca* alloca) {
         size = 4;
     }
 
-    // size = size - 1 - (size - 1) % 16 + 16;
+    size = size - 1 - (size - 1) % 8 + 8; // 8字节对齐
     stack_size += size;
     alloca_inst_offset_map[alloca] = stack_size;
 }

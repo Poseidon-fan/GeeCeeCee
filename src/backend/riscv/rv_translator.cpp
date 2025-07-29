@@ -4,6 +4,8 @@
 #include "rv_instruction.hpp"
 #include "rv_reg_info.hpp"
 #include <map>
+#include <cmath>
+#include <cstdlib>
 #include "log.hpp"
 #include "../../ir/value.hpp"
 #include "../../config.hpp"
@@ -273,7 +275,7 @@ void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_ins
             break;
 
         default:
-            fprintf(stderr, "[RVTranslator] 未实现的指令类型: %d\n", static_cast<int>(ir_inst->get_ins_type()));
+            assert(false && "[RVTranslator] 未实现的指令类型: %d\n");
             break;
     }
 }
@@ -311,22 +313,11 @@ void RVTranslator::translate_binary_op(std::shared_ptr<ir::Instruction> inst, RV
         case ir::Instruction::InstructionType::ASHR:
             // 移位操作保持原有实现
             {
+            assert(false);
                 auto operand1 = get_operand(bb, operands[0]);
                 auto operand2 = get_operand(bb, operands[1]);
                 auto result = allocate_register();
                 value_to_operand[inst.get()] = result;
-
-                auto promote_to_reg = [&](RVOperand* op) -> RVOperand* {
-                    if (op->get_kind() == RVOperand::Kind::IMM) {
-                        auto *reg = allocate_register();
-                        bb->add_inst(RVLi::create(reg, op));
-                        return reg;
-                    }
-                    return op;
-                };
-
-                operand1 = promote_to_reg(operand1);
-                operand2 = promote_to_reg(operand2);
 
                 switch (inst->get_ins_type()) {
                     case ir::Instruction::InstructionType::SHL:
@@ -351,7 +342,7 @@ void RVTranslator::translate_binary_op(std::shared_ptr<ir::Instruction> inst, RV
             translate_fbin(inst, bb);
             break;
         default:
-            fprintf(stderr, "[RVTranslator] 未实现的二元操作类型: %d\n", static_cast<int>(inst->get_ins_type()));
+            assert(false && "[RVTranslator] 未实现的二元操作类型: %d\n");
             break;
     }
 }
@@ -382,7 +373,6 @@ void RVTranslator::translate_add(std::shared_ptr<ir::Instruction> inst, RVBasicB
     }
 
     value_to_operand[inst.get()] = res_reg;
-    predefines[inst.get()] = std::vector<RVInstruction*>();
 }
 
 void RVTranslator::translate_sub(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
@@ -416,7 +406,6 @@ void RVTranslator::translate_sub(std::shared_ptr<ir::Instruction> inst, RVBasicB
     }
 
     value_to_operand[inst.get()] = res_reg;
-    predefines[inst.get()] = std::vector<RVInstruction*>();
 }
 
 void RVTranslator::translate_and(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
@@ -446,7 +435,6 @@ void RVTranslator::translate_and(std::shared_ptr<ir::Instruction> inst, RVBasicB
     }
 
     value_to_operand[inst.get()] = res_reg;
-    predefines[inst.get()] = std::vector<RVInstruction*>();
 }
 
 void RVTranslator::translate_or(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
@@ -475,7 +463,6 @@ void RVTranslator::translate_or(std::shared_ptr<ir::Instruction> inst, RVBasicBl
     }
 
     value_to_operand[inst.get()] = res_reg;
-    predefines[inst.get()] = std::vector<RVInstruction*>();
 }
 
 void RVTranslator::translate_xor(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
@@ -504,7 +491,44 @@ void RVTranslator::translate_xor(std::shared_ptr<ir::Instruction> inst, RVBasicB
     }
 
     value_to_operand[inst.get()] = res_reg;
-    predefines[inst.get()] = std::vector<RVInstruction*>();
+}
+
+// 辅助函数：检查数字是否可以优化为移位操作
+std::vector<int> RVTranslator::can_optimize(long long num) {
+    std::vector<int> result;
+    long long i = 1;
+    while (i < num) {
+        i *= 2;
+    }
+    if (i == num) {
+        result.push_back(static_cast<int>(i));
+        return result;
+    }
+    
+    // 检查是否为2的幂次方
+    if (__builtin_popcountll(num) == 2) {
+        for (long long j = 1; j < i; j *= 2) {
+            if (((num - j) & (num - j - 1)) == 0) {
+                result.push_back(static_cast<int>(j));
+                result.push_back(static_cast<int>(num - j));
+                break;
+            }
+        }
+    } else if (__builtin_popcountll(i - num) == 1) {
+        result.push_back(static_cast<int>(i));
+        result.push_back(static_cast<int>(num - i));
+    }
+    return result;
+}
+
+// 辅助函数：计算移位位数
+int RVTranslator::get_shift(int temp) {
+    int shift = 0;
+    while (temp >= 2) {
+        shift++;
+        temp /= 2;
+    }
+    return shift;
 }
 
 void RVTranslator::translate_mul(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
@@ -521,25 +545,99 @@ void RVTranslator::translate_mul(std::shared_ptr<ir::Instruction> inst, RVBasicB
     auto left = get_operand(bb, left_val);
     auto right = get_operand_or_imm(bb, right_val, true);
 
-    // 简单的乘法实现，可以后续优化
-    if (right->get_kind() == RVOperand::Kind::IMM) {
-        auto imm = dynamic_cast<RVImmediate*>(right);
-        if (imm->value() == 1) {
-            bb->add_inst(RVMv::create(res_reg, left));
-        } else if (imm->value() == 0) {
-            bb->add_inst(RVLi::create(res_reg, RVImmediate::create(0)));
-        } else {
-            // 需要将立即数加载到寄存器
+    // 检查是否为64位操作
+    if (inst->get_type()->is_integer_ty() &&
+        std::dynamic_pointer_cast<ir::IntegerType>(inst->get_type())->bits_num() == 64) {
+        assert(false);
+        // 64位乘法，直接使用mul指令
+        if (right->get_kind() == RVOperand::Kind::IMM) {
+            auto imm = dynamic_cast<RVImmediate*>(right);
             auto right_reg = allocate_register();
             bb->add_inst(RVLi::create(right_reg, right));
-            bb->add_inst(RVMulw::create(res_reg, left, right_reg));
+            bb->add_inst(RVMul::create(res_reg, left, right_reg));
+        } else {
+            bb->add_inst(RVMul::create(res_reg, left, right));
+        }
+        value_to_operand[inst.get()] = res_reg;
+        return;
+    }
+
+    // 32位乘法的优化
+    if (right->get_kind() == RVOperand::Kind::IMM) {
+        auto imm = dynamic_cast<RVImmediate*>(right);
+        long long value = imm->value();
+        
+        if (value == 1) {
+            // 乘以1，直接移动
+            bb->add_inst(RVMv::create(res_reg, left));
+        } else if (value == -1) {
+            // 乘以-1，相当于0减去操作数
+            bb->add_inst(RVSubw::create(res_reg, reg_info::get_zero(), left));
+        } else if (value == 0) {
+            // 乘以0，直接加载0
+            bb->add_inst(RVLi::create(res_reg, RVImmediate::create(0)));
+        } else {
+            // 尝试优化为移位操作
+            std::vector<int> opt_result = can_optimize(std::abs(value));
+            if (!opt_result.empty()) {
+                // 如果原数为负数，先取负
+                if (value < 0) {
+                    auto temp_reg = allocate_register();
+                    bb->add_inst(RVSubw::create(temp_reg, reg_info::get_zero(), left));
+                    left = temp_reg;
+                }
+                
+                auto assist_reg = allocate_register();
+                
+                if (opt_result.size() == 1) {
+                    // 单个移位操作
+                    int shift = get_shift(std::abs(opt_result[0]));
+                    bb->add_inst(RVSlliw::create(res_reg, left, RVImmediate::create(shift)));
+                } else if (opt_result.size() == 2) {
+                    // 两个移位操作的组合
+                    assert(opt_result[0] > 0);
+                    int shift = get_shift(std::abs(opt_result[0]));
+                    
+                    if (shift == 0) {
+                        bb->add_inst(RVMv::create(res_reg, left));
+                    } else {
+                        bb->add_inst(RVSlliw::create(res_reg, left, RVImmediate::create(shift)));
+                    }
+                    
+                    bool flag = opt_result[1] > 0;
+                    shift = get_shift(std::abs(opt_result[1]));
+                    
+                    if (flag) {
+                        // 加法
+                        if (shift == 0) {
+                            bb->add_inst(RVAddw::create(res_reg, left, res_reg));
+                        } else {
+                            bb->add_inst(RVSlliw::create(assist_reg, left, RVImmediate::create(shift)));
+                            bb->add_inst(RVAddw::create(res_reg, assist_reg, res_reg));
+                        }
+                    } else {
+                        // 减法
+                        if (shift == 0) {
+                            bb->add_inst(RVSubw::create(res_reg, res_reg, left));
+                        } else {
+                            bb->add_inst(RVSlliw::create(assist_reg, left, RVImmediate::create(shift)));
+                            bb->add_inst(RVSubw::create(res_reg, res_reg, assist_reg));
+                        }
+                    }
+                }
+            } else {
+                // 无法优化，需要将立即数加载到寄存器
+                auto right_reg = allocate_register();
+                bb->add_inst(RVLi::create(right_reg, right));
+                bb->add_inst(RVMulw::create(res_reg, left, right_reg));
+            }
         }
     } else {
+        // 两个寄存器相乘
         bb->add_inst(RVMulw::create(res_reg, left, right));
     }
 
     value_to_operand[inst.get()] = res_reg;
-    predefines[inst.get()] = std::vector<RVInstruction*>();
 }
 
 void RVTranslator::translate_div(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
@@ -551,23 +649,82 @@ void RVTranslator::translate_div(std::shared_ptr<ir::Instruction> inst, RVBasicB
     auto left = get_operand(bb, left_val);
     auto right = get_operand_or_imm(bb, right_val, true);
 
-    // 简单的除法实现，可以后续优化
+    // 检查右操作数是否为常量整数
     if (right->get_kind() == RVOperand::Kind::IMM) {
         auto imm = dynamic_cast<RVImmediate*>(right);
-        if (imm->value() == 1) {
+        int val = static_cast<int>(imm->value());
+        
+        if (val == 1) {
+            // 除以1，直接移动
             bb->add_inst(RVMv::create(res_reg, left));
+            value_to_operand[inst.get()] = res_reg;
+            return;
+        } else if (val == -1) {
+            // 除以-1，相当于0减去操作数
+            bb->add_inst(RVSubw::create(res_reg, reg_info::get_zero(), left));
+            value_to_operand[inst.get()] = res_reg;
+            return;
         } else {
-            // 需要将立即数加载到寄存器
-            auto right_reg = allocate_register();
-            bb->add_inst(RVLi::create(right_reg, right));
-            bb->add_inst(RVDiv::create(res_reg, left, right_reg));
+            // 检查是否为2的幂次方
+            int temp = std::abs(val);
+            if ((temp & (temp - 1)) == 0) {
+                // 是2的幂次方，使用移位优化
+                bool flag = val < 0;
+                int shift = 0;
+                while (temp >= 2) {
+                    shift++;
+                    temp /= 2;
+                }
+                
+                if (flag) {
+                    // 如果除数是负数，先取负
+                    auto reg1 = allocate_register();
+                    bb->add_inst(RVSubw::create(reg1, reg_info::get_zero(), left));
+                    left = reg1;
+                }
+
+                // 计算 (x + (x >> 31)) >> shift
+                auto reg = allocate_register();
+                bb->add_inst(RVSraiw::create(reg, left, RVImmediate::create(31)));
+                bb->add_inst(RVSrliw::create(reg, reg, RVImmediate::create(32 - shift)));
+                bb->add_inst(RVAddw::create(reg, left, reg));
+                bb->add_inst(RVSraiw::create(res_reg, reg, RVImmediate::create(shift)));
+                
+                value_to_operand[inst.get()] = res_reg;
+                return;
+            } else {
+                // 除法优化开关（默认启用）
+                // 使用乘法逆元优化
+                int divNum = val;
+                int le = static_cast<int>(std::max(std::log(divNum) / std::log(2), 1.0));
+                long long ini = (1LL + ((1LL << (31 + le)) / divNum)) - (1LL << 32);
+                int shift = le - 1;
+                
+                bb->add_inst(RVLi::create(res_reg, RVImmediate::create(ini)));
+                bb->add_inst(RVMul::create(res_reg, res_reg, left));
+                bb->add_inst(RVSrli::create(res_reg, res_reg, RVImmediate::create(32)));
+                bb->add_inst(RVAdd::create(res_reg, res_reg, left));
+                bb->add_inst(RVSraiw::create(res_reg, res_reg, RVImmediate::create(shift)));
+                
+                // 处理符号
+                auto assist_reg = allocate_register();
+                bb->add_inst(RVSlt::create(assist_reg, left, reg_info::get_zero()));
+                bb->add_inst(RVAdd::create(res_reg, res_reg, assist_reg));
+                
+                if (divNum < 0) {
+                    bb->add_inst(RVSubw::create(res_reg, reg_info::get_zero(), res_reg));
+                }
+                
+                value_to_operand[inst.get()] = res_reg;
+                return;
+            }
         }
-    } else {
-        bb->add_inst(RVDiv::create(res_reg, left, right));
     }
+    
+    // 一般情况：右操作数不是立即数
+    bb->add_inst(RVDivw::create(res_reg, left, right));
 
     value_to_operand[inst.get()] = res_reg;
-    predefines[inst.get()] = std::vector<RVInstruction*>();
 }
 
 void RVTranslator::translate_mod(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
@@ -577,25 +734,75 @@ void RVTranslator::translate_mod(std::shared_ptr<ir::Instruction> inst, RVBasicB
 
     auto res_reg = get_res_reg(inst, RVVirReg::RegType::INT_TYPE);
     auto left = get_operand(bb, left_val);
+    
+    // 检查是否为64位操作
+    if (std::dynamic_pointer_cast<ir::IntegerType>(inst->get_type())->bits_num() == 64) {
+        auto right = get_operand(bb, right_val);
+        bb->add_inst(RVRem::create(res_reg, left, right));
+        value_to_operand[inst.get()] = res_reg;
+        return;
+    }
+    
+    // 32位操作的处理
     auto right = get_operand_or_imm(bb, right_val, true);
-
-    // 简单的取模实现，可以后续优化
+    
+    // 检查右操作数是否为常量整数
     if (right->get_kind() == RVOperand::Kind::IMM) {
         auto imm = dynamic_cast<RVImmediate*>(right);
-        if (imm->value() == 1) {
+        int val = imm->value();
+        
+        // 特殊值优化
+        if (val == 1) {
             bb->add_inst(RVLi::create(res_reg, RVImmediate::create(0)));
-        } else {
-            // 需要将立即数加载到寄存器
-            auto right_reg = allocate_register();
-            bb->add_inst(RVLi::create(right_reg, right));
-            bb->add_inst(RVRem::create(res_reg, left, right_reg));
+            value_to_operand[inst.get()] = res_reg;
+            return;
         }
+        
+        // 2的幂次方优化
+        int temp = std::abs(val);
+        if ((temp & (temp - 1)) == 0) {
+            // 计算移位次数
+            int shift = 0;
+            while (temp >= 2) {
+                shift++;
+                temp /= 2;
+            }
+            
+            // 使用位运算优化取模
+            auto temp_reg = allocate_register();
+            
+            // sraiw temp_reg, left, 31  (算术右移31位，获取符号位)
+            bb->add_inst(RVSraiw::create(temp_reg, left, RVImmediate::create(31)));
+            
+            // srliw temp_reg, temp_reg, 32-shift  (逻辑右移)
+            bb->add_inst(RVSrliw::create(temp_reg, temp_reg, RVImmediate::create(32 - shift)));
+            
+            // addw temp_reg, left, temp_reg  (加上符号位)
+            bb->add_inst(RVAddw::create(temp_reg, left, temp_reg));
+            
+            // srliw temp_reg, temp_reg, shift  (逻辑右移shift位)
+            bb->add_inst(RVSrliw::create(temp_reg, temp_reg, RVImmediate::create(shift)));
+            
+            // slli temp_reg, temp_reg, shift  (逻辑左移shift位)
+            bb->add_inst(RVSlli::create(temp_reg, temp_reg, RVImmediate::create(shift)));
+            
+            // subw res_reg, left, temp_reg  (减去结果)
+            bb->add_inst(RVSubw::create(res_reg, left, temp_reg));
+            
+            value_to_operand[inst.get()] = res_reg;
+            return;
+        }
+        
+        // 常量但不是2的幂次方，需要加载到寄存器
+        auto right_reg = allocate_register();
+        bb->add_inst(RVLi::create(right_reg, right));
+        bb->add_inst(RVRemw::create(res_reg, left, right_reg));
     } else {
-        bb->add_inst(RVRem::create(res_reg, left, right));
+        // 一般情况，使用remw指令
+        bb->add_inst(RVRemw::create(res_reg, left, right));
     }
 
     value_to_operand[inst.get()] = res_reg;
-    predefines[inst.get()] = std::vector<RVInstruction*>();
 }
 
 void RVTranslator::translate_fbin(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
@@ -621,12 +828,11 @@ void RVTranslator::translate_fbin(std::shared_ptr<ir::Instruction> inst, RVBasic
             bb->add_inst(RVFdiv::create(res_reg, left, right));
             break;
         default:
-            fprintf(stderr, "[RVTranslator] 未实现的浮点二元操作类型: %d\n", static_cast<int>(inst->get_ins_type()));
+            assert(false && "[RVTranslator] 未实现的浮点二元操作类型: %d\n");
             break;
     }
 
     value_to_operand[inst.get()] = res_reg;
-    predefines[inst.get()] = std::vector<RVInstruction*>();
 }
 
 void RVTranslator::translate_phi(std::shared_ptr<ir::Phi> phi, RVBasicBlock::Ptr bb) {
@@ -638,6 +844,7 @@ void RVTranslator::translate_phi(std::shared_ptr<ir::Phi> phi, RVBasicBlock::Ptr
 }
 
 void RVTranslator::translate_unary_op(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {
+    assert(false);
     // 检查操作数数量
     auto &operands = inst->get_operands_ref();
     auto operand = get_operand(bb, operands[0]);
@@ -650,7 +857,7 @@ void RVTranslator::translate_unary_op(std::shared_ptr<ir::Instruction> inst, RVB
             bb->add_inst(RVXor::create(result, operand, RVImmediate::create(-1)));
             break;
         default:
-            fprintf(stderr, "[RVTranslator] 未实现的一元操作类型: %d\n", static_cast<int>(inst->get_ins_type()));
+            assert(false && "[RVTranslator] 未实现的一元操作类型: %d\n");
             break;
     }
 }
@@ -916,6 +1123,7 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
                 }
             } else {
                 if (is_8byte) {
+                    assert(offset % 8 == 0);
                     bb->add_inst(RVSd::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
                 } else {
                     bb->add_inst(RVSw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
@@ -934,6 +1142,7 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
                 }
             } else {
                 if (is_8byte) {
+                    assert(offset % 8 == 0);
                     bb->add_inst(RVSd::create(assist_reg, value_op, RVImmediate::create(0)));
                 } else {
                     bb->add_inst(RVSw::create(assist_reg, value_op, RVImmediate::create(0)));
@@ -984,7 +1193,7 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
             } else if (ret_val->get_type()->is_float_ty()) {
                 bb->add_inst(RVFmv_s::create(reg_info::get_float_arg_reg(0), return_val));
             } else {
-                fprintf(stderr, "[RVTranslator] 未实现的返回类型\n");
+                assert(false && "[RVTranslator] 未实现的返回类型\n");
             }
         }
     }
@@ -996,26 +1205,9 @@ void RVTranslator::translate_br(const std::shared_ptr<ir::Br> &br, const RVBasic
     auto &operands = br->get_operands_ref();
 
     if (br->is_cond_branch()) {
-        // 条件跳转
-        if (operands.size() < 3) {
-            fprintf(stderr, "[RVTranslator] 错误：条件跳转指令操作数不足\n");
-            return;
-        }
-
-        // 检查操作数是否为空
-        if (!operands[0] || !operands[1] || !operands[2]) {
-            fprintf(stderr, "[RVTranslator] 错误：条件跳转指令操作数为空\n");
-            return;
-        }
-
         auto cond = get_operand(bb, operands[0]);
         auto true_block = std::dynamic_pointer_cast<ir::BasicBlock>(operands[1]);
         auto false_block = std::dynamic_pointer_cast<ir::BasicBlock>(operands[2]);
-
-        if (!true_block || !false_block) {
-            fprintf(stderr, "[RVTranslator] 错误：条件跳转指令的目标基本块为空\n");
-            return;
-        }
 
         auto true_label = RVLabel::create(get_label_name(true_block));
         auto false_label = RVLabel::create(get_label_name(false_block));
@@ -1025,21 +1217,7 @@ void RVTranslator::translate_br(const std::shared_ptr<ir::Br> &br, const RVBasic
         bb->add_inst(RVJ::create(false_label));
     } else {
         // 无条件跳转
-        if (operands.size() < 1) {
-            fprintf(stderr, "[RVTranslator] 错误：无条件跳转指令操作数不足\n");
-            return;
-        }
-
-        if (!operands[0]) {
-            fprintf(stderr, "[RVTranslator] 错误：无条件跳转指令操作数为空\n");
-            return;
-        }
-
         auto target_block = std::dynamic_pointer_cast<ir::BasicBlock>(operands[0]);
-        if (!target_block) {
-            fprintf(stderr, "[RVTranslator] 错误：无条件跳转指令的目标基本块为空\n");
-            return;
-        }
 
         auto target_label = RVLabel::create(get_label_name(target_block));
         bb->add_inst(RVJ::create(target_label));
@@ -1082,7 +1260,7 @@ RVOperand* RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
             label_name = label_name.substr(1);
         }
         auto label = RVLabel::create(label_name);
-        // 使用lla指令加载全局变量地址
+        // 使用la指令加载全局变量地址
         bb->add_inst(RVLla::create(addr_reg, label));
         value_to_operand[ir_value.get()] = addr_reg;
         return addr_reg;
@@ -1197,7 +1375,6 @@ RVOperand* RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
         // }
         // 兜底：报错
         logger::INFO(inst->to_string());
-        fprintf(stderr, "[RVTranslator] 错误：SSA值未正确传递，指令未分配寄存器！\n");
         assert(false && "SSA值未正确传递，指令未分配寄存器！");
     }
 
@@ -1294,7 +1471,7 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
             break;
         }
         default:
-            fprintf(stderr, "[RVTranslator] 未实现的ICmp类型: %d\n", static_cast<int>(cmp_type));
+            assert(false && "[RVTranslator] 未实现的ICmp类型: %d\n");
             break;
     }
 }
@@ -1377,7 +1554,7 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
             }
             break;
         default:
-            fprintf(stderr, "[RVTranslator] 未实现的FCmp类型: %d\n", static_cast<int>(cmp_type));
+            assert(false && "[RVTranslator] 未实现的FCmp类型: %d\n");
             break;
     }
 }
@@ -1390,7 +1567,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
     if (!func_name.empty() && func_name[0] == '@') {
         func_name = func_name.substr(1);
     }
-    auto *jal_inst = RVJal::create(reg_info::get_ra(), RVLabel::create(func_name));
+    auto *call_inst = RVCall::create(reg_info::get_ra(), RVLabel::create(func_name));
 
     int stack_cur = 0, int_cur = 0, float_cur = 0;
     // 2. 参数传递
@@ -1408,14 +1585,14 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     bb->add_inst(RVLla::create(reg1, label));
                     auto *reg2 = reg_info::get_float_arg_reg(float_cur);
                     bb->add_inst(RVFlw::create(reg2, reg1, RVImmediate::create(0)));
-                    jal_inst->add_call_used_reg(reg2);
+                    call_inst->add_call_used_reg(reg2);
                 } else if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(arg)) {
                     assert(false && "不支持将int常量作为float参数");
                 } else {
                     auto *arg_reg = reg_info::get_float_arg_reg(float_cur);
                     auto *reg = get_operand(bb, arg);
                     bb->add_inst(RVFmv_s::create(arg_reg, reg));
-                    jal_inst->add_call_used_reg(arg_reg);
+                    call_inst->add_call_used_reg(arg_reg);
                 }
             } else {
                 stack_cur++;
@@ -1431,7 +1608,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     bb->add_inst(RVLi::create(reg, RVStackFixer::create(current_function, offset)));
                     bb->add_inst(RVSub::create(reg, reg_info::get_sp(), reg));
                     bb->add_inst(RVFsd::create(reg, reg2, RVImmediate::create(0)));
-                    logger::INFO("fsd case 1: ", call->to_string());
+                    // logger::INFO("fsd case 1: ", call->to_string());
                 } else if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(arg)) {
                     assert(false && "不支持将int常量作为float参数");
                 } else {
@@ -1440,14 +1617,14 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     bb->add_inst(RVLi::create(off_reg, RVStackFixer::create(current_function, offset)));
                     bb->add_inst(RVSub::create(off_reg, reg_info::get_sp(), off_reg));
                     bb->add_inst(RVFsd::create(off_reg, reg, RVImmediate::create(0)));
-                    logger::INFO("fsd case 2: ", call->to_string());
+                    // logger::INFO("fsd case 2: ", call->to_string());
                 }
             }
             float_cur++;
         } else { // 整数/指针参数
             if (int_cur < 8) {
                 auto *reg = reg_info::get_arg_reg(int_cur);
-                jal_inst->add_call_used_reg(reg);
+                call_inst->add_call_used_reg(reg);
                 if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(arg)) {
                     bb->add_inst(RVLi::create(reg, RVImmediate::create(const_int->get_val())));
                 } else if (auto const_float = std::dynamic_pointer_cast<ir::ConstantFloat>(arg)) {
@@ -1477,8 +1654,8 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
     auto *reg_up = reg_info::get_cpu_reg(9); // x9
     bb->add_inst(RVLi::create(reg_up, RVStackFixer::create(current_function, 0)));
     bb->add_inst(RVSub::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
-    // 4. 插入JAL
-    bb->add_inst(jal_inst);
+    // 4. 插入CALL
+    bb->add_inst(call_inst);
     // 5. 恢复栈指针
     bb->add_inst(RVAdd::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
     // 6. 处理返回值
@@ -1608,7 +1785,7 @@ void RVTranslator::translate_conversion(std::shared_ptr<ir::Instruction> inst, R
             bb->add_inst(RVFcvt_s_w::create(result, src));
             break;
         default:
-            fprintf(stderr, "[RVTranslator] 未实现的类型转换指令: %d\n", static_cast<int>(inst->get_ins_type()));
+            assert(false && "[RVTranslator] 未实现的类型转换指令: %d\n");
             break;
     }
 }
@@ -1634,8 +1811,8 @@ void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicB
     bb->add_inst(RVLi::create(reg_up, RVStackFixer::create(current_function, 0)));
     bb->add_inst(RVSub::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
     // 调用memset
-    auto *jal_inst = RVJal::create(reg_info::get_ra(), RVLabel::create("memset"));
-    bb->add_inst(jal_inst);
+    auto *call_inst = RVCall::create(reg_info::get_ra(), RVLabel::create("memset"));
+    bb->add_inst(call_inst);
     // 恢复sp
     bb->add_inst(RVAdd::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
 }

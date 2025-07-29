@@ -80,20 +80,23 @@ RVStackFixer *RVStackFixer::create(RVFunction *function, int extra_offset) {
 RVStackFixer::RVStackFixer(RVFunction *function, int extra_offset)
     : _function(function), _extra_offset(extra_offset) {}
 
-std::string RVStackFixer::to_string() const {
+int RVStackFixer::get_aligned_offset() const{
     auto function = _function;
     if (!function) {
         // Fallback if function is no longer available
-        return std::to_string(_extra_offset);
+        return _extra_offset;
     }
 
     int stack_position = function->get_stack_size();
 
     if (stack_position == 0) {
-        return std::to_string(_extra_offset);
+        return _extra_offset;
     }
-    int aligned_offset = stack_position - 1 - (stack_position - 1) % 16 + 16 + _extra_offset;
-    return std::to_string(aligned_offset);
+    return stack_position - 1 - (stack_position - 1) % 16 + 16 + _extra_offset;
+}
+
+std::string RVStackFixer::to_string() const {
+    return std::to_string(get_aligned_offset());
 }
 
 RVStackFixer::~RVStackFixer() {}

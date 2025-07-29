@@ -28,6 +28,8 @@ void RVBasicBlock::add_pred(RVBasicBlock* block) { preds.insert(block); }
 
 void RVBasicBlock::add_succ(RVBasicBlock* block) { succs.insert(block); }
 
+void RVBasicBlock::remove_succ(RVBasicBlock* block) { succs.erase(block); }
+
 RVLabel* RVBasicBlock::get_label() const { return RVLabel::create(name); }
 
 std::string RVBasicBlock::to_string() const {
@@ -46,21 +48,6 @@ std::string RVBasicBlock::to_string() const {
     return output;
 }
 
-std::string RVBasicBlock::dump() const {
-    std::string out = to_string();
-    // 输出活跃信息（可选，便于调试）
-    out += "# live_use: ";
-    for (auto* reg : live_info.live_use) out += reg->to_string() + " ";
-    out += "\n# live_def: ";
-    for (auto* reg : live_info.live_def) out += reg->to_string() + " ";
-    out += "\n# live_in: ";
-    for (auto* reg : live_info.live_in) out += reg->to_string() + " ";
-    out += "\n# live_out: ";
-    for (auto* reg : live_info.live_out) out += reg->to_string() + " ";
-    out += "\n";
-    return out;
-}
-
 void RVBasicBlock::set_function(RVFunction* func) {
     function = func;
 }
@@ -75,10 +62,12 @@ void RVBasicBlock::delete_all_insts() {
     }
     instructions.clear();
 }
+
 void RVBasicBlock::delete_all_operands() {
     // 如果有操作数容器，遍历delete
     // 示例：for (auto op : operands) { delete op; }
 }
+
 void RVBasicBlock::delete_all_virtual_registers() {
     // 如果有虚拟寄存器容器，遍历delete
     // 示例：for (auto vreg : vir_regs) { delete vreg; }
