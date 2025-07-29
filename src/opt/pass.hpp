@@ -33,6 +33,7 @@ COMMON_PASS(CallGraphAnalyzation);
 COMMON_PASS(PureFunctionAnalysis);
 COMMON_PASS(LocalArrayLift);
 COMMON_PASS(GlobalValueNumbering);
+COMMON_PASS(GlobalCodeMotion);
 COMMON_PASS(GlobalScalarLocalization);
 COMMON_PASS(SideEffectAnalyzation);
 COMMON_PASS(LoopAnalyzation);
@@ -43,6 +44,12 @@ COMMON_PASS(LoopClosedSSA);
 COMMON_PASS(AliasAnalyzation);
 COMMON_PASS(LoopInvariantCodeMotion);
 COMMON_PASS(ScalarEvolutionAnalyzation);
+COMMON_PASS(InductionVariableCanonicalization);
+COMMON_PASS(InductionVariableAnalyzation);
+COMMON_PASS(InductionVariableReplacement);
+COMMON_PASS(LoopUnrolling);
+COMMON_PASS(LoopStrengthReduction);
+COMMON_PASS(TripCountAnalyzation);
 
 }  // namespace opt::pass
 

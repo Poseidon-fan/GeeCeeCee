@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <iostream>
 #include <memory>
 #include <optional>
 #include <unordered_set>
@@ -31,7 +32,7 @@ void ScalarEvolutionAnalyzation::run(ir::Module *module) {
         for (const auto &block : func->get_basic_blocks_ref()) {
             auto loop = find_in_loop_header(func, block);
             for (const auto &inst : block->get_instructions_ref()) {
-                if (auto phi = std::dynamic_pointer_cast<ir::Phi>(inst); phi && phi->get_operands_ref().size() == 2) {
+                if (auto phi = std::dynamic_pointer_cast<ir::Phi>(inst); phi && phi->get_operands_ref().size() == 4) {
                     basic_induce_var_analysis(phi, loop);
                 }
             }
@@ -43,6 +44,7 @@ void ScalarEvolutionAnalyzation::run(ir::Module *module) {
             }
         }
     }
+    // std::cout << *scev_info << std::endl;
 }
 
 static std::optional<std::shared_ptr<ir::opt_support::LoopInfo>> find_in_loop_header(
@@ -146,7 +148,8 @@ static void basic_induce_var_analysis(std::shared_ptr<ir::Phi> phi,
             std::vector<std::shared_ptr<SCEVExpr>> operands;
             operands.push_back(init_expr.value());
             operands.push_back(inc_expr.value());
-            auto new_expr = std::make_shared<SCEVExpr>(SCEVType::ADD_REC, std::move(operands), loop.value());
+            auto new_expr = std::make_shared<SCEVExpr>(
+                SCEVType::ADD_REC, std::move(operands), loop.has_value() ? loop.value() : nullptr);
             scev_info->add_expr(phi, std::move(new_expr));
         }
     }
@@ -162,14 +165,13 @@ static void general_induce_var_analysis(std::shared_ptr<ir::Instruction> inst) {
                 return;
             auto expr = fold_add(lhs_val, rhs_val);
             if (expr.has_value()) scev_info->add_expr(inst, std::move(expr.value()));
-
-        } else if (auto mul = std::dynamic_pointer_cast<ir::Mul>(inst)) {
-            auto lhs = scev_info->query(mul->get_operands_ref()[0]);
-            auto rhs = scev_info->query(mul->get_operands_ref()[1]);
-            if (lhs.has_value() && rhs.has_value()) {
-                auto expr = fold_mul(lhs.value(), rhs.value());
-                if (expr.has_value()) scev_info->add_expr(inst, std::move(expr.value()));
-            }
+        }
+    } else if (auto mul = std::dynamic_pointer_cast<ir::Mul>(inst)) {
+        auto lhs = scev_info->query(mul->get_operands_ref()[0]);
+        auto rhs = scev_info->query(mul->get_operands_ref()[1]);
+        if (lhs.has_value() && rhs.has_value()) {
+            auto expr = fold_mul(lhs.value(), rhs.value());
+            if (expr.has_value()) scev_info->add_expr(inst, std::move(expr.value()));
         }
     }
 }

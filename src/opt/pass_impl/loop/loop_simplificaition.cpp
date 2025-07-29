@@ -77,13 +77,13 @@ static void canonicalize_pre_header(std::shared_ptr<ir::opt_support::LoopInfo> l
     }
     __builtin_unreachable();
 
-    auto pre_header = util::split_block_predcessors(loop->header, loop->enterings);
+    auto pre_header = util::split_block_predecessors(loop->header, loop->enterings);
     if (auto parent_loop = loop->parent.lock()) parent_loop->blocks.push_back(pre_header);
 }
 
 static void canonicalize_latch(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
     if (loop->latches.size() == 1) return;
-    auto latch = util::split_block_predcessors(loop->header, loop->latches);
+    auto latch = util::split_block_predecessors(loop->header, loop->latches);
     loop->latches.clear();
     loop->latches.insert(latch);
     loop->blocks.push_back(latch);
@@ -110,7 +110,7 @@ static void canonicalize_exit(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
                                              [&exiting](const auto &pred) { return pred.lock() == exiting; }) !=
                                 exit->opt_info.predecessors.end();
                      });
-        util::split_block_predcessors(exit, pred_exitings, trampoline);
+        util::split_block_predecessors(exit, pred_exitings, trampoline);
         new_exits.insert(trampoline);
         if (auto exit_loop = exit->opt_info.loop.lock()) exit_loop->blocks.push_back(trampoline);
     }

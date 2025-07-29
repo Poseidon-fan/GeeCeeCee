@@ -37,6 +37,15 @@ public:
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
+struct IndVarInfo {
+    std::shared_ptr<ir::Value> ind_var;  // header's arg
+    std::shared_ptr<ir::Value> init;
+    std::shared_ptr<ir::Value> bound;
+    std::shared_ptr<ir::Value> alu;
+    enum CondType { LE, LT, GE, GT, EQ, NE } cond_type;
+    std::shared_ptr<ir::Value> step;
+};
+
 struct LoopInfo {
     // The unique Basic Block that dominates all Basic Blocks in the Loop. This Basic Block is called Header
     std::shared_ptr<ir::BasicBlock> header;
@@ -58,6 +67,10 @@ struct LoopInfo {
     std::weak_ptr<LoopInfo> parent;
     // Depth of the loop
     int depth;
+    // induction var info
+    std::vector<IndVarInfo> ind_vars;
+    // times the loop will be executed
+    std::optional<int> trip_count;
 
     // recursive judge if given block is in the loop
     [[nodiscard]] bool contains(std::shared_ptr<ir::BasicBlock> block) const;
@@ -65,6 +78,8 @@ struct LoopInfo {
     std::unordered_set<std::shared_ptr<ir::BasicBlock>> all_blocks() const;
     // determine if the loop defines a value
     [[nodiscard]] bool defined(std::shared_ptr<ir::Value> value) const;
+    // get the first latch block, assume the loop has been simplified
+    [[nodiscard]] std::shared_ptr<ir::BasicBlock> latch() const { return *latches.begin(); }
 };
 class LoopForest {
     std::vector<std::shared_ptr<LoopInfo>> top_loops;
@@ -137,6 +152,7 @@ struct SCEVExpr {
              std::variant<int, std::vector<std::shared_ptr<SCEVExpr>>> value,
              std::shared_ptr<ir::opt_support::LoopInfo> loop = nullptr)
         : type(type), value(value), loop(loop) {}
+    friend std::ostream &operator<<(std::ostream &os, const SCEVExpr &expr);
 };
 
 class SCEVInfo {
@@ -145,6 +161,8 @@ class SCEVInfo {
 public:
     std::optional<std::shared_ptr<SCEVExpr>> query(std::shared_ptr<ir::Value> value);
     void add_expr(std::shared_ptr<ir::Value> value, std::shared_ptr<SCEVExpr> expr) { expr_map[value] = expr; }
+    bool contains(std::shared_ptr<ir::Value> value) { return expr_map.find(value) != expr_map.end(); }
+    friend std::ostream &operator<<(std::ostream &os, const SCEVInfo &info);
 };
 }  // namespace ir::opt_support
 
@@ -188,6 +206,10 @@ struct BasicBlockOptInfo {
 
     void remove_successor(const std::shared_ptr<ir::BasicBlock> &successor);
     void remove_predecessor(const std::shared_ptr<ir::BasicBlock> &predecessor);
+    int get_loop_depth() const {
+        if (loop.expired()) return 0;
+        return loop.lock()->depth;
+    }
 
     bool dominates(std::shared_ptr<BasicBlock> block);
 };

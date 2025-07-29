@@ -55,6 +55,7 @@ inline int run(const Config &config) {
     opt::pass::DominanceAnalyzation().run(module);
     opt::pass::ConstFold().run(module);
     opt::pass::GlobalScalarLocalization().run(module);
+
     // opt::pass::Mem2Reg().run(module);
     // opt::pass::CallGraphAnalyzation().run(module);
     // opt::pass::PureFunctionAnalysis().run(module);
@@ -65,7 +66,7 @@ inline int run(const Config &config) {
     // opt::pass::ConstFold().run(module);
     // opt::pass::TailRecursionElimination().run(module);
     // opt::pass::SparseConditionalConstantPropagation().run(module);
-    //
+
     // opt::pass::RemoveUnreachableInstructions().run(module);
     // opt::pass::ControlFlowGraphAnalyzation().run(module);
     // opt::pass::RemoveUnreachableBasicBlocks().run(module);
@@ -75,7 +76,11 @@ inline int run(const Config &config) {
     // opt::pass::ControlFlowGraphAnalyzation().run(module);
     // opt::pass::DominanceAnalyzation().run(module);
     // opt::pass::LoopAnalyzation().run(module);
+    // opt::pass::GlobalCodeMotion().run(module);
     // opt::pass::GlobalValueNumbering().run(module);
+    // opt::pass::LoopClosedSSA().run(module);
+    // opt::pass::AliasAnalyzation().run(module);
+    // opt::pass::LoopInvariantCodeMotion().run(module);
 
     // Simplified loop check
     // for (const auto &fun_ptr : module->get_functions_ref()) {
@@ -90,10 +95,16 @@ inline int run(const Config &config) {
     //         }
     //     }
     // }
-//     opt::pass::LoopClosedSSA().run(module);
-//     opt::pass::AliasAnalyzation().run(module);
-//     opt::pass::LoopInvariantCodeMotion().run(module);
-//     opt::pass::ScalarEvolutionAnalyzation().run(module);
+
+    // opt::pass::LoopClosedSSA().run(module);
+    // opt::pass::AliasAnalyzation().run(module);
+    // opt::pass::LoopInvariantCodeMotion().run(module);
+    // opt::pass::InductionVariableAnalyzation().run(module);
+    // opt::pass::LoopStrengthReduction().run(module);
+
+    // opt::pass::ScalarEvolutionAnalyzation().run(module);
+    // opt::pass::TripCountAnalyzation().run(module);
+    // opt::pass::InductionVariableReplacement().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
@@ -107,33 +118,33 @@ inline int run(const Config &config) {
         auto *rv_module = backend::riscv::RVTranslator::translate(module);
         logger::INFO("RISC-V translation completed");
 
-            // logger::INFO("Generating assembly output(after translate)...");
-            // std::ofstream asm_after_translate_file(config.asm_after_translate_path());
-            // asm_after_translate_file << rv_module->emit();
-            // asm_after_translate_file.close();
-            // logger::INFO("Assembly output(after translate) written to ", config.asm_after_translate_path());
+        // logger::INFO("Generating assembly output(after translate)...");
+        // std::ofstream asm_after_translate_file(config.asm_after_translate_path());
+        // asm_after_translate_file << rv_module->emit();
+        // asm_after_translate_file.close();
+        // logger::INFO("Assembly output(after translate) written to ", config.asm_after_translate_path());
 
         // logger::INFO("Starting reordering...");
         // backend::riscv::ReOrdering reordering(rv_module);
         // reordering.run();
         // logger::INFO("Reordering completed...");
 
-            // logger::INFO("Generating assembly output(after reorder)...");
-            // std::ofstream asm_after_reorder_file(config.asm_after_reorder_path());
-            // asm_after_reorder_file << rv_module->emit();
-            // asm_after_reorder_file.close();
-            // logger::INFO("Assembly output(after reorder) written to ", config.asm_after_reorder_path());
+        // logger::INFO("Generating assembly output(after reorder)...");
+        // std::ofstream asm_after_reorder_file(config.asm_after_reorder_path());
+        // asm_after_reorder_file << rv_module->emit();
+        // asm_after_reorder_file.close();
+        // logger::INFO("Assembly output(after reorder) written to ", config.asm_after_reorder_path());
 
         // logger::INFO("Starting data flow peephole...");
         // backend::riscv::PeepHole peephole(rv_module);
         // peephole.data_flow_run();
         // logger::INFO("Data flow peephole completed...");
 
-            // logger::INFO("Generating assembly output(not allocated)...");
-            // std::ofstream asm_not_allocated_file(config.asm_not_allocated_path());
-            // asm_not_allocated_file << rv_module->emit();
-            // asm_not_allocated_file.close();
-            // logger::INFO("Assembly output(not allocated) written to ", config.asm_not_allocated_path());
+        // logger::INFO("Generating assembly output(not allocated)...");
+        // std::ofstream asm_not_allocated_file(config.asm_not_allocated_path());
+        // asm_not_allocated_file << rv_module->emit();
+        // asm_not_allocated_file.close();
+        // logger::INFO("Assembly output(not allocated) written to ", config.asm_not_allocated_path());
 
         logger::INFO("Starting register allocation...");
         backend::riscv::RVRegAllocator allocator;
@@ -144,12 +155,12 @@ inline int run(const Config &config) {
         // peephole.run();
         // logger::INFO("Final peephole completed...");
 
-            // Generate and write assembly output
-            logger::INFO("Generating assembly output...");
-            std::ofstream asm_file(config.asm_path());
-            asm_file << rv_module->emit();
-            asm_file.close();
-            logger::INFO("Assembly output written to ", config.asm_path());
+        // Generate and write assembly output
+        logger::INFO("Generating assembly output...");
+        std::ofstream asm_file(config.asm_path());
+        asm_file << rv_module->emit();
+        asm_file.close();
+        logger::INFO("Assembly output written to ", config.asm_path());
     }
 
     delete module;
