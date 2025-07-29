@@ -283,7 +283,7 @@ void RVRegAllocator::build_graph(RVFunction* func) {
                 std::vector<RVReg*> def_regs = {def};
 
                 // 如果是调用指令，添加调用约定中的定义寄存器
-                if (dynamic_cast<RVJal *>(inst)) {
+                if (dynamic_cast<RVCall *>(inst)) {
                     auto call_defs = get_call_defs();
                     for (auto *call_def : call_defs) {
                         def_regs.push_back(call_def);
@@ -313,14 +313,6 @@ void RVRegAllocator::build_graph(RVFunction* func) {
             for (auto *use : inst->get_uses()) {
                 live_out.insert(use);
             }
-
-            // 如果是调用指令，添加调用约定中的使用寄存器（get_uses已经添加）
-            // if (auto *call_inst = dynamic_cast<RVJal*>(inst)) {
-            //     auto call_uses = call_inst->get_uses();
-            //     for (auto *reg : call_uses) {
-            //         live_out.insert(reg);
-            //     }
-            // }
         }
     }
 

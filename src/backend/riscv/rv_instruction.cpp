@@ -64,7 +64,7 @@ const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
     {RVInstType::BGE, "bge"},
     {RVInstType::LUI, "lui"},
     {RVInstType::AUIPC, "auipc"},
-    {RVInstType::JAL, "jal"},
+    {RVInstType::CALL, "call"},
     {RVInstType::J, "j"},
     {RVInstType::JR, "jr"},
     {RVInstType::RET, "ret"},
@@ -171,8 +171,6 @@ std::string RVInstruction::to_string() const {
         // U-type: lui rd, imm
         case RVInstType::LUI:
         case RVInstType::AUIPC:
-        // JAL: jal rd, offset
-        case RVInstType::JAL:
         // LI, MV, SEXT.W
         case RVInstType::LI:
         case RVInstType::MV:
@@ -185,7 +183,9 @@ std::string RVInstruction::to_string() const {
         case RVInstType::JR:
             ss << op_str(0);
             break;
-
+        case RVInstType::CALL:
+            ss << op_str(1);
+            break;
         // LLA: lla rd, symbol
         case RVInstType::LLA:
         case RVInstType::LA:
@@ -271,7 +271,7 @@ RVReg* RVInstruction::get_def() const {
         case RVInstType::JALR:
         case RVInstType::LUI:
         case RVInstType::AUIPC:
-        case RVInstType::JAL:
+        case RVInstType::CALL:
         case RVInstType::LI:
         case RVInstType::MV:
         case RVInstType::SEXT_W:
@@ -355,7 +355,7 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
             }
             break;
         // JAL: rd, offset，是广义的 use，是用 add_call_used_reg 维护的 use
-        case RVInstType::JAL:
+        case RVInstType::CALL:
             for (size_t i = 2; i < operands.size(); ++i) {
                 if (auto* reg = dynamic_cast<RVReg*>(operands[i])) {
                     uses.push_back(reg);

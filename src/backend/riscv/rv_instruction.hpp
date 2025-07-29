@@ -77,7 +77,7 @@ enum class RVInstType {
     LUI,
     AUIPC,
     // J-type
-    JAL,
+    CALL,
     J,
     JR,
     RET,
@@ -153,7 +153,7 @@ public:
     bool is_jump_ins() const {
         switch (type) {
             case RVInstType::J:
-            case RVInstType::JAL:
+            case RVInstType::CALL:
             case RVInstType::JR:
             case RVInstType::RET:
                 return true;
@@ -392,7 +392,7 @@ using RVLui = RVInstImpl<RVInstType::LUI, 2>;      // lui rd, imm
 using RVAuipc = RVInstImpl<RVInstType::AUIPC, 2>;  // auipc rd, imm
 
 // J-type (varied operands)
-using RVJal = RVInstImpl<RVInstType::JAL, 2>;  // jal rd, offset
+using RVCall = RVInstImpl<RVInstType::CALL, 2>;  // jal rd, offset (call label)
 using RVJ = RVInstImpl<RVInstType::J, 1>;      // j offset (伪指令: jal x0, offset)
 using RVJr = RVInstImpl<RVInstType::JR, 1>;    // jr rs1 (伪指令: jalr x0, rs1, 0)
 using RVRet = RVInstImpl<RVInstType::RET, 0>;  // ret (伪指令: jalr x0, ra, 0)

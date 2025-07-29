@@ -1567,7 +1567,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
     if (!func_name.empty() && func_name[0] == '@') {
         func_name = func_name.substr(1);
     }
-    auto *jal_inst = RVJal::create(reg_info::get_ra(), RVLabel::create(func_name));
+    auto *call_inst = RVCall::create(reg_info::get_ra(), RVLabel::create(func_name));
 
     int stack_cur = 0, int_cur = 0, float_cur = 0;
     // 2. 参数传递
@@ -1585,14 +1585,14 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     bb->add_inst(RVLa::create(reg1, label));
                     auto *reg2 = reg_info::get_float_arg_reg(float_cur);
                     bb->add_inst(RVFlw::create(reg2, reg1, RVImmediate::create(0)));
-                    jal_inst->add_call_used_reg(reg2);
+                    call_inst->add_call_used_reg(reg2);
                 } else if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(arg)) {
                     assert(false && "不支持将int常量作为float参数");
                 } else {
                     auto *arg_reg = reg_info::get_float_arg_reg(float_cur);
                     auto *reg = get_operand(bb, arg);
                     bb->add_inst(RVFmv_s::create(arg_reg, reg));
-                    jal_inst->add_call_used_reg(arg_reg);
+                    call_inst->add_call_used_reg(arg_reg);
                 }
             } else {
                 stack_cur++;
@@ -1624,7 +1624,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
         } else { // 整数/指针参数
             if (int_cur < 8) {
                 auto *reg = reg_info::get_arg_reg(int_cur);
-                jal_inst->add_call_used_reg(reg);
+                call_inst->add_call_used_reg(reg);
                 if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(arg)) {
                     bb->add_inst(RVLi::create(reg, RVImmediate::create(const_int->get_val())));
                 } else if (auto const_float = std::dynamic_pointer_cast<ir::ConstantFloat>(arg)) {
@@ -1654,8 +1654,8 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
     auto *reg_up = reg_info::get_cpu_reg(9); // x9
     bb->add_inst(RVLi::create(reg_up, RVStackFixer::create(current_function, 0)));
     bb->add_inst(RVSub::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
-    // 4. 插入JAL
-    bb->add_inst(jal_inst);
+    // 4. 插入CALL
+    bb->add_inst(call_inst);
     // 5. 恢复栈指针
     bb->add_inst(RVAdd::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
     // 6. 处理返回值
@@ -1811,8 +1811,8 @@ void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicB
     bb->add_inst(RVLi::create(reg_up, RVStackFixer::create(current_function, 0)));
     bb->add_inst(RVSub::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
     // 调用memset
-    auto *jal_inst = RVJal::create(reg_info::get_ra(), RVLabel::create("memset"));
-    bb->add_inst(jal_inst);
+    auto *call_inst = RVCall::create(reg_info::get_ra(), RVLabel::create("memset"));
+    bb->add_inst(call_inst);
     // 恢复sp
     bb->add_inst(RVAdd::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
 }

@@ -49,8 +49,8 @@ int ReOrdering::update_live_out_for_inst(RVInstruction* inst, std::unordered_set
     if (def_reg) {
         def_regs.push_back(def_reg);
         
-        // 如果是JAL指令，添加函数调用时被修改的寄存器
-        if (inst->get_type() == RVInstType::JAL) {
+        // 如果是CALL指令，添加函数调用时被修改的寄存器
+        if (inst->get_type() == RVInstType::CALL) {
             auto call_defs = get_call_defs();
             def_regs.insert(def_regs.end(), call_defs.begin(), call_defs.end());
         }

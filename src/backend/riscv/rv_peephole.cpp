@@ -231,7 +231,7 @@ bool PeepHole::remove_useless_stack_fixer(RVBasicBlock::InstIterator& inst_iter,
                         if (next_inst->get_type() == RVInstType::SUB) {
                             // 查找对应的ADD指令
                             auto node_iter = std::next(next_iter);
-                            assert(dynamic_cast<RVJal*>(*node_iter) != nullptr);
+                            assert(dynamic_cast<RVCall*>(*node_iter) != nullptr);
                             while (node_iter != instructions.end() &&
                                    ((*node_iter)->get_type() != RVInstType::ADD ||
                                     (*node_iter)->get_def() != reg_info::get_sp())) {
@@ -580,16 +580,19 @@ bool PeepHole::jump_optimize(RVFunction* function, RVBasicBlock* block) {
 }
 
 void PeepHole::loop_peephole() {
+    logger::INFO("Loop peephole started...");
     for (auto& [func_name, function] : riscv_module->get_functions()) {
         // 正序遍历blocks
         // TODO livInfoMap 和 influencedReg 处理
         current_function = function;
         for (auto* block : function->get_blocks()) {
+            logger::INFO(block->get_name());
             auto& instructions = block->get_insts();
             
             // 消除多余li指令
             for (auto inst_iter = instructions.begin(); inst_iter != instructions.end(); ++inst_iter) {
                 if ((*inst_iter)->get_type() == RVInstType::LI) {
+                    // logger::INFO("remove li: ", (*inst_iter)->to_string());
                     auto* def_reg = (*inst_iter)->get_def();
                     if (auto* vir_reg = dynamic_cast<RVVirReg*>(def_reg)) {
                         auto operands = (*inst_iter)->get_operands();
@@ -636,6 +639,7 @@ void PeepHole::loop_peephole() {
             // 消除重复的二元运算指令
             for (auto inst_iter = instructions.begin(); inst_iter != instructions.end(); ++inst_iter) {
                 if ((*inst_iter)->is_binary_ins()) {
+                    // logger::INFO("remove same binary ins: ", (*inst_iter)->to_string());
                     auto* def_reg = (*inst_iter)->get_def();
                     if (auto* vir_reg = dynamic_cast<RVVirReg*>(def_reg)) {
                         auto operands = (*inst_iter)->get_operands();
@@ -682,6 +686,7 @@ void PeepHole::loop_peephole() {
 }
 
 void PeepHole::delete_useless_def() {
+    logger::INFO("Deleting useless def...");
     for (auto& [func_name, function] : riscv_module->get_functions()) {
         for (auto* block : function->get_blocks()) {
             auto& instructions = block->get_insts();
@@ -710,6 +715,7 @@ void PeepHole::delete_useless_label() {
 
 // 刚好原来的Br指令都是与zero进行比较
 void PeepHole::branch_optimize() {
+    logger::INFO("Branching optimization...");
     // 遍历所有函数
     for (const auto& [func_name, func] : riscv_module->get_functions()) {
         current_function = func;
@@ -777,7 +783,7 @@ void PeepHole::branch_optimize() {
                             instructions.insert(insert_pos, add_instructions[i]);
                             update_graph_use(add_instructions[i]);
                             delete_graph_use(del_instructions[i]);
-                            instructions.erase(std::next(insert_pos));
+                            instructions.erase(insert_pos);
                         }
 
                         // 删除原始的SLT指令
@@ -846,7 +852,7 @@ void PeepHole::branch_optimize() {
                                 instructions.insert(insert_pos, add_instructions[i]);
                                 update_graph_use(add_instructions[i]);
                                 delete_graph_use(del_instructions[i]);
-                                instructions.erase(std::next(insert_pos));
+                                instructions.erase(insert_pos);
                             }
                             
                             // 删除SLTI和SUB指令
@@ -918,7 +924,7 @@ void PeepHole::branch_optimize() {
                                 instructions.insert(insert_pos, add_instructions[i]);
                                 update_graph_use(add_instructions[i]);
                                 delete_graph_use(del_instructions[i]);
-                                instructions.erase(std::next(insert_pos));
+                                instructions.erase(insert_pos);
                             }
                             
                             // 删除SLTIU和SUB指令
@@ -990,7 +996,7 @@ void PeepHole::branch_optimize() {
                                 instructions.insert(insert_pos, add_instructions[i]);
                                 update_graph_use(add_instructions[i]);
                                 delete_graph_use(del_instructions[i]);
-                                instructions.erase(std::next(insert_pos));
+                                instructions.erase(insert_pos);
                             }
                             
                             // 删除SLTU和SUB指令
@@ -1100,7 +1106,7 @@ bool PeepHole::can_delete_addi(RVBasicBlock* block, RVBasicBlock::InstIterator i
 std::unordered_set<RVPhyReg*> PeepHole::get_def_phi_reg(RVInstruction* inst) {
     std::unordered_set<RVPhyReg*> ret;
     
-    if (inst->get_type() != RVInstType::JAL) {
+    if (inst->get_type() != RVInstType::CALL) {
         if (auto* def_reg = inst->get_def()) {
             // 如果是物理寄存器，直接添加
             if (auto* phy_reg = dynamic_cast<RVPhyReg*>(def_reg)) {
@@ -1108,7 +1114,7 @@ std::unordered_set<RVPhyReg*> PeepHole::get_def_phi_reg(RVInstruction* inst) {
             }
         }
     } else {
-        // JAL指令会修改多个寄存器
+        // CALL指令会修改多个寄存器
         std::vector<int> cpu_regs = {1, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
         std::vector<int> fpu_regs = {0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
         
