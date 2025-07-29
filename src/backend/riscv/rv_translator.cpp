@@ -1560,7 +1560,7 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
 }
 
 void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::Ptr bb) {
-
+    logger::INFO(call->to_string());
     // 1. 获取被调用函数
     auto callee = std::dynamic_pointer_cast<ir::Function>(call->get_operands_ref().at(0));
     std::string func_name = callee->get_name();

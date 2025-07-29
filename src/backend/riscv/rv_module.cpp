@@ -34,21 +34,41 @@ RVFunction* RVModule::new_function(const std::string &name) {
 std::string RVModule::emit() const {
     std::string output;
 
-    // 生成.data段
-    if (!data_variables.empty()) {
-        output += ".data\n";
-        output += "\t.align 4\n";
-        for (const auto &gv : data_variables) {
+    // 添加汇编代码开头的指令
+    output += ".option nopic\n";
+    output += ".attribute arch, \"rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_zicsr2p0_zifencei2p0_zba1p0_zbb1p0\"\n";
+    output += ".attribute unaligned_access, 0\n";
+    output += ".attribute stack_align, 16\n";
+    output += ".global main\n\n";
+
+    // 生成函数类型声明
+    for (const auto &[name, func] : functions) {
+        if (!func->get_blocks().empty()) {
+            // 去掉函数名前面的@符号
+            std::string func_name = name;
+            if (func_name[0] == '@') {
+                func_name = func_name.substr(1);
+            }
+            output += ".type " + func_name + ", @function\n";
+        }
+    }
+    output += "\n";
+
+    // 生成.bss段
+    if (!bss_variables.empty()) {
+        output += ".bss\n";
+        output += "\t.align 3\n";
+        for (const auto &gv : bss_variables) {
             output += gv->printAsm();
         }
         output += "\n";
     }
 
-    // 生成.bss段
-    if (!bss_variables.empty()) {
-        output += ".bss\n";
-        output += "\t.align 4\n";
-        for (const auto &gv : bss_variables) {
+    // 生成.data段
+    if (!data_variables.empty()) {
+        output += ".data\n";
+        output += "\t.align 2\n";
+        for (const auto &gv : data_variables) {
             output += gv->printAsm();
         }
         output += "\n";
