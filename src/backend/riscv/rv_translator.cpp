@@ -938,7 +938,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
         if (!label_name.empty() && label_name[0] == '@') label_name = label_name.substr(1);
         auto label = RVLabel::create(label_name);
         auto assist_reg = allocate_register();
-        bb->add_inst(RVLa::create(assist_reg, label));
+        bb->add_inst(RVLla::create(assist_reg, label));
         if (content_ty->is_float_ty()) {
             res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
             bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
@@ -1090,7 +1090,7 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
         }
         auto *assist_reg = allocate_register();
         auto *label = RVLabel::create(label_name);
-        bb->add_inst(RVLa::create(assist_reg, label));
+        bb->add_inst(RVLla::create(assist_reg, label));
         if (content_ty->is_float_ty()) {
             if (is_8byte) {
                 assert(false);
@@ -1184,7 +1184,7 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
             auto *f_const = rv_module->get_or_create_float_const(const_float->get_val());
             auto label = RVLabel::create(f_const->getName());
             auto *assist_reg = allocate_register();
-            bb->add_inst(RVLa::create(assist_reg, label));
+            bb->add_inst(RVLla::create(assist_reg, label));
             bb->add_inst(RVFlw::create(reg_info::get_float_arg_reg(0), assist_reg, RVImmediate::create(0)));
         } else {
             auto return_val = get_operand(bb, ret_val);
@@ -1244,7 +1244,7 @@ RVOperand* RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
         auto *f_dest_reg = allocate_fregister();
 
         auto label = RVLabel::create(label_name);
-        bb->add_inst(RVLa::create(addr_reg, label));
+        bb->add_inst(RVLla::create(addr_reg, label));
         bb->add_inst(RVFlw::create(f_dest_reg, addr_reg, RVImmediate::create(0)));
 
         value_to_operand[ir_value.get()] = f_dest_reg;
@@ -1261,7 +1261,7 @@ RVOperand* RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
         }
         auto label = RVLabel::create(label_name);
         // 使用la指令加载全局变量地址
-        bb->add_inst(RVLa::create(addr_reg, label));
+        bb->add_inst(RVLla::create(addr_reg, label));
         value_to_operand[ir_value.get()] = addr_reg;
         return addr_reg;
     }
@@ -1582,7 +1582,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     auto *f_const = rv_module->get_or_create_float_const(const_float->get_val());
                     auto label = RVLabel::create(f_const->getName());
                     auto *reg1 = allocate_register();
-                    bb->add_inst(RVLa::create(reg1, label));
+                    bb->add_inst(RVLla::create(reg1, label));
                     auto *reg2 = reg_info::get_float_arg_reg(float_cur);
                     bb->add_inst(RVFlw::create(reg2, reg1, RVImmediate::create(0)));
                     call_inst->add_call_used_reg(reg2);
@@ -1601,7 +1601,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     auto *f_const = rv_module->get_or_create_float_const(const_float->get_val());
                     auto label = RVLabel::create(f_const->getName());
                     auto *reg1 = allocate_register();
-                    bb->add_inst(RVLa::create(reg1, label));
+                    bb->add_inst(RVLla::create(reg1, label));
                     auto *reg2 = reg_info::get_float_arg_reg(float_cur);
                     bb->add_inst(RVFlw::create(reg2, reg1, RVImmediate::create(0)));
                     auto *reg = allocate_register();
@@ -1632,7 +1632,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                 } else if (auto gv = std::dynamic_pointer_cast<ir::GlobalVariable>(arg)) {
                     std::string label_name = gv->get_name();
                     if (!label_name.empty() && label_name[0] == '@') label_name = label_name.substr(1);
-                    bb->add_inst(RVLa::create(reg, RVLabel::create(label_name)));
+                    bb->add_inst(RVLla::create(reg, RVLabel::create(label_name)));
                 } else {
                     auto *vir_reg = get_operand(bb, arg);
                     bb->add_inst(RVMv::create(reg, vir_reg));

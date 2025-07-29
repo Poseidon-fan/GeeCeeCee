@@ -586,7 +586,7 @@ void PeepHole::loop_peephole() {
         // TODO livInfoMap 和 influencedReg 处理
         current_function = function;
         for (auto* block : function->get_blocks()) {
-            logger::INFO(block->get_name());
+            // logger::INFO(block->get_name());
             auto& instructions = block->get_insts();
             
             // 消除多余li指令
@@ -749,8 +749,8 @@ void PeepHole::branch_optimize() {
                     }
                     
                     if (can_optimize) {
-                        logger::INFO("branch_optimize");
-                        logger::INFO(instr->to_string());
+                        // logger::INFO("branch_optimize");
+                        // logger::INFO(instr->to_string());
                         std::vector<RVInstruction*> add_instructions;
                         std::vector<RVInstruction*> del_instructions;
                         

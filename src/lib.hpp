@@ -118,6 +118,12 @@ inline int run(const Config &config) {
         reordering.run();
         logger::INFO("Reordering completed...");
 
+            logger::INFO("Generating assembly output(after reorder)...");
+            std::ofstream asm_after_reorder_file(config.asm_after_reorder_path());
+            asm_after_reorder_file << rv_module->emit();
+            asm_after_reorder_file.close();
+            logger::INFO("Assembly output(after reorder) written to ", config.asm_after_reorder_path());
+
         logger::INFO("Starting data flow peephole...");
         backend::riscv::PeepHole peephole(rv_module);
         peephole.data_flow_run();
