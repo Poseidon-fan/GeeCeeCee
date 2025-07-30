@@ -38,9 +38,7 @@ std::string RVFunction::to_string() const {
     if (!asm_name.empty() && asm_name[0] == '@') {
         asm_name = asm_name.substr(1);
     }
-    
-    ret += ".align\t1\n";
-    ret += ".globl " + asm_name + "\n";
+
     ret += asm_name + ":\n";
 
     for (const auto &block : blocks) {
