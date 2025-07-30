@@ -59,7 +59,7 @@ RVGlobalVar::~RVGlobalVar() {
     // 如果需要delete，请将此处改为 delete gv;
 }
 
-std::string RVGlobalVar::printAsm() const {
+std::string RVGlobalVar::to_string() const {
     std::string ret;
     std::string var_name = gv->get_name();
 
@@ -68,7 +68,6 @@ std::string RVGlobalVar::printAsm() const {
         var_name = var_name.substr(1);
     }
 
-    ret += ".globl " + var_name + "\n";
     ret += var_name + ":\n";
 
     auto init = gv->get_init_value();

@@ -57,9 +57,9 @@ std::string RVModule::emit() const {
     // 生成.bss段
     if (!bss_variables.empty()) {
         output += ".bss\n";
-        output += "\t.align 3\n";
         for (const auto &gv : bss_variables) {
-            output += gv->printAsm();
+            output += ".align 3\n";
+            output += gv->to_string();
         }
         output += "\n";
     }
@@ -67,9 +67,9 @@ std::string RVModule::emit() const {
     // 生成.data段
     if (!data_variables.empty()) {
         output += ".data\n";
-        output += "\t.align 2\n";
         for (const auto &gv : data_variables) {
-            output += gv->printAsm();
+            output += ".align 2\n";
+            output += gv->to_string();
         }
         output += "\n";
     }
