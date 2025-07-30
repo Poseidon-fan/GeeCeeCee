@@ -1,4 +1,4 @@
-#include "opt/gp_pooling/gp_pool.hpp"
+#include "backend/opt/gp_pooling/gp_pool.hpp"
 
 namespace backend::opt::gp_pooling {
 

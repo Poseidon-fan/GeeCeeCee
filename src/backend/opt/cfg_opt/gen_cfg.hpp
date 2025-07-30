@@ -3,7 +3,7 @@
 #include "backend/riscv/rv_module.hpp"
 #include "backend/riscv/rv_function.hpp"
 #include "backend/riscv/rv_basic_block.hpp"
-#include "opt/cfg_opt/back_cfg_node.hpp"
+#include "backend/opt/cfg_opt/back_cfg_node.hpp"
 #include <unordered_map>
 #include <vector>
 

@@ -3,7 +3,7 @@
 #include "backend/riscv/rv_module.hpp"
 #include "backend/riscv/rv_function.hpp"
 #include "backend/riscv/rv_basic_block.hpp"
-#include "opt/gp_pooling/gp_pool.hpp"
+#include "backend/opt/gp_pooling/gp_pool.hpp"
 
 namespace backend::opt::gp_pooling {
 

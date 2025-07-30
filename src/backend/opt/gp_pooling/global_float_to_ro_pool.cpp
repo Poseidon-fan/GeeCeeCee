@@ -1,4 +1,4 @@
-#include "opt/gp_pooling/global_float_to_ro_pool.hpp"
+#include "backend/opt/gp_pooling/global_float_to_ro_pool.hpp"
 
 namespace backend::opt::gp_pooling {
 
