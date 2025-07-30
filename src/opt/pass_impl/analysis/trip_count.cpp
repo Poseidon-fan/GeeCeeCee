@@ -57,12 +57,16 @@ static void calculate_trip_count(const std::shared_ptr<ir::opt_support::LoopInfo
         return;
     }
     if (alu->get_ins_type() == InstructionType::ADD || alu->get_ins_type() == InstructionType::SUB) {
+        // For SUB operation, the effective step is negative
+        int effective_step = (alu->get_ins_type() == InstructionType::SUB) ? -step : step;
+
         if (cond_type == CondType::NE) {
-            if ((bound - init) % step == 0) trip_count = (bound - init) / step;
+            if ((bound - init) % effective_step == 0) trip_count = (bound - init) / effective_step;
         } else if (cond_type == CondType::GE || cond_type == CondType::LE) {
-            trip_count = (bound - init) / step + 1;
+            trip_count = (bound - init) / effective_step + 1;
         } else if (cond_type == CondType::LT || cond_type == CondType::GT) {
-            trip_count = (bound - init) % step == 0 ? (bound - init) / step : (bound - init) / step + 1;
+            trip_count = (bound - init) % effective_step == 0 ? (bound - init) / effective_step
+                                                              : (bound - init) / effective_step + 1;
         }
     } else if (alu->get_ins_type() == InstructionType::MUL) {
         if (step == 0 || init == 0) return;

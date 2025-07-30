@@ -12,6 +12,7 @@
 #include "ir/instruction.hpp"
 #include "ir/mod.hpp"
 #include "ir/module.hpp"
+#include "ir/support.hpp"
 #include "ir/value.hpp"
 #include "log.hpp"
 #include "util.hpp"
@@ -133,7 +134,7 @@ void replace_all_uses_with(std::shared_ptr<ir::Value> ori, std::shared_ptr<ir::V
     }
 }
 
-ir::InstructionNode substitute(const std::shared_ptr<ir::Instruction> &cur, const std::shared_ptr<ir::Value> &target) {
+ir::InstructionNode substitute(std::shared_ptr<ir::Instruction> cur, std::shared_ptr<ir::Value> target) {
     if (cur == target) {
         logger::ERROR("[opt::util::substitute] cur == target");
         __builtin_unreachable();
