@@ -60,7 +60,6 @@ static void try_unroll_countable(std::shared_ptr<ir::opt_support::LoopInfo> loop
     int cur_ind_var_val = init;
     std::shared_ptr<ir::BasicBlock> prev_latch = loop->pre_header, prev_header = loop->header;
     std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> value_clone_map;
-    std::shared_ptr<ir::BasicBlock> first_loop_header;
     auto header_phi_map = [&]() {
         std::unordered_map<std::shared_ptr<ir::Phi>, std::shared_ptr<ir::Value>> res;
         for (const auto &phi : util::get_phis(loop->header)) {
@@ -103,6 +102,8 @@ static void try_unroll_countable(std::shared_ptr<ir::opt_support::LoopInfo> loop
         auto new_alu = std::dynamic_pointer_cast<ir::Instruction>(value_clone_map[alu]);
         util::substitute(new_ind_var, std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), cur_ind_var_val));
         util::substitute(new_alu, std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), alu_val));
+        value_clone_map[ind_var] = new_ind_var;
+        value_clone_map[alu] = new_alu;
 
         // substitute header phis
         for (auto &[ori_phi, ori_val] : header_phi_map) {
@@ -132,15 +133,12 @@ static void try_unroll_countable(std::shared_ptr<ir::opt_support::LoopInfo> loop
         cur_ind_var_val = alu_val;
         prev_latch = std::dynamic_pointer_cast<ir::BasicBlock>(value_clone_map[loop->latch()]);
         prev_header = std::dynamic_pointer_cast<ir::BasicBlock>(value_clone_map[loop->header]);
-        if (i == 0) {
-            first_loop_header = new_header;
-        }
     }
 
     // finally, redirect the last latch to exit block
     util::redirect(prev_latch, prev_header, *loop->exits.begin());
 
-    // substitue in exit
+    // substitute in exit
     for (const auto &phi : util::get_phis(*loop->exits.begin())) {
         if (phi->is_lcssa) util::substitute(phi, value_clone_map[phi->get_operands_ref()[0]]);
     }
