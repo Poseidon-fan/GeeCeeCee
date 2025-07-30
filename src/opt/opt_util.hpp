@@ -13,7 +13,7 @@ void remove_function(ir::Module *, const std::shared_ptr<ir::Function> &);
 void substitute_operand(std::shared_ptr<ir::User>, size_t, std::shared_ptr<ir::Value>);
 void substitute_operand(std::shared_ptr<ir::User>,
                         std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> &);
-ir::InstructionNode substitute(const std::shared_ptr<ir::Instruction> &, const std::shared_ptr<ir::Value> &);
+ir::InstructionNode substitute(std::shared_ptr<ir::Instruction>, std::shared_ptr<ir::Value>);
 void replace_all_uses_with(std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>);
 void substitute_operand(std::shared_ptr<ir::User>, std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>);
 void add_incoming(const std::shared_ptr<ir::Phi> &phi,

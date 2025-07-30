@@ -1,7 +1,9 @@
 #include <cstddef>
+#include <iostream>
 #include <memory>
 #include <unordered_map>
 
+#include "ir/instruction.hpp"
 #include "ir/support.hpp"
 #include "ir/type.hpp"
 #include "ir/value.hpp"
@@ -56,14 +58,22 @@ static void try_unroll_countable(std::shared_ptr<ir::opt_support::LoopInfo> loop
 
     auto cur_func = loop->header->get_parent_func().lock();
     int cur_ind_var_val = init;
-    std::shared_ptr<ir::BasicBlock> prev_latch, prev_header;
+    std::shared_ptr<ir::BasicBlock> prev_latch = loop->pre_header, prev_header = loop->header;
+    std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> value_clone_map;
     std::shared_ptr<ir::BasicBlock> first_loop_header;
-    std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> first_loop_value_clone_map;
+    auto header_phi_map = [&]() {
+        std::unordered_map<std::shared_ptr<ir::Phi>, std::shared_ptr<ir::Value>> res;
+        for (const auto &phi : util::get_phis(loop->header)) {
+            if (phi == ind_var) continue;
+            res[phi] = util::get_phi_value(phi, loop->pre_header);
+        }
+        return res;
+    }();
 
     for (int i = 0; i < loop->trip_count.value(); i++) {
         // clone loop blocks
         std::list<std::shared_ptr<ir::BasicBlock>> new_blocks;
-        std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> value_clone_map;
+        value_clone_map.clear();
         for (const auto &block : loop->all_blocks()) {
             auto new_block = std::make_shared<ir::BasicBlock>(cur_func, gen_block_name());
             value_clone_map[block] = new_block;
@@ -94,6 +104,15 @@ static void try_unroll_countable(std::shared_ptr<ir::opt_support::LoopInfo> loop
         util::substitute(new_ind_var, std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), cur_ind_var_val));
         util::substitute(new_alu, std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), alu_val));
 
+        // substitute header phis
+        for (auto &[ori_phi, ori_val] : header_phi_map) {
+            auto new_phi = std::dynamic_pointer_cast<ir::Phi>(value_clone_map[ori_phi]);
+            util::substitute(new_phi, ori_val);
+            header_phi_map[ori_phi] =
+                util::get_phi_value(new_phi, std::dynamic_pointer_cast<ir::BasicBlock>(value_clone_map[loop->latch()]));
+            value_clone_map[ori_phi] = header_phi_map[ori_phi];
+        }
+
         // header jumps to the first loop block with no condition
         auto new_header = std::dynamic_pointer_cast<ir::BasicBlock>(value_clone_map[loop->header]);
         auto new_first_entry = std::dynamic_pointer_cast<ir::BasicBlock>(value_clone_map[ori_first_entry]);
@@ -115,21 +134,17 @@ static void try_unroll_countable(std::shared_ptr<ir::opt_support::LoopInfo> loop
         prev_header = std::dynamic_pointer_cast<ir::BasicBlock>(value_clone_map[loop->header]);
         if (i == 0) {
             first_loop_header = new_header;
-            first_loop_value_clone_map = value_clone_map;
         }
     }
 
     // finally, redirect the last latch to exit block
     util::redirect(prev_latch, prev_header, *loop->exits.begin());
-    // redirect pre-header to first loop header
-    util::redirect(loop->pre_header, loop->pre_header, first_loop_header);
-    // replace ori values
-    for (const auto &block : loop->all_blocks()) {
-        for (const auto &inst : block->get_instructions_ref()) {
-            util::replace_all_uses_with(inst, first_loop_value_clone_map[inst]);
-        }
-        util::replace_all_uses_with(block, first_loop_value_clone_map[block]);
+
+    // substitue in exit
+    for (const auto &phi : util::get_phis(*loop->exits.begin())) {
+        if (phi->is_lcssa) util::substitute(phi, value_clone_map[phi->get_operands_ref()[0]]);
     }
+
     // delete original loop
     for (const auto &block : loop->all_blocks()) {
         util::remove_basic_block(block);
