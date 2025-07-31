@@ -50,6 +50,7 @@ COMMON_PASS(InductionVariableReplacement);
 COMMON_PASS(LoopUnrolling);
 COMMON_PASS(LoopStrengthReduction);
 COMMON_PASS(TripCountAnalyzation);
+COMMON_PASS(PtrAllocaReduction);
 
 }  // namespace opt::pass
 
