@@ -68,6 +68,9 @@ enum class RVInstType {
     SD,
     FSW,
     FSD,
+    SH1ADD,
+    SH2ADD,
+    SH3ADD,
     // B-type
     BEQ,
     BNE,
@@ -117,6 +120,10 @@ public:
 
     void replace_def(RVReg* new_def);
     void replace_regs(RVReg* old_reg, RVReg* new_reg);
+
+    // 图使用关系管理
+    void delete_graph_uses();  // 取消对所有操作数的使用关系
+    void update_graph_uses();  // 建立对所有操作数的使用关系
 
     // 判断该指令是否为 64 位整数操作
     bool is_64_ins() const {
@@ -197,6 +204,12 @@ public:
     bool is_memory_ins() const {
         return is_load_ins() || is_store_ins();
     }
+
+    // 获取内存访问指令的val寄存器（load的目标寄存器或store的源寄存器）
+    RVReg* get_memory_val() const;
+    
+    // 获取内存访问指令的base寄存器（基址寄存器）
+    RVReg* get_memory_base() const;
 
     // 判断该指令是否为移动指令
     bool is_move_ins() const {
@@ -380,6 +393,9 @@ using RVSb = RVInstImpl<RVInstType::SB, 3>;    // sb rs2, offset(rs1)
 using RVSd = RVInstImpl<RVInstType::SD, 3>;    // sd rs2, offset(rs1)
 using RVFsw = RVInstImpl<RVInstType::FSW, 3>;  // fsw fs2, offset(rs1)
 using RVFsd = RVInstImpl<RVInstType::FSD, 3>;  // fsd fs2, offset(rs1)
+using RVSh1add = RVInstImpl<RVInstType::SH1ADD, 3>;  // sh1add rd, rs1, rs2
+using RVSh2add = RVInstImpl<RVInstType::SH2ADD, 3>;  // sh2add rd, rs1, rs2
+using RVSh3add = RVInstImpl<RVInstType::SH3ADD, 3>;  // sh3add rd, rs1, rs2
 
 // B-type (3 operands: rs1, rs2, offset)
 using RVBeq = RVInstImpl<RVInstType::BEQ, 3>;    // beq rs1, rs2, offset

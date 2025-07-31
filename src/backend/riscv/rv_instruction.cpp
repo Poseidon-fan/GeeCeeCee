@@ -68,7 +68,7 @@ const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
     {RVInstType::J, "j"},
     {RVInstType::JR, "jr"},
     {RVInstType::RET, "ret"},
-    {RVInstType::LLA, "la"},
+    {RVInstType::LLA, "lla"},
     {RVInstType::LA, "la"},
     {RVInstType::FADD, "fadd.s"},
     {RVInstType::FSUB, "fsub.s"},
@@ -83,6 +83,9 @@ const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
     {RVInstType::FLW, "flw"},
     {RVInstType::FLD, "fld"},
     {RVInstType::EPILOGUE, "epilogue"},
+    {RVInstType::SH1ADD, "sh1add"},
+    {RVInstType::SH2ADD, "sh2add"},
+    {RVInstType::SH3ADD, "sh3add"},
 };
 
 std::string RVInstruction::to_string() const {
@@ -218,6 +221,11 @@ std::string RVInstruction::to_string() const {
             break;
         case RVInstType::FCVT_W_S:
             ss << op_str(0) << ", " << op_str(1) << ", rtz";
+            break;
+        case RVInstType::SH1ADD:
+        case RVInstType::SH2ADD:
+        case RVInstType::SH3ADD:
+            ss << op_str(0) << ", " << op_str(1) << ", " << op_str(2);
             break;
     }
     return ss.str();
@@ -403,6 +411,42 @@ void RVInstruction::replace_regs(RVReg* old_reg, RVReg* new_reg) {
             op = new_reg;
         }
     }
+}
+
+void RVInstruction::delete_graph_uses() {
+    // 取消对所有操作数的使用关系
+    for (auto* operand : operands) {
+        operand->remove_graph_use(this);
+    }
+}
+
+void RVInstruction::update_graph_uses() {
+    // 建立对所有操作数的使用关系
+    for (auto* operand : operands) {
+        operand->add_graph_use(this);
+    }
+}
+
+RVReg* RVInstruction::get_memory_val() const {
+    if (!is_memory_ins() || operands.size() < 3) {
+        return nullptr;
+    }
+    
+    // Load指令：val是目标寄存器(rd)，位于operands[0]
+    // Store指令：val是源寄存器(rs2)，位于operands[1]
+    size_t val_index = is_load_ins() ? 0 : 1;
+    return dynamic_cast<RVReg*>(operands[val_index]);
+}
+
+RVReg* RVInstruction::get_memory_base() const {
+    if (!is_memory_ins() || operands.size() < 3) {
+        return nullptr;
+    }
+    
+    // Load指令：base是基址寄存器(rs1)，位于operands[1]
+    // Store指令：base是基址寄存器(rs1)，位于operands[0]
+    size_t base_index = is_load_ins() ? 1 : 0;
+    return dynamic_cast<RVReg*>(operands[base_index]);
 }
 
 RVInstruction::~RVInstruction() {

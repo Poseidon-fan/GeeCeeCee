@@ -27,6 +27,9 @@ public:
     const std::string &get_name() const { return name; }
     const std::list<RVBasicBlock*> &get_blocks() const { return blocks; }
 
+    // 判断是否为外部函数（blocks为空）
+    bool is_external() const { return blocks.empty(); }
+
     void alloc_stack(ir::Alloca* alloca);
     int get_alloca_inst_offset(ir::Alloca* alloca);
     int get_stack_size() const { return stack_size; }

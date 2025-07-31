@@ -1,5 +1,6 @@
 #pragma once
 
+#include <unordered_map>
 #include "backend/riscv/rv_module.hpp"
 #include "backend/riscv/rv_function.hpp"
 #include "backend/riscv/rv_basic_block.hpp"
@@ -35,6 +36,7 @@ private:
     static void sub_zero_remove(backend::riscv::RVBasicBlock* block);
     static bool ls_conflict(backend::riscv::RVBasicBlock* block, int i, int j, bool check_in_lw, backend::riscv::RVReg* base, long offset);
     static void lsw_to_lsd(backend::riscv::RVBasicBlock* block);
+    static void li_0_to_mv_zero(backend::riscv::RVBasicBlock* block);
     
     static std::unordered_map<backend::riscv::RVReg*, long> re_to_int;
     static void mv_copy(backend::riscv::RVReg* bef, backend::riscv::RVReg* aft);

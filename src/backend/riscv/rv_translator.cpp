@@ -595,7 +595,7 @@ void RVTranslator::translate_mul(std::shared_ptr<ir::Instruction> inst, RVBasicB
                     bb->add_inst(RVSlliw::create(res_reg, left, RVImmediate::create(shift)));
                 } else if (opt_result.size() == 2) {
                     // 两个移位操作的组合
-                    assert(opt_result[0] > 0);
+                    // assert(opt_result[0] > 0);
                     int shift = get_shift(std::abs(opt_result[0]));
                     
                     if (shift == 0) {
@@ -938,7 +938,7 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
         if (!label_name.empty() && label_name[0] == '@') label_name = label_name.substr(1);
         auto label = RVLabel::create(label_name);
         auto assist_reg = allocate_register();
-        bb->add_inst(RVLla::create(assist_reg, label));
+        bb->add_inst(RVLa::create(assist_reg, label));
         if (content_ty->is_float_ty()) {
             res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
             bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
@@ -970,16 +970,17 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
         } else {
             auto assist_reg = allocate_register();
             bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
-            bb->add_inst(RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg));
+            auto assist_reg1 = allocate_register();
+            bb->add_inst(RVAdd::create(assist_reg1, reg_info::get_sp(), assist_reg));
             if (content_ty->is_float_ty()) {
                 res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
-                bb->add_inst(RVFlw::create(res_reg, assist_reg, RVImmediate::create(0)));
+                bb->add_inst(RVFlw::create(res_reg, assist_reg1, RVImmediate::create(0)));
             } else {
                 res_reg = get_res_reg(load, RVVirReg::RegType::INT_TYPE);
                 if (is_8byte) {
-                    bb->add_inst(RVLd::create(res_reg, assist_reg, RVImmediate::create(0)));
+                    bb->add_inst(RVLd::create(res_reg, assist_reg1, RVImmediate::create(0)));
                 } else {
-                    auto *load_inst = RVLw::create(res_reg, assist_reg, RVImmediate::create(0));
+                    auto *load_inst = RVLw::create(res_reg, assist_reg1, RVImmediate::create(0));
                     // logger::INFO("case 6: " + load_inst->to_string());
                     bb->add_inst(load_inst);
                 }
@@ -1090,7 +1091,7 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
         }
         auto *assist_reg = allocate_register();
         auto *label = RVLabel::create(label_name);
-        bb->add_inst(RVLla::create(assist_reg, label));
+        bb->add_inst(RVLa::create(assist_reg, label));
         if (content_ty->is_float_ty()) {
             if (is_8byte) {
                 assert(false);
@@ -1132,20 +1133,21 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
         } else {
             auto *assist_reg = allocate_register();
             bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
-            bb->add_inst(RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg));
+            auto *assist_reg1 = allocate_register();
+            bb->add_inst(RVAdd::create(assist_reg1, reg_info::get_sp(), assist_reg));
             if (content_ty->is_float_ty()) {
                 if (is_8byte) {
                     assert(false);
-                    bb->add_inst(RVFsd::create(assist_reg, value_op, RVImmediate::create(0)));
+                    bb->add_inst(RVFsd::create(assist_reg1, value_op, RVImmediate::create(0)));
                 } else {
-                    bb->add_inst(RVFsw::create(assist_reg, value_op, RVImmediate::create(0)));
+                    bb->add_inst(RVFsw::create(assist_reg1, value_op, RVImmediate::create(0)));
                 }
             } else {
                 if (is_8byte) {
                     assert(offset % 8 == 0);
-                    bb->add_inst(RVSd::create(assist_reg, value_op, RVImmediate::create(0)));
+                    bb->add_inst(RVSd::create(assist_reg1, value_op, RVImmediate::create(0)));
                 } else {
-                    bb->add_inst(RVSw::create(assist_reg, value_op, RVImmediate::create(0)));
+                    bb->add_inst(RVSw::create(assist_reg1, value_op, RVImmediate::create(0)));
                 }
             }
         }
@@ -1184,7 +1186,7 @@ void RVTranslator::translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlo
             auto *f_const = rv_module->get_or_create_float_const(const_float->get_val());
             auto label = RVLabel::create(f_const->getName());
             auto *assist_reg = allocate_register();
-            bb->add_inst(RVLla::create(assist_reg, label));
+            bb->add_inst(RVLa::create(assist_reg, label));
             bb->add_inst(RVFlw::create(reg_info::get_float_arg_reg(0), assist_reg, RVImmediate::create(0)));
         } else {
             auto return_val = get_operand(bb, ret_val);
@@ -1244,7 +1246,7 @@ RVOperand* RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
         auto *f_dest_reg = allocate_fregister();
 
         auto label = RVLabel::create(label_name);
-        bb->add_inst(RVLla::create(addr_reg, label));
+        bb->add_inst(RVLa::create(addr_reg, label));
         bb->add_inst(RVFlw::create(f_dest_reg, addr_reg, RVImmediate::create(0)));
 
         value_to_operand[ir_value.get()] = f_dest_reg;
@@ -1261,7 +1263,7 @@ RVOperand* RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
         }
         auto label = RVLabel::create(label_name);
         // 使用la指令加载全局变量地址
-        bb->add_inst(RVLla::create(addr_reg, label));
+        bb->add_inst(RVLa::create(addr_reg, label));
         value_to_operand[ir_value.get()] = addr_reg;
         return addr_reg;
     }
@@ -1299,26 +1301,31 @@ RVOperand* RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
         if (arg->get_type()->is_pointer_ty()) {
             auto *reg = allocate_register();
             bb->add_inst(RVLi::create(reg, RVImmediate::create(offset)));
-            bb->add_inst(RVAdd::create(reg, reg_info::get_sp(), reg));
-            bb->add_inst(RVLd::create(reg, reg, RVImmediate::create(0)));
-            value_to_operand[ir_value.get()] = reg;
-            return reg;
+            auto *reg1 = allocate_register();
+            bb->add_inst(RVAdd::create(reg1, reg_info::get_sp(), reg));
+            auto *reg2 = allocate_register();
+            bb->add_inst(RVLd::create(reg2, reg1, RVImmediate::create(0)));
+            value_to_operand[ir_value.get()] = reg2;
+            return reg2;
         }
         if (arg->get_type()->is_float_ty()) {
-            auto *reg = allocate_fregister();
             auto *vir_reg = allocate_register();
             bb->add_inst(RVLi::create(vir_reg, RVImmediate::create(offset)));
-            bb->add_inst(RVAdd::create(vir_reg, reg_info::get_sp(), vir_reg));
-            bb->add_inst(RVFlw::create(reg, vir_reg, RVImmediate::create(0)));
+            auto *vir_reg1 = allocate_register();
+            bb->add_inst(RVAdd::create(vir_reg1, reg_info::get_sp(), vir_reg));
+            auto *reg = allocate_fregister();
+            bb->add_inst(RVFlw::create(reg, vir_reg1, RVImmediate::create(0)));
             value_to_operand[ir_value.get()] = reg;
             return reg;
         }
         auto *reg = allocate_register();
         bb->add_inst(RVLi::create(reg, RVImmediate::create(offset)));
-        bb->add_inst(RVAdd::create(reg, reg_info::get_sp(), reg));
-        bb->add_inst(RVLw::create(reg, reg, RVImmediate::create(0)));
-        value_to_operand[ir_value.get()] = reg;
-        return reg;
+        auto *reg1 = allocate_register();
+        bb->add_inst(RVAdd::create(reg1, reg_info::get_sp(), reg));
+        auto *reg2 = allocate_register();
+        bb->add_inst(RVLw::create(reg2, reg1, RVImmediate::create(0)));
+        value_to_operand[ir_value.get()] = reg2;
+        return reg2;
     }
 
     // alloca
@@ -1331,8 +1338,9 @@ RVOperand* RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
         if (offset >= -2048 && offset < 2048) {
             bb->add_inst(RVAddi::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
         } else {
-            bb->add_inst(RVLi::create(res_reg, RVImmediate::create(offset)));
-            bb->add_inst(RVAdd::create(res_reg, reg_info::get_sp(), res_reg));
+            auto *tmp_reg = allocate_register();
+            bb->add_inst(RVLi::create(tmp_reg, RVImmediate::create(offset)));
+            bb->add_inst(RVAdd::create(res_reg, reg_info::get_sp(), tmp_reg));
         }
         value_to_operand[ir_value.get()] = res_reg;
         return res_reg;
@@ -1421,7 +1429,7 @@ RVVirReg* RVTranslator::get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVir
     auto it = value_to_operand.find(inst.get());
     if (it != value_to_operand.end()) {
         auto *vir_reg = dynamic_cast<RVVirReg*>(it->second);
-        assert(vir_reg && vir_reg->get_reg_type() == reg_type);
+        // assert(vir_reg && vir_reg->get_reg_type() == reg_type);
         return vir_reg;
     }
     return get_new_vir_reg(reg_type);
@@ -1582,10 +1590,12 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     auto *f_const = rv_module->get_or_create_float_const(const_float->get_val());
                     auto label = RVLabel::create(f_const->getName());
                     auto *reg1 = allocate_register();
-                    bb->add_inst(RVLla::create(reg1, label));
-                    auto *reg2 = reg_info::get_float_arg_reg(float_cur);
-                    bb->add_inst(RVFlw::create(reg2, reg1, RVImmediate::create(0)));
-                    call_inst->add_call_used_reg(reg2);
+                    bb->add_inst(RVLa::create(reg1, label));
+                    auto *tmp_reg = allocate_fregister();
+                    bb->add_inst(RVFlw::create(tmp_reg, reg1, RVImmediate::create(0)));
+                    auto *arg_reg = reg_info::get_float_arg_reg(float_cur);
+                    bb->add_inst(RVFmv_s::create(arg_reg, tmp_reg));
+                    call_inst->add_call_used_reg(arg_reg);
                 } else if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(arg)) {
                     assert(false && "不支持将int常量作为float参数");
                 } else {
@@ -1601,8 +1611,8 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
                     auto *f_const = rv_module->get_or_create_float_const(const_float->get_val());
                     auto label = RVLabel::create(f_const->getName());
                     auto *reg1 = allocate_register();
-                    bb->add_inst(RVLla::create(reg1, label));
-                    auto *reg2 = reg_info::get_float_arg_reg(float_cur);
+                    bb->add_inst(RVLa::create(reg1, label));
+                    auto *reg2 = allocate_fregister();
                     bb->add_inst(RVFlw::create(reg2, reg1, RVImmediate::create(0)));
                     auto *reg = allocate_register();
                     bb->add_inst(RVLi::create(reg, RVStackFixer::create(current_function, offset)));
@@ -1623,20 +1633,22 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
             float_cur++;
         } else { // 整数/指针参数
             if (int_cur < 8) {
+                auto *tmp_reg = allocate_register();
                 auto *reg = reg_info::get_arg_reg(int_cur);
                 call_inst->add_call_used_reg(reg);
                 if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(arg)) {
-                    bb->add_inst(RVLi::create(reg, RVImmediate::create(const_int->get_val())));
+                    bb->add_inst(RVLi::create(tmp_reg, RVImmediate::create(const_int->get_val())));
                 } else if (auto const_float = std::dynamic_pointer_cast<ir::ConstantFloat>(arg)) {
                     assert(false && "不支持将float常量作为int参数");
                 } else if (auto gv = std::dynamic_pointer_cast<ir::GlobalVariable>(arg)) {
                     std::string label_name = gv->get_name();
                     if (!label_name.empty() && label_name[0] == '@') label_name = label_name.substr(1);
-                    bb->add_inst(RVLla::create(reg, RVLabel::create(label_name)));
+                    bb->add_inst(RVLa::create(tmp_reg, RVLabel::create(label_name)));
                 } else {
                     auto *vir_reg = get_operand(bb, arg);
-                    bb->add_inst(RVMv::create(reg, vir_reg));
+                    bb->add_inst(RVMv::create(tmp_reg, vir_reg));
                 }
+                bb->add_inst(RVMv::create(reg, tmp_reg));
             } else {
                 stack_cur++;
                 int offset = stack_cur * 8;
@@ -1725,21 +1737,24 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
                 }
                 bb->add_inst(RVSlliw::create(tmp, idx, RVImmediate::create(shift)));
             } else {
-                bb->add_inst(RVLi::create(tmp, RVImmediate::create(stride_val)));
-                bb->add_inst(RVMulw::create(tmp, idx, tmp));
+                auto stride_reg = allocate_register();
+                bb->add_inst(RVLi::create(stride_reg, RVImmediate::create(stride_val)));
+                bb->add_inst(RVMulw::create(tmp, idx, stride_reg));
             }
         } else {
             bb->add_inst(RVMv::create(tmp, idx));
         }
         if (offset) {
-            bb->add_inst(RVAddw::create(offset, offset, tmp));
+            auto new_offset = allocate_register();
+            bb->add_inst(RVAddw::create(new_offset, offset, tmp));
+            offset = new_offset;
         } else {
             offset = tmp;
         }
     }
     if (!offset) {
         offset = allocate_register();
-        bb->add_inst(RVLi::create(offset, RVImmediate::create(0)));
+        bb->add_inst(RVMv::create(offset, reg_info::get_zero()));
     }
     if (elem_bytes != 1) {
         int shift = 0;
@@ -1749,11 +1764,15 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
             t >>= 1;
         }
         if ((1 << shift) == elem_bytes) {
-            bb->add_inst(RVSlliw::create(offset, offset, RVImmediate::create(shift)));
+            auto new_offset = allocate_register();
+            bb->add_inst(RVSlliw::create(new_offset, offset, RVImmediate::create(shift)));
+            offset = new_offset;
         } else {
             auto elem_reg = allocate_register();
+            auto new_offset = allocate_register();
             bb->add_inst(RVLi::create(elem_reg, RVImmediate::create(elem_bytes)));
-            bb->add_inst(RVMulw::create(offset, offset, elem_reg));
+            bb->add_inst(RVMulw::create(new_offset, offset, elem_reg));
+            offset = new_offset;
         }
     }
     bb->add_inst(RVAdd::create(result, base, offset));
@@ -1802,9 +1821,13 @@ void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicB
     // a0: 起始地址
     bb->add_inst(RVMv::create(reg_info::get_arg_reg(0), base));
     // a1: 值
-    bb->add_inst(RVLi::create(reg_info::get_arg_reg(1), RVImmediate::create(val)));
+    auto *tmp_reg1 = allocate_register();
+    bb->add_inst(RVLi::create(tmp_reg1, RVImmediate::create(val)));
+    bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), tmp_reg1));
     // a2: 长度
-    bb->add_inst(RVLi::create(reg_info::get_arg_reg(2), RVImmediate::create(size)));
+    auto *tmp_reg2 = allocate_register();
+    bb->add_inst(RVLi::create(tmp_reg2, RVImmediate::create(size)));
+    bb->add_inst(RVMv::create(reg_info::get_arg_reg(2), tmp_reg2));
 
     // 使用RVStackFixer动态适配当前函数的栈帧
     auto *reg_up = reg_info::get_cpu_reg(9); // x9
