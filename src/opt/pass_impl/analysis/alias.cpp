@@ -14,9 +14,9 @@
 #include "ir/mod.hpp"
 #include "ir/type.hpp"
 #include "ir/value.hpp"
+#include "log.hpp"
 #include "opt/opt_util.hpp"
 #include "opt/pass.hpp"
-
 namespace opt::pass {
 
 struct InheritEdge {
@@ -203,6 +203,7 @@ static bool type_include(std::shared_ptr<ir::Type> t1, std::shared_ptr<ir::Type>
         const auto next = t2->is_array_ty() ? array_type->get_element_type() : array_type->scalar_type();
         return type_include(next, t2);
     }
+    logger::WARN("[AliasAnalyzation::type_include] got type ", t1, ", maybe forget to run PtrAllocaReduction");
     return false;
 }
 
