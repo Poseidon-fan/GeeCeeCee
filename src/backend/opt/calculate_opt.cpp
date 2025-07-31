@@ -135,7 +135,6 @@ void CalculateOpt::addi_ls_to_ls_offset(backend::riscv::RVBasicBlock* block) {
                 // 直接在循环中删除指令
                 (*iter)->delete_graph_uses();
                 iter = instructions.erase(iter);
-                delete current_instr;
             } else {
                 ++iter;
             }
@@ -231,7 +230,7 @@ void CalculateOpt::add_zero_to_mv(backend::riscv::RVBasicBlock* block) {
                     auto* mv_inst = backend::riscv::RVMv::create(rd, rs1);
                     mv_inst->update_graph_uses();
                     // 清理旧指令的图使用关系
-                    inst->delete_graph_uses();
+                    (*it)->delete_graph_uses();
                     // 插入新指令
                     instructions.insert(it, mv_inst);
                     // 删除旧指令
@@ -247,7 +246,7 @@ void CalculateOpt::add_zero_to_mv(backend::riscv::RVBasicBlock* block) {
                     auto* mv_inst = backend::riscv::RVMv::create(rd, rs2);
                     mv_inst->update_graph_uses();
                     // 清理旧指令的图使用关系
-                    inst->delete_graph_uses();
+                    (*it)->delete_graph_uses();
                     // 插入新指令
                     instructions.insert(it, mv_inst);
                     // 删除旧指令
@@ -341,7 +340,7 @@ void CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock* block)
                     // logger::INFO(instr->to_string());
                     
                     // 删除重复的Li指令
-                    instr->delete_graph_uses();
+                    (*it)->delete_graph_uses();
                     it = instructions.erase(it);
                     continue;  // 跳过++it，因为erase已经更新了迭代器
                  } else {
@@ -530,7 +529,7 @@ void CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock* bloc
 
                 // 删除重复的La指令
                 // logger::INFO("deleted instr: ", instr->to_string());
-                instr->delete_graph_uses();
+                (*it)->delete_graph_uses();
                 it = instructions.erase(it);
                 continue; // 跳过++it，因为erase已经更新了迭代器
             } else {
@@ -617,7 +616,7 @@ void CalculateOpt::li_0_to_mv_zero(backend::riscv::RVBasicBlock* block) {
                     auto* mv_inst = backend::riscv::RVMv::create(rd, backend::riscv::reg_info::get_zero());
                     mv_inst->update_graph_uses();
                     // 清理旧指令的图使用关系
-                    inst->delete_graph_uses();
+                    (*it)->delete_graph_uses();
                     // 插入新指令
                     instructions.insert(it, mv_inst);
                     // 删除旧指令
