@@ -1,11 +1,21 @@
+#include <stack>
+#include <unordered_set>
+
 #include "opt/pass.hpp"
 
 namespace opt::pass {
+static bool has_cycle_dfs(std::shared_ptr<ir::Function> func,
+                          std::unordered_set<std::shared_ptr<ir::Function>> &visited,
+                          std::unordered_set<std::shared_ptr<ir::Function>> &rec_stack);
+
 void CallGraphAnalyzation::run(ir::Module *module) {
     module->for_each_func([](auto &func) {
         func->opt_info.callees.clear();
         func->opt_info.callers.clear();
+        func->opt_info.is_recursive = false;
     });
+
+    // build call graph
     module->for_each_func([](auto &caller) {
         caller->for_each_block([&](auto &block) {
             block->for_each_instruction([&](auto &inst) {
@@ -13,10 +23,52 @@ void CallGraphAnalyzation::run(ir::Module *module) {
                     auto callee = std::dynamic_pointer_cast<ir::Call>(inst)->get_function();
                     callee->opt_info.callers.insert(caller);
                     caller->opt_info.callees.insert(callee);
-                    if (caller == callee) caller->opt_info.is_recursive = true;
                 }
             });
         });
     });
+
+    // detect indirect recursion (cycle detection)
+    std::unordered_set<std::shared_ptr<ir::Function>> visited;
+    module->for_each_func([&](auto &func) {
+        if (visited.find(func) == visited.end()) {
+            std::unordered_set<std::shared_ptr<ir::Function>> rec_stack;
+            has_cycle_dfs(func, visited, rec_stack);
+        }
+    });
+}
+
+static bool has_cycle_dfs(std::shared_ptr<ir::Function> func,
+                          std::unordered_set<std::shared_ptr<ir::Function>> &visited,
+                          std::unordered_set<std::shared_ptr<ir::Function>> &rec_stack) {
+    visited.insert(func);
+    rec_stack.insert(func);
+
+    for (const auto &callee : func->opt_info.callees) {
+        if (visited.find(callee) == visited.end()) {
+            if (has_cycle_dfs(callee, visited, rec_stack)) {
+                return true;
+            }
+        } else if (rec_stack.find(callee) != rec_stack.end()) {
+            // find cycle, mark all functions in the cycle as recursive
+            std::stack<std::shared_ptr<ir::Function>> cycle_stack;
+            cycle_stack.push(callee);
+            while (!cycle_stack.empty()) {
+                auto current = cycle_stack.top();
+                cycle_stack.pop();
+                current->opt_info.is_recursive = true;
+
+                for (const auto &caller : current->opt_info.callers) {
+                    if (rec_stack.find(caller) != rec_stack.end() && !caller->opt_info.is_recursive) {
+                        cycle_stack.push(caller);
+                    }
+                }
+            }
+            return true;
+        }
+    }
+
+    rec_stack.erase(func);
+    return false;
 }
 }  // namespace opt::pass
