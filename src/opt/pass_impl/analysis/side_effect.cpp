@@ -26,7 +26,8 @@ static bool process(std::shared_ptr<ir::Function> func) {
     if (ir::Function::is_lib(func)) return func->opt_info.has_side_effect = true;
     visited.insert(func);
 
-    for (const auto &callee : func->opt_info.callees) {
+    for (const auto &weak_callee : func->opt_info.callees) {
+        auto callee = weak_callee.lock();
         if (callee == func) continue;
         if (visited.count(callee)) {
             if (callee->opt_info.has_side_effect) func->opt_info.has_side_effect = true;

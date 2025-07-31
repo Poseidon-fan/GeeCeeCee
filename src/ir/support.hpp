@@ -6,10 +6,33 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 #include <variant>
 #include <vector>
+
+namespace std {
+template <typename T>
+struct hash<weak_ptr<T>> {
+    size_t operator()(const weak_ptr<T> &wp) const {
+        auto sp = wp.lock();
+        return sp ? hash<shared_ptr<T>>{}(sp) : 0;
+    }
+};
+
+template <typename T>
+struct less<weak_ptr<T>> {
+    bool operator()(const weak_ptr<T> &lhs, const weak_ptr<T> &rhs) const {
+        auto lhs_sp = lhs.lock();
+        auto rhs_sp = rhs.lock();
+        if (!lhs_sp && !rhs_sp) return false;
+        if (!lhs_sp) return true;
+        if (!rhs_sp) return false;
+        return lhs_sp < rhs_sp;
+    }
+};
+}  // namespace std
 
 namespace ir {
 class Value;
@@ -179,9 +202,9 @@ struct FunctionOptInfo {
     // marked by SideEffectAnalyzation
     bool has_side_effect = true;
     // the functions that this function calls
-    std::unordered_set<std::shared_ptr<ir::Function>> callees{};
+    std::set<std::weak_ptr<ir::Function>> callees{};
     // the functions that call this function
-    std::unordered_set<std::shared_ptr<ir::Function>> callers{};
+    std::set<std::weak_ptr<ir::Function>> callers{};
     // marked by CallGraphAnalysis
     bool is_recursive = false;
     // loop forest contains all top-level loops

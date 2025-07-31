@@ -50,7 +50,8 @@ static void inline_one_function(std::shared_ptr<ir::Function> callee) {
     std::vector<std::shared_ptr<ir::Call>> call_sites;
     // collect call sites
     if (!callee->opt_info.callers.empty()) {
-        for (const auto &caller : callee->opt_info.callers) {
+        for (const auto &weak_caller : callee->opt_info.callers) {
+            auto caller = weak_caller.lock();
             caller->for_each_block([&](auto &block) {
                 block->for_each_instruction([&](auto &inst) {
                     if (inst->is_type(ir::Instruction::InstructionType::CALL)) {
@@ -68,7 +69,8 @@ static void inline_one_function(std::shared_ptr<ir::Function> callee) {
         substitute_call(call);
     }
 
-    for (const auto &caller : callee->opt_info.callers) {
+    for (const auto &weak_caller : callee->opt_info.callers) {
+        auto caller = weak_caller.lock();
         caller->opt_info.callees.erase(callee);
         caller->opt_info.callees.insert(callee->opt_info.callees.begin(), callee->opt_info.callees.end());
     }

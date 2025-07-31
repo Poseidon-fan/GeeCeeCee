@@ -44,7 +44,8 @@ static bool has_cycle_dfs(std::shared_ptr<ir::Function> func,
     visited.insert(func);
     rec_stack.insert(func);
 
-    for (const auto &callee : func->opt_info.callees) {
+    for (const auto &weak_callee : func->opt_info.callees) {
+        auto callee = weak_callee.lock();
         if (visited.find(callee) == visited.end()) {
             if (has_cycle_dfs(callee, visited, rec_stack)) {
                 return true;
@@ -58,7 +59,8 @@ static bool has_cycle_dfs(std::shared_ptr<ir::Function> func,
                 cycle_stack.pop();
                 current->opt_info.is_recursive = true;
 
-                for (const auto &caller : current->opt_info.callers) {
+                for (const auto &weak_caller : current->opt_info.callers) {
+                    auto caller = weak_caller.lock();
                     if (rec_stack.find(caller) != rec_stack.end() && !caller->opt_info.is_recursive) {
                         cycle_stack.push(caller);
                     }
