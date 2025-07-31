@@ -77,15 +77,6 @@ ir::BasicBlockNode remove_basic_block(const std::shared_ptr<ir::BasicBlock> &bas
 }
 
 void remove_function(ir::Module *module, const std::shared_ptr<ir::Function> &function) {
-    auto blocks_copy = function->get_basic_blocks_ref();
-    for (const auto &block : blocks_copy) {
-        remove_basic_block(block);
-    }
-    auto arguments_copy = function->get_arguments_ref();
-    for (const auto &argument : arguments_copy) {
-        remove_value(argument);
-    }
-
     // remove function from module
     auto &functions = module->get_functions_ref();
     functions.erase(std::remove(functions.begin(), functions.end(), function), functions.end());
