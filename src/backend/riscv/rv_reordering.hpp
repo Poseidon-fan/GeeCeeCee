@@ -31,8 +31,7 @@ private:
     
     // 检查指令是否包含固定的物理寄存器
     bool has_fix_phy_reg(RVInstruction* inst);
-    
-    // 计算需要重排序的指令数量
+
     int need_reorder(const std::unordered_set<RVReg*>& live_out, 
                      RVBasicBlock::InstIterator inst_iter,
                      const RVBasicBlock::InstList& instructions);

@@ -2,15 +2,22 @@
 #define GEECEECEE_RV_INSTRUCTION_HPP
 
 #pragma once
+#include <list>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include "rv_basic_block.hpp"
 #include "rv_operand.hpp"
 
 namespace backend::riscv {
 
 class RVInstruction;
+class RVBasicBlock;
+
+// 前向声明指令列表类型（这些类型在rv_basic_block.hpp中定义）
+// using InstList = std::list<RVInstruction*>;
+// using InstIterator = InstList::iterator;
 
 /* --- 指令枚举，与字符串映射 --- */
 enum class RVInstType {
@@ -124,6 +131,19 @@ public:
     // 图使用关系管理
     void delete_graph_uses();  // 取消对所有操作数的使用关系
     void update_graph_uses();  // 建立对所有操作数的使用关系
+
+    // 指令在基本块中的位置管理
+    void set_inst_iterator(RVBasicBlock::InstIterator it) { inst_iterator = it; }
+    RVBasicBlock::InstIterator get_inst_iterator() const { return inst_iterator; }
+    void clear_inst_iterator() { inst_iterator = RVBasicBlock::InstIterator(); }
+    
+    // 获取指令所属的基本块
+    RVBasicBlock* get_parent_block() const;
+    void set_parent_block(RVBasicBlock* block) { parent_block = block; }
+    
+    // 在指令自身位置前后插入新指令
+    RVBasicBlock::InstIterator insert_inst_before_self(RVInstruction* new_inst);
+    RVBasicBlock::InstIterator insert_inst_after_self(RVInstruction* new_inst);
 
     // 判断该指令是否为 64 位整数操作
     bool is_64_ins() const {
@@ -314,9 +334,11 @@ public:
     }
 
 protected:
-    RVInstruction(RVInstType t, std::vector<RVOperand*> ops) : type(t), operands(std::move(ops)) {}
+    RVInstruction(RVInstType t, std::vector<RVOperand*> ops) : type(t), operands(std::move(ops)), parent_block(nullptr) {}
     RVInstType type;
     std::vector<RVOperand*> operands;
+    RVBasicBlock::InstIterator inst_iterator;  // 指向该指令在指令列表中的位置
+    RVBasicBlock* parent_block; // 指向该指令所属的基本块
 };
 
 /* --- 带 create 的具体指令模板 --- */

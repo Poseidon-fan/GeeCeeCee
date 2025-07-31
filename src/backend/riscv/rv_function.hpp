@@ -5,11 +5,15 @@
 #include <list>
 #include <memory>
 #include <string>
+#include <unordered_set>
+#include <unordered_map>
 
 #include "ir/instruction.hpp"
 #include "ir/value.hpp"
 #include "rv_basic_block.hpp"
 #include "rv_reg_info.hpp"
+#include "rv_instruction.hpp"
+#include "rv_operand.hpp"
 
 namespace backend::riscv {
 
