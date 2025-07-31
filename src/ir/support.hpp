@@ -56,6 +56,7 @@ public:
     bool append_attr(std::shared_ptr<ir::Value> p, const std::vector<uint32_t> &new_attrs);
     bool append_attr(std::shared_ptr<ir::Value> p, uint32_t new_attr);
     void clear();
+    const std::unordered_map<std::shared_ptr<ir::Value>, std::vector<uint32_t>> &get_pointer_attrs() const;
 };
 }  // namespace ir::opt_support
 

@@ -76,6 +76,10 @@ void AliasInfo::clear() {
     pointer_attrs.clear();
 }
 
+const std::unordered_map<std::shared_ptr<ir::Value>, std::vector<uint32_t>> &AliasInfo::get_pointer_attrs() const {
+    return pointer_attrs;
+}
+
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {

@@ -5,10 +5,12 @@
 #include <iostream>
 #include <iterator>
 #include <memory>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
 #include "ir/mod.hpp"
+#include "ir/type.hpp"
 #include "opt/opt_util.hpp"
 #include "opt/pass.hpp"
 
@@ -45,6 +47,7 @@ static std::unordered_set<uint32_t> stack_group;
 static std::unordered_set<InheritEdge, EdgeHasher> inherit_graph;
 
 static void analyze_func(std::shared_ptr<ir::Function> func);
+static bool type_include(std::shared_ptr<ir::Type> t1, std::shared_ptr<ir::Type> t2);
 
 void AliasAnalyzation::run(ir::Module *module) {
     alias_info = &module->opt_info.alias_info;
@@ -137,13 +140,34 @@ static void analyze_func(std::shared_ptr<ir::Function> func) {
         }
     }
 
-    // TODO TBAA
+    // TBAA
+    std::unordered_map<std::shared_ptr<ir::PointerType>, uint32_t> types;
+    for (const auto &[val, attrs] : alias_info->get_pointer_attrs()) {
+        auto type = val->get_type();
+        types.emplace(std::dynamic_pointer_cast<ir::PointerType>(type), alloca_id++);
+    }
+
+    const auto byte_t = ir::IntegerType::get(8);
+    for (auto i = types.cbegin(); i != types.cend(); i++) {
+        const auto t1 = i->first->get_reference_type();
+        if (t1 == byte_t) continue;
+        for (auto j = std::next(i); j != types.cend(); j++) {
+            const auto t2 = j->first->get_reference_type();
+            if (t2 == byte_t) continue;
+            if (type_include(t1, t2) || type_include(t2, t1)) alias_info->add_pair(i->second, j->second);
+        }
+    }
+    for (const auto &[val, attrs] : alias_info->get_pointer_attrs()) {
+        const auto attr = types[std::dynamic_pointer_cast<ir::PointerType>(val->get_type())];
+        alias_info->append_attr(val, attr);
+    }
+
     // TODO geps
 
     alias_info->add_distinct_group(global_group);
     alias_info->add_distinct_group(stack_group);
 
-    // spred
+    // spread
     while (true) {
         bool modified = false;
         for (const auto &edge : inherit_graph) {
@@ -162,5 +186,16 @@ static void analyze_func(std::shared_ptr<ir::Function> func) {
         }
         if (!modified) break;
     }
+}
+
+static bool type_include(std::shared_ptr<ir::Type> t1, std::shared_ptr<ir::Type> t2) {
+    if (t1 == t2) return true;
+    if (t1->is_integer_ty() || t1->is_float_ty()) return false;
+    if (t1->is_array_ty()) {
+        const auto array_type = std::dynamic_pointer_cast<ir::ArrayType>(t1);
+        const auto next = t2->is_array_ty() ? array_type->get_element_type() : array_type->scalar_type();
+        return type_include(next, t2);
+    }
+    __builtin_unreachable();
 }
 }  // namespace opt::pass

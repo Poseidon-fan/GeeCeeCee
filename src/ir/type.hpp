@@ -125,6 +125,10 @@ public:
         }
         return {size};
     }
+    [[nodiscard]] std::shared_ptr<Type> scalar_type() const {
+        if (auto arr_type = std::dynamic_pointer_cast<ArrayType>(element_type)) return arr_type->scalar_type();
+        return element_type;
+    }
 
 private:
     std::shared_ptr<Type> element_type;
