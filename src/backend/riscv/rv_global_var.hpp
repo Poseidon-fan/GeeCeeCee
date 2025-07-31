@@ -10,7 +10,7 @@ namespace backend::riscv {
 
 class RVGlobalVar {
 public:
-    std::string printAsm() const;
+    std::string to_string() const;
     bool is_zero_initialized() const;
 
     // 构造函数和析构函数公开

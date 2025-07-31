@@ -6,6 +6,7 @@
 #include <iostream>
 #include <sstream>
 
+#include "backend/opt/calculate_opt.hpp"
 #include "backend/riscv/rv_peephole.hpp"
 #include "backend/riscv/rv_reg_allocator.hpp"
 #include "backend/riscv/rv_reordering.hpp"
@@ -112,10 +113,10 @@ inline int run(const Config &config) {
     //     // asm_after_translate_file.close();
     //     // logger::INFO("Assembly output(after translate) written to ", config.asm_after_translate_path());
 
-    //     // logger::INFO("Starting reordering...");
-    //     // backend::riscv::ReOrdering reordering(rv_module);
-    //     // reordering.run();
-    //     // logger::INFO("Reordering completed...");
+    //     logger::INFO("Starting reordering...");
+    //     backend::riscv::ReOrdering reordering(rv_module);
+    //     reordering.run();
+    //     logger::INFO("Reordering completed...");
 
     //     // logger::INFO("Generating assembly output(after reorder)...");
     //     // std::ofstream asm_after_reorder_file(config.asm_after_reorder_path());
@@ -123,10 +124,14 @@ inline int run(const Config &config) {
     //     // asm_after_reorder_file.close();
     //     // logger::INFO("Assembly output(after reorder) written to ", config.asm_after_reorder_path());
 
-    //     // logger::INFO("Starting data flow peephole...");
-    //     // backend::riscv::PeepHole peephole(rv_module);
-    //     // peephole.data_flow_run();
-    //     // logger::INFO("Data flow peephole completed...");
+    //     logger::INFO("Starting data flow peephole...");
+    //     backend::riscv::PeepHole peephole(rv_module);
+    //     peephole.data_flow_run();
+    //     logger::INFO("Data flow peephole completed...");
+
+    //     logger::INFO("Starting calculate opt...");
+    //     backend::opt::CalculateOpt::run_before_ra(rv_module);
+    //     logger::INFO("Calculate opt completed...");
 
     //     // logger::INFO("Generating assembly output(not allocated)...");
     //     // std::ofstream asm_not_allocated_file(config.asm_not_allocated_path());
@@ -139,9 +144,9 @@ inline int run(const Config &config) {
     //     allocator.allocate(*rv_module);
     //     logger::INFO("Register allocation completed");
 
-    //     // logger::INFO("Starting final peephole...");
-    //     // peephole.run();
-    //     // logger::INFO("Final peephole completed...");
+    //     logger::INFO("Starting final peephole...");
+    //     peephole.run();
+    //     logger::INFO("Final peephole completed...");
 
     //     // Generate and write assembly output
     //     logger::INFO("Generating assembly output...");
