@@ -7,6 +7,7 @@
 #include <unordered_map>
 
 #include "type.hpp"
+#include "util.hpp"
 #include "value.hpp"
 // implementation for `create` method
 namespace ir {

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "type.hpp"
+#include "util.hpp"
 #include "value.hpp"
 namespace ir {
 class Ret : public Instruction {
