@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <iostream>
 #include <iterator>
 #include <memory>
@@ -9,8 +10,10 @@
 #include <unordered_set>
 #include <vector>
 
+#include "ir/instruction.hpp"
 #include "ir/mod.hpp"
 #include "ir/type.hpp"
+#include "ir/value.hpp"
 #include "opt/opt_util.hpp"
 #include "opt/pass.hpp"
 
@@ -48,6 +51,7 @@ static std::unordered_set<InheritEdge, EdgeHasher> inherit_graph;
 
 static void analyze_func(std::shared_ptr<ir::Function> func);
 static bool type_include(std::shared_ptr<ir::Type> t1, std::shared_ptr<ir::Type> t2);
+static void divide_gep(const std::vector<std::shared_ptr<ir::Getelementptr>> &gep_list, uint32_t idx);
 
 void AliasAnalyzation::run(ir::Module *module) {
     alias_info = &module->opt_info.alias_info;
@@ -162,7 +166,10 @@ static void analyze_func(std::shared_ptr<ir::Function> func) {
         alias_info->append_attr(val, attr);
     }
 
-    // TODO geps
+    // dive into geps
+    std::unordered_map<std::shared_ptr<ir::Value>, std::vector<std::shared_ptr<ir::Getelementptr>>> clusters;
+    for (auto &gep : geps) clusters[gep->base_ptr()].push_back(gep);
+    for (auto &[base, gep_list] : clusters) divide_gep(gep_list, 0);
 
     alias_info->add_distinct_group(global_group);
     alias_info->add_distinct_group(stack_group);
@@ -197,5 +204,28 @@ static bool type_include(std::shared_ptr<ir::Type> t1, std::shared_ptr<ir::Type>
         return type_include(next, t2);
     }
     __builtin_unreachable();
+}
+
+static void divide_gep(const std::vector<std::shared_ptr<ir::Getelementptr>> &gep_list, uint32_t idx) {
+    if (gep_list.size() <= 1) return;
+
+    std::unordered_map<std::shared_ptr<ir::Constant>, std::vector<std::shared_ptr<ir::Getelementptr>>> clusters;
+    for (const auto &gep : gep_list) {
+        if (gep->get_indexes().size() <= idx) continue;
+        auto index = gep->get_indexes()[idx];
+        if (auto constant = std::dynamic_pointer_cast<ir::Constant>(index)) clusters[constant].push_back(gep);
+    }
+    if (clusters.empty()) return;
+
+    if (clusters.size() >= 2) {
+        std::unordered_set<uint32_t> distinct_group;
+        for (auto &[base, geps] : clusters) {
+            auto new_id = alloca_id++;
+            distinct_group.insert(new_id);
+            for (auto &gep : geps) alias_info->append_attr(gep, new_id);
+            divide_gep(geps, idx + 1);
+        }
+    } else
+        divide_gep(gep_list, idx + 1);
 }
 }  // namespace opt::pass
