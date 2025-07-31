@@ -203,7 +203,7 @@ static bool type_include(std::shared_ptr<ir::Type> t1, std::shared_ptr<ir::Type>
         const auto next = t2->is_array_ty() ? array_type->get_element_type() : array_type->scalar_type();
         return type_include(next, t2);
     }
-    __builtin_unreachable();
+    return false;
 }
 
 static void divide_gep(const std::vector<std::shared_ptr<ir::Getelementptr>> &gep_list, uint32_t idx) {

@@ -39,7 +39,7 @@ static ir::opt_support::IndVarInfo::CondType get_cond_type(std::shared_ptr<ir::I
 static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
     loop->ind_vars.clear();
     if (loop->header->opt_info.predecessors.size() != 2 || loop->latches.size() != 1 || loop->exits.size() != 1) {
-        logger::WARN("[InductionVariableAnalyzation::analyze_ind_var] loop  in expected form, analysis skipped");
+        logger::WARN("[InductionVariableAnalyzation::analyze_ind_var] loop not in expected form, analysis skipped");
         return;
     }
     auto latch = loop->latch();
