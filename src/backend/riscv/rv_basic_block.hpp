@@ -6,12 +6,12 @@
 #include <unordered_set>
 #include <list>
 
-#include "rv_instruction.hpp"
 #include "rv_operand.hpp"
 
 namespace backend::riscv {
 
 class RVFunction;  // Forward declaration
+class RVInstruction;  // Forward declaration
 
 // 活跃信息结构体
 struct BlockLiveInfo {
@@ -24,6 +24,8 @@ struct BlockLiveInfo {
 class RVBasicBlock {
 public:
     using Ptr = RVBasicBlock*;
+    
+    // 指令列表类型定义
     using InstList = std::list<RVInstruction*>;
     using InstIterator = InstList::iterator;
     using InstConstIterator = InstList::const_iterator;
@@ -36,8 +38,17 @@ public:
     InstList& get_insts() { return instructions; }
     const InstList& get_insts() const { return instructions; }
     void delete_all_insts();
-    void delete_all_operands();
-    void delete_all_virtual_registers();
+    
+    // 指令列表操作，维护迭代器引用
+    InstIterator insert_inst(InstIterator pos, RVInstruction* inst);
+    InstIterator remove_inst(InstIterator pos);
+    void move_inst(InstIterator from, InstIterator to);
+    
+    // 获取指令在列表中的位置
+    InstIterator get_inst_position(RVInstruction* inst);
+    
+    // 检查指令是否属于这个基本块
+    bool contains_inst(RVInstruction* inst);
 
     // 前驱和后继块相关方法
     void add_pred(RVBasicBlock* block);

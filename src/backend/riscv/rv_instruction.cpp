@@ -2,7 +2,9 @@
 
 #include <sstream>
 
+#include "rv_basic_block.hpp"
 #include "rv_operand.hpp"
+#include "log.hpp"
 
 namespace backend::riscv {
 
@@ -427,6 +429,41 @@ void RVInstruction::update_graph_uses() {
     }
 }
 
+RVBasicBlock* RVInstruction::get_parent_block() const {
+    return parent_block;
+}
+
+RVBasicBlock::InstIterator RVInstruction::insert_inst_before_self(RVInstruction* new_inst) {
+    // 使用基本块的insert_inst方法在当前指令位置插入新指令
+    return parent_block->insert_inst(inst_iterator, new_inst);
+}
+
+RVBasicBlock::InstIterator RVInstruction::insert_inst_after_self(RVInstruction* new_inst) {
+    // 安全检查：确保父基本块存在
+    if (!parent_block) {
+        logger::INFO("111");
+        // 如果父基本块为空，返回无效迭代器
+        return RVBasicBlock::InstIterator();
+    }
+    
+    // 安全检查：确保当前指令的迭代器有效
+    if (inst_iterator == RVBasicBlock::InstIterator()) {
+        logger::INFO("222");
+        // 如果迭代器无效，尝试在基本块末尾插入
+        return parent_block->insert_inst(parent_block->get_insts().end(), new_inst);
+    }
+    
+    // 安全检查：确保迭代器指向的指令确实是当前指令
+    if (inst_iterator != parent_block->get_insts().end() && *inst_iterator != this) {
+        logger::INFO("333");
+        // 如果迭代器无效，尝试在基本块末尾插入
+        return parent_block->insert_inst(parent_block->get_insts().end(), new_inst);
+    }
+    
+    // 使用基本块的insert_inst方法在下一个位置插入新指令
+    return parent_block->insert_inst(std::next(inst_iterator), new_inst);
+}
+
 RVReg* RVInstruction::get_memory_val() const {
     if (!is_memory_ins() || operands.size() < 3) {
         return nullptr;
@@ -450,12 +487,13 @@ RVReg* RVInstruction::get_memory_base() const {
 }
 
 RVInstruction::~RVInstruction() {
-    for (auto &op : operands) {
-        if (op) {
-            // op->remove_use(this);
-            delete op;
-        }
-    }
+    // 清理迭代器引用
+    clear_inst_iterator();
+    
+    // 清理父基本块引用
+    parent_block = nullptr;
+    
+    this->delete_graph_uses();
     operands.clear();
 }
 

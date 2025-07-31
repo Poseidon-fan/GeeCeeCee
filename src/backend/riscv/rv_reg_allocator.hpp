@@ -71,12 +71,6 @@ private:
     void enable_moves(const OperandSet &nodes);
     std::vector<RVPhyReg*> get_call_defs() const;
 
-    // 指令插入辅助函数
-    void insert_instruction_before(RVInstruction *target,
-                                   RVInstruction *new_inst);
-    void insert_instruction_after(RVInstruction *target,
-                                  RVInstruction *new_inst);
-
     OperandSet simplify_worklist, freeze_worklist, spill_worklist;
     OperandSet spilled_nodes, coalesced_nodes, colored_nodes;
     std::stack<RVReg*> select_stack;
@@ -103,6 +97,9 @@ private:
 
     // 活跃信息映射
     std::unordered_map<RVBasicBlock*, BlockLiveInfo*> live_info_map;
+    
+    // 当前处理的函数
+    RVFunction* current_function = nullptr;
     // ... 其它辅助成员 ...
 };
 
