@@ -401,6 +401,12 @@ inline std::shared_ptr<Constant> get_zero(const std::shared_ptr<Type> &type) {
     __builtin_unreachable();
 }
 
+class Placeholder : public Value {
+public:
+    Placeholder(const std::shared_ptr<Type> &type, std::string name) : Value(type, name) {}
+    std::string to_string() const override { return "placeholder " + name + " : " + type->to_string(); }
+};
+
 }  // namespace ir
 
 namespace ir {

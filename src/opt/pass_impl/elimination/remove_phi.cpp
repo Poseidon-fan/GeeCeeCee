@@ -88,18 +88,21 @@ void remove_parallel_copy(std::shared_ptr<ir::Function> function) {
                 for (int i = 0; i < values.size(); i++) {
                     const auto &phi = phis[i];
                     if (contains(values, phi)) {
-                        continue;
+                        if (phi == values[i]) {
+                            phi_copy->remove(phi, values[i]);
+                        }
                     }
                     auto move = ir::Move::create(basic_block, values[i], phi, "");
                     moves.push_back(move);
                     phi_copy->remove(phi, values[i]);
                 }
                 if (!phi_copy->get_phis().empty()) {
-                    auto phi = phi_copy->get_phis().front();
-                    auto value = ir::get_zero(phi->get_type());
-                    auto move = ir::Move::create(basic_block, value, phi, "");
+                    auto value = phi_copy->get_values().front();
+                    auto place_holder =
+                        std::make_shared<ir::Placeholder>(value->get_type(), "place_holder_" + gen_local_var_name());
+                    auto move = ir::Move::create(basic_block, value, place_holder, "");
                     moves.push_back(move);
-                    phi_copy->change_value(0, value);
+                    phi_copy->change_value(0, place_holder);
                 }
             }
             last = std::dynamic_pointer_cast<ir::Instruction>(*std::prev(last->node));
