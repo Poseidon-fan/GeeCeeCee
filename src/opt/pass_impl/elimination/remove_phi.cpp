@@ -58,6 +58,7 @@ void insert_parallel_copy(std::shared_ptr<ir::BasicBlock> &predecessor, std::sha
     auto new_basic_block = std::make_shared<ir::BasicBlock>(successor->get_parent_func().lock(), gen_block_name());
     phi_copy->set_parent_block(new_basic_block);
     new_basic_block->add_instructions({phi_copy, ir::Br::create(new_basic_block, successor, gen_local_var_name())});
+    new_basic_block->get_parent_func().lock()->add_basic_blocks({new_basic_block});
 
     // update br
     auto br = std::dynamic_pointer_cast<ir::Br>(predecessor->tail_instruction());
