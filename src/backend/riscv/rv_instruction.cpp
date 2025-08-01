@@ -464,6 +464,66 @@ RVBasicBlock::InstIterator RVInstruction::insert_inst_after_self(RVInstruction* 
     return parent_block->insert_inst(std::next(inst_iterator), new_inst);
 }
 
+RVBasicBlock::InstIterator RVInstruction::delete_self() {
+    // // 安全检查：确保父基本块存在
+    // if (!parent_block) {
+    //     logger::INFO("delete_self: parent_block is null");
+    //     return;
+    // }
+    
+    // // 安全检查：确保当前指令的迭代器有效
+    // if (inst_iterator == RVBasicBlock::InstIterator()) {
+    //     logger::INFO("delete_self: inst_iterator is invalid");
+    //     return;
+    // }
+    
+    // // 安全检查：确保迭代器指向的指令确实是当前指令
+    // if (inst_iterator != parent_block->get_insts().end() && *inst_iterator != this) {
+    //     logger::INFO("delete_self: inst_iterator does not point to this instruction");
+    //     return;
+    // }
+    
+    // 从父基本块中移除指令（remove_inst 会自动删除指令并清理相关状态）
+    return parent_block->remove_inst(inst_iterator);
+    
+    // 注意：remove_inst 方法已经会删除指令并清理相关状态，
+    // 所以这里不需要再次调用 delete this
+}
+
+RVBasicBlock::InstIterator RVInstruction::replace_self(RVInstruction* new_inst) {
+    // // 安全检查：确保新指令不为空
+    // if (!new_inst) {
+    //     logger::INFO("replace_self: new_inst is null");
+    //     return RVBasicBlock::InstIterator();
+    // }
+    
+    // // 安全检查：确保父基本块存在
+    // if (!parent_block) {
+    //     logger::INFO("replace_self: parent_block is null");
+    //     return RVBasicBlock::InstIterator();
+    // }
+    
+    // // 安全检查：确保当前指令的迭代器有效
+    // if (inst_iterator == RVBasicBlock::InstIterator()) {
+    //     logger::INFO("replace_self: inst_iterator is invalid");
+    //     return RVBasicBlock::InstIterator();
+    // }
+    
+    // // 安全检查：确保迭代器指向的指令确实是当前指令
+    // if (inst_iterator != parent_block->get_insts().end() && *inst_iterator != this) {
+    //     logger::INFO("replace_self: inst_iterator does not point to this instruction");
+    //     return RVBasicBlock::InstIterator();
+    // }
+    
+    // 在当前指令位置插入新指令
+    auto new_it = parent_block->insert_inst(inst_iterator, new_inst);
+    
+    // 删除当前指令（这会自动清理相关状态）
+    parent_block->remove_inst(inst_iterator);
+    
+    return new_it;
+}
+
 RVReg* RVInstruction::get_memory_val() const {
     if (!is_memory_ins() || operands.size() < 3) {
         return nullptr;

@@ -26,6 +26,7 @@ RVPhyReg* get_ra() { return cpu_reg_group[1]; }
 RVPhyReg* get_sp() { return cpu_reg_group[2]; }
 RVPhyReg* get_gp() { return cpu_reg_group[3]; }
 RVPhyReg* get_tp() { return cpu_reg_group[4]; }
+RVPhyReg* get_a0() { return cpu_reg_group[10]; }
 
 RVPhyReg* get_arg_reg(int index) {
     if (index < 0 || index > 7) {

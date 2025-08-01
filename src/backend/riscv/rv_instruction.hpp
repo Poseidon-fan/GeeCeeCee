@@ -141,9 +141,10 @@ public:
     RVBasicBlock* get_parent_block() const;
     void set_parent_block(RVBasicBlock* block) { parent_block = block; }
     
-    // 在指令自身位置前后插入新指令
     RVBasicBlock::InstIterator insert_inst_before_self(RVInstruction* new_inst);
     RVBasicBlock::InstIterator insert_inst_after_self(RVInstruction* new_inst);
+    RVBasicBlock::InstIterator delete_self();
+    RVBasicBlock::InstIterator replace_self(RVInstruction* new_inst);
 
     // 判断该指令是否为 64 位整数操作
     bool is_64_ins() const {
