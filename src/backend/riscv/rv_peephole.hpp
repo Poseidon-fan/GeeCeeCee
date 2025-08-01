@@ -66,8 +66,6 @@ private:
     void branch_optimize();
     
     // 辅助函数
-    void update_graph_use(RVInstruction* inst);
-    void delete_graph_use(RVInstruction* inst);
     bool can_delete_addi(RVBasicBlock* block, RVBasicBlock::InstIterator inst_iter, RVReg* reg);
     std::unordered_set<RVPhyReg*> get_def_phi_reg(RVInstruction* inst);
     bool ok2_move(RVBasicBlock::InstIterator cmp_iter, 

@@ -132,9 +132,9 @@ inline int run(const Config &config) {
         // asm_after_translate_file.close();
         // logger::INFO("Assembly output(after translate) written to ", config.asm_after_translate_path());
 
-        // logger::INFO("Starting calculate opt...");
-        // backend::opt::CalculateOpt::run_before_ra(rv_module);
-        // logger::INFO("Calculate opt completed...");
+        logger::INFO("Starting calculate opt...");
+        backend::opt::CalculateOpt::run_before_ra(rv_module);
+        logger::INFO("Calculate opt completed...");
 
         logger::INFO("Starting reordering...");
         backend::riscv::ReOrdering reordering(rv_module);
