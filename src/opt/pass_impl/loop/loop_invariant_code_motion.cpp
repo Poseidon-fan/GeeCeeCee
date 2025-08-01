@@ -7,7 +7,9 @@
 #include "ir/value.hpp"
 #include "opt/opt_util.hpp"
 #include "opt/pass.hpp"
+
 namespace opt::pass {
+static bool modified = false;
 static ir::opt_support::AliasInfo *alias_info;
 
 static std::unordered_set<std::shared_ptr<ir::Load>> loads;
@@ -20,18 +22,23 @@ static std::unordered_set<std::shared_ptr<ir::Value>> used_pointers;
 static bool move_on_loop(std::shared_ptr<ir::opt_support::LoopInfo> loop);
 static bool may_conflict(std::shared_ptr<ir::Value> value, std::unordered_set<std::shared_ptr<ir::Value>> ptrs);
 
-void LoopInvariantCodeMotion::run(ir::Module *module) {
+bool LoopInvariantCodeMotion::run(ir::Module *module) {
+    logger::INFO("Running LoopInvariantCodeMotion...");
+    modified = false;
     alias_info = &module->opt_info.alias_info;
     for (auto &func : module->get_functions_ref()) {
         for (const auto &loop : func->opt_info.loop_forest) {
-            while (true)
+            while (true) {
                 if (!move_on_loop(loop)) break;
+                modified = true;
+            }
         }
     }
+    return modified;
 }
 
 static bool move_on_loop(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
-    bool modified = false;
+    bool inner_modified = false;
     loads.clear();
     stores.clear();
     after.clear();
@@ -89,7 +96,7 @@ static bool move_on_loop(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
             before.insert(load);
     }
 
-    modified |= !before.empty() || !after.empty();
+    inner_modified |= !before.empty() || !after.empty();
 
     for (const auto &inst : before) {
         inst->get_parent_block().lock()->get_instructions_ref().erase(inst->node);
@@ -109,7 +116,7 @@ static bool move_on_loop(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
         (*loop->exits.begin())->add_instruction((*first_none_phi)->node, inst);
     }
 
-    return modified;
+    return inner_modified;
 }
 
 static bool may_conflict(std::shared_ptr<ir::Value> value, std::unordered_set<std::shared_ptr<ir::Value>> ptrs) {

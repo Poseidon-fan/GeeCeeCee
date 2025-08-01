@@ -14,6 +14,7 @@
 #include "util.hpp"
 
 namespace opt::pass {
+static bool modified = false;
 // mul -> [mul_int, ind_var_info]
 static std::unordered_map<std::shared_ptr<ir::Mul>,
                           std::pair<std::shared_ptr<ir::ConstantInt>, ir::opt_support::IndVarInfo>>
@@ -24,17 +25,21 @@ static void reduct(std::shared_ptr<ir::Mul> mul,
                    std::shared_ptr<ir::ConstantInt> mul_int,
                    ir::opt_support::IndVarInfo ind_var_info);
 
-void LoopStrengthReduction::run(ir::Module *module) {
+bool LoopStrengthReduction::run(ir::Module *module) {
+    logger::INFO("Running LoopStrengthReduction...");
+    modified = false;
     mul_replace_map.clear();
     for (auto &func : module->get_functions_ref()) {
         for (const auto &loop : func->opt_info.loop_forest) {
             collect(loop);
         }
     }
+    modified = !mul_replace_map.empty();
     for (auto &[mul, tmp] : mul_replace_map) {
         auto [mul_int, ind_var_info] = tmp;
         reduct(mul, mul_int, std::move(ind_var_info));
     }
+    return modified;
 }
 
 static void collect(std::shared_ptr<ir::opt_support::LoopInfo> loop) {

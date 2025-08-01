@@ -49,11 +49,17 @@ ir::InstructionNode remove_instruction(const std::shared_ptr<ir::Instruction> &i
 }
 
 ir::BasicBlockNode remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
-    // special logic for phi instruction
+    // special treatment for phi instruction
+    // collect phis first to avoid iterator invalidation
+    std::vector<std::shared_ptr<ir::Phi>> phis_to_remove;
     for (const auto &weak_user : basic_block->get_users_ref()) {
         if (auto phi = std::dynamic_pointer_cast<ir::Phi>(weak_user.lock())) {
-            remove_phi_block(phi, basic_block);
+            phis_to_remove.push_back(phi);
         }
+    }
+    // remove phi blocks after collecting all phis
+    for (const auto &phi : phis_to_remove) {
+        remove_phi_block(phi, basic_block);
     }
     // make a copy to avoid potential iterator invalidation
     auto instructions_copy = basic_block->get_instructions_ref();
@@ -168,6 +174,20 @@ void remove_phi_block(std::shared_ptr<ir::Phi> phi, const std::shared_ptr<ir::Ba
     }
     logger::ERROR("[opt::util::remove_phi_block] phi block not found");
     __builtin_unreachable();
+}
+
+void remove_phi_value(std::shared_ptr<ir::Phi> phi, std::shared_ptr<ir::Value> value) {
+    auto &operands = phi->get_operands_ref();
+    for (size_t i = 0; i < operands.size(); i += 2) {
+        if (operands[i] == value) {
+            auto block = std::dynamic_pointer_cast<ir::BasicBlock>(operands[i + 1]);
+            block->remove_user(phi);
+            value->remove_user(phi);
+            operands.erase(operands.begin() + static_cast<std::ptrdiff_t>(i),
+                           operands.begin() + static_cast<std::ptrdiff_t>(i + 2));
+            return;
+        }
+    }
 }
 
 bool is_immediate_dominator_of(const std::shared_ptr<ir::BasicBlock> &self,

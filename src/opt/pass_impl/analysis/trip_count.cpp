@@ -17,12 +17,14 @@
 namespace opt::pass {
 static void calculate_trip_count(const std::shared_ptr<ir::opt_support::LoopInfo> &loop);
 
-void TripCountAnalyzation::run(ir::Module *module) {
+bool TripCountAnalyzation::run(ir::Module *module) {
+    logger::INFO("Running TripCountAnalyzation...");
     for (auto &func : module->get_functions_ref()) {
         for (const auto &loop : func->opt_info.loop_forest) {
             calculate_trip_count(loop);
         }
     }
+    return false;
 }
 
 static void calculate_trip_count(const std::shared_ptr<ir::opt_support::LoopInfo> &loop) {

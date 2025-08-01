@@ -3,7 +3,9 @@
 #include "opt/pass.hpp"
 
 namespace opt::pass {
-void RemoveUnreachableInstructions::run(ir::Module *module) {
+static bool modified = false;
+bool RemoveUnreachableInstructions::run(ir::Module *module) {
+    logger::INFO("Running RemoveUnreachableInstructions...");
     module->for_each_func([&](const auto &func) {
         func->for_each_block([&](const auto &basic_block) {
             bool reachable = true;
@@ -20,10 +22,14 @@ void RemoveUnreachableInstructions::run(ir::Module *module) {
                 }
             });
 
+            modified |= !instructions_to_remove.empty();
+
             for (const auto &ins : instructions_to_remove) {
                 util::remove_instruction(ins);
             }
         });
     });
+
+    return modified;
 }
 }  // namespace opt::pass

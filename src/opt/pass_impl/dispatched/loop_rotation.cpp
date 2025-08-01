@@ -8,12 +8,14 @@
 namespace opt::pass {
 static void rotate(std::shared_ptr<ir::opt_support::LoopInfo> loop);
 
-void LoopRotation::run(ir::Module *module) {
+bool LoopRotation::run(ir::Module *module) {
+    logger::INFO("Running LoopRotation...");
     for (auto &func : module->get_functions_ref()) {
         for (const auto &loop : func->opt_info.loop_forest) {
             rotate(loop);
         }
     }
+    return false;
 }
 
 static void rotate(std::shared_ptr<ir::opt_support::LoopInfo> loop) {

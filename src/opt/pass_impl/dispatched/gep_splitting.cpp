@@ -15,13 +15,15 @@ static std::queue<std::shared_ptr<ir::Getelementptr>> work_list;
 static void collect_target_geps(ir::Module *module);
 static void split(std::shared_ptr<ir::Getelementptr> gep);
 
-void GepSplitting::run(ir::Module *module) {
+bool GepSplitting::run(ir::Module *module) {
+    logger::INFO("Running GepSplitting...");
     collect_target_geps(module);
     while (!work_list.empty()) {
         auto gep = work_list.front();
         work_list.pop();
         split(gep);
     }
+    return false;
 }
 
 static void collect_target_geps(ir::Module *module) {

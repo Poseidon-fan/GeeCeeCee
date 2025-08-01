@@ -3,6 +3,7 @@
 #include <optional>
 #include <set>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -55,6 +56,8 @@ struct ValueStatus {
     }
 };
 
+static bool modified = false;
+
 static std::unordered_map<std::shared_ptr<ir::Value>, ValueStatus> value_map;
 static std::set<std::pair<std::shared_ptr<ir::BasicBlock>, std::shared_ptr<ir::BasicBlock>>> marked;
 static std::vector<std::pair<std::shared_ptr<ir::BasicBlock>, std::shared_ptr<ir::BasicBlock>>> cfg_worklist;
@@ -64,6 +67,7 @@ static ValueStatus pre_status;
 static ValueStatus cur_status;
 static std::shared_ptr<ir::BasicBlock> cur_block;
 static std::shared_ptr<ir::Instruction> cur_inst;
+static std::unordered_set<std::shared_ptr<ir::Instruction>> deleted_insts;
 
 static void travel_function(std::shared_ptr<ir::Function> func);
 static void process_inst(std::shared_ptr<ir::Instruction> inst);
@@ -79,8 +83,12 @@ void cond_br2jump(std::shared_ptr<ir::Br> br,
                   std::shared_ptr<ir::BasicBlock> jump_block,
                   std::shared_ptr<ir::BasicBlock> invalid_block);
 
-void SparseConditionalConstantPropagation::run(ir::Module *module) {
+bool SparseConditionalConstantPropagation::run(ir::Module *module) {
+    logger::INFO("Running SparseConditionalConstantPropagation...");
+    modified = false;
     module->for_each_func([](auto &func) { travel_function(func); });
+
+    return modified;
 }
 
 static void travel_function(std::shared_ptr<ir::Function> func) {
@@ -88,6 +96,7 @@ static void travel_function(std::shared_ptr<ir::Function> func) {
     marked.clear();
     cfg_worklist.clear();
     ssa_worklist.clear();
+    deleted_insts.clear();
 
     cfg_worklist.push_back({nullptr, func->entry_block()});
 
@@ -102,7 +111,7 @@ static void travel_function(std::shared_ptr<ir::Function> func) {
             if (marked.count({pre_block, block})) continue;
             marked.insert({pre_block, block});
 
-            for (auto &inst : block->get_instructions_ref()) {
+            for (const auto &inst : block->get_instructions()) {
                 process_inst(inst);
             }
         }
@@ -177,6 +186,7 @@ static void process_foldable(std::shared_ptr<ir::Instruction> inst) {
 }
 
 static void process_inst(std::shared_ptr<ir::Instruction> inst) {
+    if (deleted_insts.count(inst)) return;
     cur_inst = inst;
     cur_block = inst->get_parent_block().lock();
     pre_status = value_map[inst];
@@ -197,6 +207,8 @@ static void process_inst(std::shared_ptr<ir::Instruction> inst) {
             if (auto instr = std::dynamic_pointer_cast<ir::Instruction>(user.lock())) ssa_worklist.push_back(instr);
         if (cur_status.status == ValueStatus::CONST) {
             util::substitute(inst, cur_status.value);
+            modified = true;
+            deleted_insts.insert(inst);
         }
     }
 }
@@ -257,18 +269,21 @@ void substitute_constant(std::shared_ptr<ir::Function> func) {
         if (auto br = std::dynamic_pointer_cast<ir::Br>(tail_inst); br && br->is_cond_branch()) {
             auto cond = br->get_operands_ref()[0];
             if (std::dynamic_pointer_cast<ir::Constant>(cond)) {
+                modified = true;
                 auto true_block = std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref()[1]);
                 auto false_block = std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref()[2]);
                 if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(cond)) {
-                    if (const_int->get_val() != 0)
+                    if (const_int->get_val() != 0) {
                         cond_br2jump(br, true_block, false_block);
-                    else
+                    } else {
                         cond_br2jump(br, false_block, true_block);
+                    }
                 } else if (auto const_float = std::dynamic_pointer_cast<ir::ConstantFloat>(cond)) {
-                    if (const_float->get_val() != 0.0F)
+                    if (const_float->get_val() != 0.0F) {
                         cond_br2jump(br, true_block, false_block);
-                    else
+                    } else {
                         cond_br2jump(br, false_block, true_block);
+                    }
                 } else {
                     __builtin_unreachable();
                 }

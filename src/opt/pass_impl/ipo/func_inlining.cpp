@@ -13,6 +13,7 @@
 #include "util.hpp"
 
 namespace opt::pass {
+static bool modified = false;
 static std::queue<std::shared_ptr<ir::Function>> inline_worklist;
 
 static void collect_worklist(ir::Module *module);
@@ -20,8 +21,11 @@ static void inline_one_function(std::shared_ptr<ir::Function> callee);
 static void substitute_call(std::shared_ptr<ir::Call> call);
 std::shared_ptr<ir::Function> clone_func(const std::shared_ptr<ir::Function> &function);
 
-void FunctionInlining::run(ir::Module *module) {
+bool FunctionInlining::run(ir::Module *module) {
+    logger::INFO("Running FunctionInlining...");
+    modified = false;
     collect_worklist(module);
+    modified = !inline_worklist.empty();
     while (!inline_worklist.empty()) {
         inline_one_function(inline_worklist.front());
         inline_worklist.pop();
@@ -36,6 +40,7 @@ void FunctionInlining::run(ir::Module *module) {
     for (const auto &func : to_remove) {
         util::remove_function(module, func);
     }
+    return modified;
 }
 
 static void collect_worklist(ir::Module *module) {

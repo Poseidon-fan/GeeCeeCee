@@ -1,6 +1,8 @@
 #include <stack>
 #include <unordered_set>
 
+#include "log.hpp"
+#include "opt/opt_util.hpp"
 #include "opt/pass.hpp"
 
 namespace opt::pass {
@@ -8,7 +10,8 @@ static bool has_cycle_dfs(std::shared_ptr<ir::Function> func,
                           std::unordered_set<std::shared_ptr<ir::Function>> &visited,
                           std::unordered_set<std::shared_ptr<ir::Function>> &rec_stack);
 
-void CallGraphAnalyzation::run(ir::Module *module) {
+bool CallGraphAnalyzation::run(ir::Module *module) {
+    logger::INFO("Running CallGraphAnalyzation...");
     module->for_each_func([](auto &func) {
         func->opt_info.callees.clear();
         func->opt_info.callers.clear();
@@ -36,6 +39,8 @@ void CallGraphAnalyzation::run(ir::Module *module) {
             has_cycle_dfs(func, visited, rec_stack);
         }
     });
+
+    return false;
 }
 
 static bool has_cycle_dfs(std::shared_ptr<ir::Function> func,

@@ -13,6 +13,7 @@
 #include "util.hpp"
 
 namespace opt::pass {
+static bool modified = false;
 
 // global arrays that have never been stored or called
 static std::unordered_set<std::shared_ptr<ir::Value>> pure_global_arrs;
@@ -23,9 +24,13 @@ static std::shared_ptr<ir::Value> search_ptr_root(std::shared_ptr<ir::Value> ptr
 static std::shared_ptr<ir::Value> seek_concrete_index(std::shared_ptr<ir::GlobalVariable> global_var,
                                                       std::vector<std::shared_ptr<ir::Value>> indexes);
 
-void ConstArrayFold::run(ir::Module *module) {
+bool ConstArrayFold::run(ir::Module *module) {
+    logger::INFO("Running ConstArrayFold...");
+    modified = false;
     collect_pure_global_arrs(module);
+    modified = !pure_global_arrs.empty();
     fold(module);
+    return modified;
 }
 
 static void collect_pure_global_arrs(ir::Module *module) {

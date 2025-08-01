@@ -20,6 +20,7 @@ void add_incoming(const std::shared_ptr<ir::Phi> &phi,
                   std::shared_ptr<ir::BasicBlock> block,
                   std::shared_ptr<ir::Value> value);
 void remove_phi_block(std::shared_ptr<ir::Phi> phi, const std::shared_ptr<ir::BasicBlock> &block);
+void remove_phi_value(std::shared_ptr<ir::Phi> phi, std::shared_ptr<ir::Value> value);
 bool is_immediate_dominator_of(const std::shared_ptr<ir::BasicBlock> &self,
                                const std::shared_ptr<ir::BasicBlock> &other);
 std::vector<std::shared_ptr<ir::BasicBlock>> post_order_traversal_dom(std::shared_ptr<ir::Function> func);

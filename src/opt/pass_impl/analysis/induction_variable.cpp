@@ -8,12 +8,14 @@
 namespace opt::pass {
 static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop);
 
-void InductionVariableAnalyzation::run(ir::Module *module) {
+bool InductionVariableAnalyzation::run(ir::Module *module) {
+    logger::INFO("Running InductionVariableAnalyzation...");
     for (auto &func : module->get_functions_ref()) {
         for (const auto &loop : func->opt_info.loop_forest) {
             analyze_ind_var(loop);
         }
     }
+    return false;
 }
 
 static ir::opt_support::IndVarInfo::CondType get_cond_type(std::shared_ptr<ir::ICmp> icmp) {

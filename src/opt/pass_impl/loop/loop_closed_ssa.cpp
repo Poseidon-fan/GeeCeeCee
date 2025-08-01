@@ -19,7 +19,8 @@ static bool is_used_outside_loop(std::shared_ptr<ir::Instruction> inst,
 static void insert_phi_at_exit(std::shared_ptr<ir::Instruction> inst, std::shared_ptr<ir::opt_support::LoopInfo> loop);
 static std::shared_ptr<ir::Phi> search_phi(std::shared_ptr<ir::BasicBlock> used_block,
                                            std::shared_ptr<ir::opt_support::LoopInfo> loop);
-void LoopClosedSSA::run(ir::Module *module) {
+bool LoopClosedSSA::run(ir::Module *module) {
+    logger::INFO("Running LoopClosedSSA...");
     module->for_each_func([](auto &func) {
         for (const auto &loop : func->opt_info.loop_forest) {
             construct_lcssa(loop);
@@ -38,6 +39,7 @@ void LoopClosedSSA::run(ir::Module *module) {
     //         }
     //     }
     // }
+    return false;
 }
 
 static void construct_lcssa(std::shared_ptr<ir::opt_support::LoopInfo> loop) {

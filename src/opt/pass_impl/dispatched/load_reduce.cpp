@@ -22,13 +22,15 @@ static void collect_func_stores(ir::Module *module);
 static std::shared_ptr<ir::Value> search_ptr_root(std::shared_ptr<ir::Value> ptr);
 static void reduce_stores(std::shared_ptr<ir::Function> func);
 
-void LoadReduce::run(ir::Module *module) {
+bool LoadReduce::run(ir::Module *module) {
+    logger::INFO("Running LoadReduce...");
     func_stores.clear();
     auto functions = module->get_functions_ref();
     auto main_func =
         *std::find_if(functions.begin(), functions.end(), [](const auto &func) { return func->is_main(); });
     collect_func_stores(module);
     module->for_each_func([](auto &func) { reduce_stores(func); });
+    return false;
 }
 
 static void collect_func_stores(ir::Module *module) {

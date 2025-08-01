@@ -13,10 +13,17 @@
 #include "opt/pass.hpp"
 
 namespace opt::pass {
+static bool modified = false;
 void fold_cal_inst(ir::Module *module);
 std::shared_ptr<ir::Value> simplify_inst(std::shared_ptr<ir::Instruction> inst);
 
-void ConstFold::run(ir::Module *module) { fold_cal_inst(module); }
+bool ConstFold::run(ir::Module *module) {
+    logger::INFO("Running ConstFold...");
+    modified = false;
+    fold_cal_inst(module);
+
+    return modified;
+}
 
 void fold_cal_inst(ir::Module *module) {
     module->for_each_func([](auto &&function) {
@@ -26,6 +33,7 @@ void fold_cal_inst(ir::Module *module) {
                 auto inst = *it;
                 auto new_val = simplify_inst(inst);
                 if (new_val != inst) {
+                    modified = true;
                     it = util::substitute(inst, new_val);
                 } else {
                     ++it;

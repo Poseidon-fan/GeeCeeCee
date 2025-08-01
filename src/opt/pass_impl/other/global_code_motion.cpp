@@ -3,7 +3,7 @@
 #include "opt/pass.hpp"
 
 namespace opt::pass {
-
+static bool modified = false;
 std::unordered_set<std::shared_ptr<ir::Instruction>> visited;
 void schedule_early(std::shared_ptr<ir::Instruction> inst, std::shared_ptr<ir::Function> func);
 void schedule_late(std::shared_ptr<ir::Instruction> inst);
@@ -11,8 +11,10 @@ bool movable(std::shared_ptr<ir::Instruction> inst);
 std::shared_ptr<ir::BasicBlock> find_youngest_direct_ancestor(std::shared_ptr<ir::BasicBlock> block1,
                                                               std::shared_ptr<ir::BasicBlock> block2);
 
-void GlobalCodeMotion::run(ir::Module *module) {
-    module->for_each_func([module](auto &&function) {
+bool GlobalCodeMotion::run(ir::Module *module) {
+    logger::INFO("Running GlobalCodeMotion...");
+    modified = false;
+    module->for_each_func([](auto &&function) {
         auto post_order_blocks = util::post_order_traversal_dom(function);
 
         std::vector<std::shared_ptr<ir::Instruction>> instructions;
@@ -35,6 +37,7 @@ void GlobalCodeMotion::run(ir::Module *module) {
         }
         visited.clear();
     });
+    return modified;
 }
 
 void schedule_early(std::shared_ptr<ir::Instruction> inst, std::shared_ptr<ir::Function> func) {

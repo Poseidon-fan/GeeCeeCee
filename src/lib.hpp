@@ -17,6 +17,7 @@
 #include "frontend/visitor.hpp"
 #include "ir/mod.hpp"
 #include "log.hpp"
+#include "opt/engine.hpp"
 #include "opt/pass.hpp"
 
 inline int run(const Config &config) {
@@ -50,50 +51,8 @@ inline int run(const Config &config) {
         file << module->to_string();
     }
 
-    opt::pass::RemoveUnreachableInstructions().run(module);
-    opt::pass::ControlFlowGraphAnalyzation().run(module);
-    opt::pass::RemoveUnreachableBasicBlocks().run(module);
-    opt::pass::DominanceAnalyzation().run(module);
-    opt::pass::ConstFold().run(module);
-    opt::pass::GlobalScalarLocalization().run(module);
-
-    opt::pass::Mem2Reg().run(module);
-    opt::pass::PtrAllocaReduction().run(module);
-    opt::pass::CallGraphAnalyzation().run(module);
-    opt::pass::PureFunctionAnalysis().run(module);
-    opt::pass::SideEffectAnalyzation().run(module);
-    opt::pass::FunctionInlining().run(module);
-    opt::pass::DeadCodeElimination().run(module);
-    opt::pass::ConstArrayFold().run(module);
-    opt::pass::ConstFold().run(module);
-    opt::pass::TailRecursionElimination().run(module);
-    opt::pass::SparseConditionalConstantPropagation().run(module);
-
-    opt::pass::RemoveUnreachableInstructions().run(module);
-    opt::pass::ControlFlowGraphAnalyzation().run(module);
-    opt::pass::RemoveUnreachableBasicBlocks().run(module);
-    opt::pass::DominanceAnalyzation().run(module);
-    opt::pass::LoopAnalyzation().run(module);
-    opt::pass::LoopSimplification().run(module);
-    opt::pass::ControlFlowGraphAnalyzation().run(module);
-    opt::pass::DominanceAnalyzation().run(module);
-    opt::pass::LoopAnalyzation().run(module);
-    opt::pass::GlobalCodeMotion().run(module);
-    opt::pass::GlobalValueNumbering().run(module);
-    opt::pass::LoopClosedSSA().run(module);
-    opt::pass::AliasAnalyzation().run(module);
-    opt::pass::LoopInvariantCodeMotion().run(module);
-
-    opt::pass::LoopClosedSSA().run(module);
-    opt::pass::AliasAnalyzation().run(module);
-    opt::pass::LoopInvariantCodeMotion().run(module);
-    opt::pass::InductionVariableAnalyzation().run(module);
-    opt::pass::LoopStrengthReduction().run(module);
-
-    opt::pass::ScalarEvolutionAnalyzation().run(module);
-    opt::pass::TripCountAnalyzation().run(module);
-    opt::pass::InductionVariableReplacement().run(module);
-    opt::pass::LoopUnrolling().run(module);
+    opt::opt_engine.init();
+    opt::opt_engine.compile(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());

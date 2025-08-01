@@ -8,19 +8,22 @@
 #include "opt/pass.hpp"
 
 namespace opt::pass {
-
+static bool modified = false;
 static ir::opt_support::SCEVInfo *scev_info;
 
 static void execute(std::shared_ptr<ir::opt_support::LoopInfo> loop);
 static int calculate_scev_val(std::shared_ptr<ir::opt_support::SCEVExpr> scev, int trip_count);
 
-void InductionVariableReplacement::run(ir::Module *module) {
+bool InductionVariableReplacement::run(ir::Module *module) {
+    logger::INFO("Running InductionVariableReplacement...");
+    modified = false;
     scev_info = &module->opt_info.scev_info;
     for (auto &func : module->get_functions_ref()) {
         for (const auto &loop : func->opt_info.loop_forest) {
             execute(loop);
         }
     }
+    return modified;
 }
 
 static void execute(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
@@ -31,6 +34,7 @@ static void execute(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
     for (auto &inst : util::get_phis(exit)) {
         auto val = inst->get_operands_ref()[0];
         if (inst->is_lcssa && inst->get_operands_ref().size() == 2 && scev_info->contains(val)) {
+            modified = true;
             int expr_res = calculate_scev_val(scev_info->query(val).value(), trip_count);
             util::substitute(inst, std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), expr_res));
         }

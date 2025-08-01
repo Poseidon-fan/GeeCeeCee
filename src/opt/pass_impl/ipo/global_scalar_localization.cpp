@@ -10,17 +10,22 @@
 #include "util.hpp"
 
 namespace opt::pass {
+static bool modified = false;
 
 static std::unordered_set<std::shared_ptr<ir::GlobalVariable>> delete_list;
 
 static void try_localize(const std::shared_ptr<ir::GlobalVariable> &global_var);
 
-void GlobalScalarLocalization::run(ir::Module *module) {
+bool GlobalScalarLocalization::run(ir::Module *module) {
+    logger::INFO("Running GlobalScalarLocalization...");
+    modified = false;
     delete_list.clear();
     module->for_each_global_variable([](auto &global_var) { try_localize(global_var); });
+    modified = !delete_list.empty();
     for (const auto &global_var : delete_list) {
         module->erase(global_var);
     }
+    return modified;
 }
 
 static void try_localize(const std::shared_ptr<ir::GlobalVariable> &global_var) {

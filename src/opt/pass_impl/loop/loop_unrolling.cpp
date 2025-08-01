@@ -13,16 +13,20 @@
 
 namespace opt::pass {
 constexpr const int MAX_UNROLL_SIZE = 500;
+static bool modified = false;
 
 static void try_unroll(std::shared_ptr<ir::opt_support::LoopInfo> loop);
 static void try_unroll_countable(std::shared_ptr<ir::opt_support::LoopInfo> loop);
 
-void LoopUnrolling::run(ir::Module *module) {
+bool LoopUnrolling::run(ir::Module *module) {
+    logger::INFO("Running LoopUnrolling...");
+    modified = false;
     for (auto &func : module->get_functions_ref()) {
         for (const auto &loop : func->opt_info.loop_forest) {
             try_unroll(loop);
         }
     }
+    return modified;
 }
 
 static void try_unroll(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
@@ -52,6 +56,8 @@ static void try_unroll_countable(std::shared_ptr<ir::opt_support::LoopInfo> loop
     auto step_int = std::dynamic_pointer_cast<ir::ConstantInt>(ind_var_info.step);
     auto alu = std::dynamic_pointer_cast<ir::Instruction>(ind_var_info.alu);
     if (!init_int || !bound_int || !step_int || !alu || !alu->is_binary()) return;
+
+    modified = true;
 
     int init = init_int->get_val();
     int step = step_int->get_val();
