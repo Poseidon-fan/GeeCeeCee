@@ -342,4 +342,27 @@ void add_instruction_before(std::shared_ptr<ir::Instruction> instruction,
     destination_block->add_instruction(destination->node, instruction);
 }
 
+bool is_global(std::shared_ptr<ir::Value> value) {
+    if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(value)) {
+        return is_global(gep->base_ptr());
+    }
+    if (auto global_var = std::dynamic_pointer_cast<ir::GlobalVariable>(value)) {
+        return true;
+    }
+    return false;
+}
+
+bool is_local(std::shared_ptr<ir::Value> value, std::shared_ptr<ir::Function> func) {
+    if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(value)) {
+        return is_local(gep->base_ptr(), func);
+    }
+    if (auto arg = std::dynamic_pointer_cast<ir::Argument>(value)) {
+        return true;
+    }
+    if (auto alloca = std::dynamic_pointer_cast<ir::Alloca>(value)) {
+        return alloca->get_parent_block().lock()->get_parent_func().lock() == func;
+    }
+    return false;
+}
+
 }  // namespace opt::util

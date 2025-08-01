@@ -154,6 +154,12 @@ public:
 
 public:
     opt_support::FunctionOptInfo opt_info{this};
+    void init_func_analyzation_info() {
+        opt_info.has_inout = false;
+        opt_info.has_global_memory_read = false;
+        opt_info.has_global_memory_write = false;
+        opt_info.has_local_memory_write = false;
+    }
 
 private:
     std::vector<std::shared_ptr<Argument>> arguments;
