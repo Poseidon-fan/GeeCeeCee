@@ -50,14 +50,17 @@ inline int run(const Config &config) {
         file << module->to_string();
     }
 
+    opt::pass::FunctionAnalyzation().run(module);
     opt::pass::RemoveUnreachableInstructions().run(module);
     opt::pass::ControlFlowGraphAnalyzation().run(module);
     opt::pass::RemoveUnreachableBasicBlocks().run(module);
     opt::pass::DominanceAnalyzation().run(module);
+    opt::pass::FunctionAnalyzation().run(module);
     opt::pass::ConstFold().run(module);
     opt::pass::GlobalScalarLocalization().run(module);
 
     opt::pass::Mem2Reg().run(module);
+    opt::pass::FunctionAnalyzation().run(module);
     opt::pass::PtrAllocaReduction().run(module);
     opt::pass::CallGraphAnalyzation().run(module);
     opt::pass::PureFunctionAnalysis().run(module);

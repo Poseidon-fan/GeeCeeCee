@@ -36,6 +36,8 @@ std::shared_ptr<ir::BasicBlock> split_block_predecessors(std::shared_ptr<ir::Bas
                                                          std::shared_ptr<ir::BasicBlock> trampoline = nullptr);
 void remove_instruction_from_parent_basic_block(std::shared_ptr<ir::Instruction> instruction);
 void add_instruction_before(std::shared_ptr<ir::Instruction> instruction, std::shared_ptr<ir::Instruction> destination);
+bool is_global(std::shared_ptr<ir::Value> value);
+bool is_local(std::shared_ptr<ir::Value> value, std::shared_ptr<ir::Function> func);
 template <typename T, typename U>
 std::optional<std::pair<std::shared_ptr<T>, std::shared_ptr<U>>> match_binary_operands(
     std::shared_ptr<ir::Instruction> inst) {

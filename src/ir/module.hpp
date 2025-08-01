@@ -15,6 +15,13 @@ public:
     void add_function(const std::shared_ptr<Function> &func) { functions.push_back(func); }
     std::vector<std::shared_ptr<Function>> &get_functions_ref() { return functions; }
     std::vector<std::shared_ptr<Function>> get_functions() { return functions; }
+    std::vector<std::shared_ptr<Function>> get_all_functions() const {
+        std::vector<std::shared_ptr<Function>> all_funcs = functions;
+        for (const auto &func : Function::get_lib_funcs()) {
+            all_funcs.push_back(func);
+        }
+        return all_funcs;
+    }
 
     void add_global_variables(std::list<std::shared_ptr<GlobalVariable>> gvs) {
         global_variables.insert(global_variables.end(), gvs.begin(), gvs.end());
