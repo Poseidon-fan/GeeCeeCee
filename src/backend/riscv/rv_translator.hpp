@@ -53,6 +53,7 @@ private:
     // 其他翻译方法
     void translate_unary_op(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
     void translate_phi(std::shared_ptr<ir::Phi> phi, RVBasicBlock::Ptr bb);
+    void translate_move(std::shared_ptr<ir::Move> move, RVBasicBlock::Ptr bb);
     void translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::Ptr bb);
     void translate_store(std::shared_ptr<ir::Store> store, RVBasicBlock::Ptr bb);
     void translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::Ptr bb);
@@ -86,6 +87,9 @@ private:
     std::unordered_map<ir::BasicBlock *, std::string> bb_to_label;
     // std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
     std::unordered_map<ir::Value*, int> ptr2offset; // GEP 指针到偏移的映射
+    
+    // 分支跳转优化相关
+    std::unordered_map<ir::Br*, std::vector<RVInstruction*>> br_to_branch;
 };
 
 }  // namespace backend::riscv
