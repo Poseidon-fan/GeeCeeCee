@@ -91,6 +91,7 @@ void remove_parallel_copy(std::shared_ptr<ir::Function> function) {
                         if (phi == values[i]) {
                             phi_copy->remove(phi, values[i]);
                         }
+                        continue;
                     }
                     auto move = ir::Move::create(basic_block, values[i], phi, "");
                     moves.push_back(move);
