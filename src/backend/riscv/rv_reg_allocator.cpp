@@ -24,17 +24,6 @@ RVRegAllocator::~RVRegAllocator() {
     live_info_map.clear();
 }
 
-static void update_graph_use(RVInstruction* inst) {
-    // logger::INFO(inst->to_string() + "888888");
-    const auto& ops = inst->get_operands();
-    // logger::INFO("update_use_def_chain: operands size = ", ops.size());
-    for (auto *operand : ops) {
-        if (dynamic_cast<RVReg*>(operand)) {
-            operand->add_graph_use(inst);
-        }
-    }
-}
-
 RVFunction* current_function;
 
 void RVRegAllocator::allocate(RVModule &module) {

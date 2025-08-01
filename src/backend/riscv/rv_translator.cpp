@@ -839,7 +839,7 @@ void RVTranslator::translate_fbin(std::shared_ptr<ir::Instruction> inst, RVBasic
 }
 
 void RVTranslator::translate_phi(std::shared_ptr<ir::Phi> phi, RVBasicBlock::Ptr bb) {
-    logger::INFO(phi->to_string());
+    // logger::INFO(phi->to_string());
     // PHI指令在SSA形式中用于合并来自不同基本块的值
     if (value_to_operand.find(phi.get()) == value_to_operand.end()) {
         auto result = phi->get_type()->is_float_ty() ? allocate_fregister() : allocate_register();
@@ -1404,7 +1404,7 @@ RVOperand *RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
             if (value_to_operand.find(phi.get()) != value_to_operand.end()) {
                 return value_to_operand[phi.get()];
             }
-            auto *reg = phi->get_type()->is_float_ty() ? allocate_register() : allocate_fregister();
+            auto *reg = phi->get_type()->is_float_ty() ? allocate_fregister() : allocate_register();
             value_to_operand[ir_value.get()] = reg;
             return reg;
         }
