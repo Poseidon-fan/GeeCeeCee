@@ -901,15 +901,11 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
     RVVirReg *res_reg = nullptr;
 
     // 1. GEP
-    if (std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
+    if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
         if (ptr2offset.find(ptr.get()) == ptr2offset.end() &&
             value_to_operand.find(ptr.get()) == value_to_operand.end()) {
-            assert(false && "为什么??");
-            if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
-                translate_gep(gep, bb);
-            } else {
-                assert(false && "[RVTranslator] 不支持的Load指针类型");
-            }
+            // 因为消phi导致的指令提前
+            translate_gep(gep, bb);
         }
         if (ptr2offset.find(ptr.get()) != ptr2offset.end()) {
             assert(false);
@@ -1051,14 +1047,11 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
     auto content_ty = std::dynamic_pointer_cast<ir::PointerType>(ptr->get_type())->get_reference_type();
     bool is_8byte = content_ty->is_pointer_ty() || (content_ty->is_integer_ty() && content_ty->bits_num() == 64);
     // 1. GEP
-    if (std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
+    if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
         if (ptr2offset.find(ptr.get()) == ptr2offset.end() &&
             value_to_operand.find(ptr.get()) == value_to_operand.end()) {
-            if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
-                translate_gep(gep, bb);
-            } else {
-                assert(false && "[RVTranslator] 不支持的Store指针类型");
-            }
+            // 消phi导致的指令提前
+            translate_gep(gep, bb);
         }
         if (ptr2offset.find(ptr.get()) != ptr2offset.end()) {
             assert(false);
@@ -1408,12 +1401,12 @@ RVOperand *RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
             value_to_operand[ir_value.get()] = reg;
             return reg;
         }
-        // 4. 递归解析指令（如未分配寄存器）
+        // 4. 递归解析指令（发生在消phi后，指令顺序变化，可能提前）
         // 这里需要递归调用translate_instruction，预定义模式下不插入指令，仅分配寄存器
-        // translate_instruction(inst, bb);
-        // if (value_to_operand.find(ir_value.get()) != value_to_operand.end()) {
-        //     return value_to_operand[ir_value.get()];
-        // }
+        translate_instruction(inst, bb);
+        if (value_to_operand.find(ir_value.get()) != value_to_operand.end()) {
+            return value_to_operand[ir_value.get()];
+        }
         // 兜底：报错
         logger::ERROR(inst->to_string(), "SSA值未正确传递，指令未分配寄存器！");
         assert(false);
