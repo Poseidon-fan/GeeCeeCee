@@ -875,8 +875,7 @@ std::vector<RVPhyReg*> RVRegAllocator::get_call_defs() const {
     std::vector<RVPhyReg*> result;
 
     if (phase == Phase::INT) {
-        // 整数寄存器：t0-t6, a0-a7, s0-s11, t3-t6
-        // !!!这里是否可以加入1?即加入ra?
+        // 整数寄存器：ra, t0-t6, a0-a7, s0-s11, t3-t6
         std::vector<int> int_regs = {1, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
         std::vector<int> float_regs = {0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
 

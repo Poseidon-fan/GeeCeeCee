@@ -133,7 +133,7 @@ inline int run(const Config &config) {
         // logger::INFO("Assembly output(after translate) written to ", config.asm_after_translate_path());
 
         logger::INFO("Starting calculate opt...");
-        backend::opt::CalculateOpt::run_before_ra(rv_module);
+        // backend::opt::CalculateOpt::run_before_ra(rv_module);
         logger::INFO("Calculate opt completed...");
 
         logger::INFO("Starting reordering...");
@@ -152,11 +152,11 @@ inline int run(const Config &config) {
         peephole.data_flow_run();
         logger::INFO("Data flow peephole completed...");
 
-        // logger::INFO("Generating assembly output(not allocated)...");
-        // std::ofstream asm_not_allocated_file(config.asm_not_allocated_path());
-        // asm_not_allocated_file << rv_module->emit();
-        // asm_not_allocated_file.close();
-        // logger::INFO("Assembly output(not allocated) written to ", config.asm_not_allocated_path());
+        logger::INFO("Generating assembly output(not allocated)...");
+        std::ofstream asm_not_allocated_file(config.asm_not_allocated_path());
+        asm_not_allocated_file << rv_module->emit();
+        asm_not_allocated_file.close();
+        logger::INFO("Assembly output(not allocated) written to ", config.asm_not_allocated_path());
 
         logger::INFO("Starting register allocation...");
         backend::riscv::RVRegAllocator allocator;

@@ -1420,7 +1420,10 @@ RVOperand *RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
     }
 
     logger::INFO("get_operand: " + ir_value->to_string());
-    assert(false);
+    // 占位符
+    if (value_to_operand.find(ir_value.get()) != value_to_operand.end()) {
+        return value_to_operand[ir_value.get()];
+    }
     auto *reg = allocate_register();
     value_to_operand[ir_value.get()] = reg;
     return reg;
