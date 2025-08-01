@@ -64,6 +64,8 @@ inline int run(const Config &config) {
     opt::pass::SideEffectAnalyzation().run(module);
     opt::pass::FunctionInlining().run(module);
     opt::pass::DeadCodeElimination().run(module);
+    opt::pass::RedundantRetEliminate().run(module);
+    opt::pass::DeadCodeElimination().run(module);
     opt::pass::ConstArrayFold().run(module);
     opt::pass::ConstFold().run(module);
     opt::pass::TailRecursionElimination().run(module);

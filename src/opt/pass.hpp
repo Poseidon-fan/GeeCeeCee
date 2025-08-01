@@ -51,6 +51,7 @@ COMMON_PASS(LoopUnrolling);
 COMMON_PASS(LoopStrengthReduction);
 COMMON_PASS(TripCountAnalyzation);
 COMMON_PASS(PtrAllocaReduction);
+COMMON_PASS(RedundantRetEliminate);
 
 }  // namespace opt::pass
 
