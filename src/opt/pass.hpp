@@ -54,6 +54,7 @@ COMMON_PASS(TripCountAnalyzation);
 COMMON_PASS(PtrAllocaReduction);
 COMMON_PASS(RedundantRetEliminate);
 COMMON_PASS(FunctionAnalyzation);
+COMMON_PASS(BlockMerge);
 
 }  // namespace opt::pass
 

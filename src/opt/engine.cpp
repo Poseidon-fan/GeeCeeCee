@@ -153,6 +153,7 @@ void OptEngine::init() {
     USE_PASS(LoopStrengthReduction);
     USE_PASS(TripCountAnalyzation);
     USE_PASS(PtrAllocaReduction);
+    USE_PASS(BlockMerge);
 
     // define groups rules
     // clang-format off
@@ -219,8 +220,12 @@ void OptEngine::init() {
         ->require({IND_VAR, SCEV})
         ->attach(TRIP_COUNT);
 
-    DEFINE_GROUP(PreTrans)
+    DEFINE_GROUP(LocalizeGlobalScalar)
         ->execute({{GlobalScalarLocalization, false}});
+
+    DEFINE_GROUP(MergeBlock)
+        ->execute({{BlockMerge, false}})
+        ->require({CFG});
 
     DEFINE_GROUP(DCE)
         ->execute({{DeadCodeElimination, true}});
@@ -260,17 +265,21 @@ void OptEngine::init() {
     DEFINE_GROUP(UnrollLoop)
         ->execute({{LoopUnrolling, false}})
         ->require({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR})
-        ->disable({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM});
+        ->disable({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM})
+        ->follow({MergeBlock, DCE})
+        ->expose({SCCP, FoldConstant})
+        ->execute({{SCCP, false}, {FoldConstant, false}});
 
     DEFINE_GROUP(ReduceLoopStrength)
         ->execute({{LoopStrengthReduction, false}})
         ->require({SIMPLE_LOOP, LCSSA, IND_VAR});
 
     pre_lauch({
-        PreTrans,
+        LocalizeGlobalScalar,
         BuildSSA,
         EliminateTailRecursion,
         InlineFunc,
+        LocalizeGlobalScalar,
         MoveLoopInvariant,
         ReduceLoopStrength,
         ReplaceIndVar,
