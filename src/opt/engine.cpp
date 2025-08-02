@@ -267,8 +267,7 @@ void OptEngine::init() {
         ->require({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR})
         ->disable({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM})
         ->follow({MergeBlock, DCE})
-        ->expose({SCCP, FoldConstant})
-        ->execute({{SCCP, false}, {FoldConstant, false}});
+        ->expose({SCCP, FoldConstant});
 
     DEFINE_GROUP(ReduceLoopStrength)
         ->execute({{LoopStrengthReduction, false}})
@@ -277,23 +276,23 @@ void OptEngine::init() {
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
-        // EliminateTailRecursion,
-        // InlineFunc,
-        // LocalizeGlobalScalar,
-        // MoveLoopInvariant,
-        // ReduceLoopStrength,
-        // ReplaceIndVar,
-        // UnrollLoop
+        EliminateTailRecursion,
+        InlineFunc,
+        LocalizeGlobalScalar,
+        MoveLoopInvariant,
+        ReduceLoopStrength,
+        ReplaceIndVar,
+        UnrollLoop
     });
     defer({BuildCFG});
     cycle({
-        // DCE,
-        // FoldConstant,
-        // SCCP,
-        // GCMGVN,
-        // MoveLoopInvariant,
-        // ReduceLoopStrength,
-        // ReplaceIndVar,
+        DCE,
+        FoldConstant,
+        SCCP,
+        GCMGVN,
+        MoveLoopInvariant,
+        ReduceLoopStrength,
+        ReplaceIndVar,
     });
     // clang-format on
 }
