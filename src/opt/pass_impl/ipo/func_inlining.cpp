@@ -13,62 +13,35 @@
 #include "util.hpp"
 
 namespace opt::pass {
-
-static std::unordered_map<std::shared_ptr<ir::Function>, std::unordered_set<std::shared_ptr<ir::Function>>> callee_rel;
-static std::unordered_map<std::shared_ptr<ir::Function>, std::unordered_set<std::shared_ptr<ir::Function>>> caller_rel;
 static std::queue<std::shared_ptr<ir::Function>> inline_worklist;
 
-static void build_call_graph(ir::Module *module);
 static void collect_worklist(ir::Module *module);
 static void inline_one_function(std::shared_ptr<ir::Function> callee);
 static void substitute_call(std::shared_ptr<ir::Call> call);
 std::shared_ptr<ir::Function> clone_func(const std::shared_ptr<ir::Function> &function);
 
 void FunctionInlining::run(ir::Module *module) {
-    build_call_graph(module);
     collect_worklist(module);
     while (!inline_worklist.empty()) {
         inline_one_function(inline_worklist.front());
         inline_worklist.pop();
     }
-    // build_call_graph(module);
-    auto functions = module->get_functions();
-    for (const auto &func : functions) {
-        if (!func->is_main() && caller_rel.find(func) == caller_rel.end()) {
-            util::remove_function(module, func);
+
+    std::vector<std::shared_ptr<ir::Function>> to_remove;
+    for (const auto &func : module->get_functions_ref()) {
+        if (!func->is_main() && func->opt_info.callers.empty()) {
+            to_remove.push_back(func);
         }
     }
-}
-
-static void build_call_graph(ir::Module *module) {
-    caller_rel.clear();
-    callee_rel.clear();
-    module->for_each_func([](auto &caller) {
-        if (callee_rel.find(caller) == callee_rel.end()) {
-            callee_rel[caller] = {};
-        }
-        caller->for_each_block([&](auto &block) {
-            block->for_each_instruction([&](auto &instruction) {
-                if (instruction->is_type(ir::Instruction::InstructionType::CALL)) {
-                    auto callee = std::dynamic_pointer_cast<ir::Call>(instruction)->get_function();
-                    if (ir::Function::is_lib(callee)) return;
-                    if (caller_rel.find(callee) == caller_rel.end()) caller_rel[callee] = {};
-                    if (caller_rel[callee].find(caller) == caller_rel[callee].end()) caller_rel[callee].insert(caller);
-                    if (callee_rel[caller].find(callee) == callee_rel[caller].end()) callee_rel[caller].insert(callee);
-                }
-            });
-        });
-    });
+    for (const auto &func : to_remove) {
+        util::remove_function(module, func);
+    }
 }
 
 static void collect_worklist(ir::Module *module) {
     module->for_each_func([](auto &function) {
         if (function->is_main()) return;
-        for (auto &callee : callee_rel[function]) {
-            // TODO(Xingkun): here, if function call other user function, reject to inline.
-            // but could be optimized later, just determine if is recursive call
-            if (!ir::Function::is_lib(callee)) return;
-        }
+        if (function->opt_info.is_recursive) return;
         inline_worklist.push(function);
     });
 }
@@ -76,8 +49,9 @@ static void collect_worklist(ir::Module *module) {
 static void inline_one_function(std::shared_ptr<ir::Function> callee) {
     std::vector<std::shared_ptr<ir::Call>> call_sites;
     // collect call sites
-    if (caller_rel.find(callee) != caller_rel.end() && !caller_rel[callee].empty()) {
-        for (const auto &caller : caller_rel[callee]) {
+    if (!callee->opt_info.callers.empty()) {
+        for (const auto &weak_caller : callee->opt_info.callers) {
+            auto caller = weak_caller.lock();
             caller->for_each_block([&](auto &block) {
                 block->for_each_instruction([&](auto &inst) {
                     if (inst->is_type(ir::Instruction::InstructionType::CALL)) {
@@ -95,10 +69,12 @@ static void inline_one_function(std::shared_ptr<ir::Function> callee) {
         substitute_call(call);
     }
 
-    for (const auto &caller : caller_rel[callee]) {
-        callee_rel[caller].erase(callee);
-        callee_rel[caller].insert(callee_rel[callee].begin(), callee_rel[callee].end());
+    for (const auto &weak_caller : callee->opt_info.callers) {
+        auto caller = weak_caller.lock();
+        caller->opt_info.callees.erase(callee);
+        caller->opt_info.callees.insert(callee->opt_info.callees.begin(), callee->opt_info.callees.end());
     }
+    callee->opt_info.callers.clear();
 }
 
 static void substitute_call(std::shared_ptr<ir::Call> call) {

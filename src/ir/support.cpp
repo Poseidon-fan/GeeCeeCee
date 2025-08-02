@@ -76,6 +76,10 @@ void AliasInfo::clear() {
     pointer_attrs.clear();
 }
 
+const std::unordered_map<std::shared_ptr<ir::Value>, std::vector<uint32_t>> &AliasInfo::get_pointer_attrs() const {
+    return pointer_attrs;
+}
+
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
@@ -174,6 +178,15 @@ std::unordered_set<std::shared_ptr<ir::BasicBlock>> LoopInfo::all_blocks() const
         blocks.insert(child_blocks.begin(), child_blocks.end());
     }
     return blocks;
+}
+
+std::optional<int> LoopInfo::size() const {
+    if (!trip_count.has_value()) return std::nullopt;
+    int size = 0;
+    for (const auto &block : all_blocks()) {
+        size += static_cast<int>(block->get_instructions_ref().size());
+    }
+    return trip_count.value() * size;
 }
 
 bool LoopInfo::defined(std::shared_ptr<ir::Value> value) const {

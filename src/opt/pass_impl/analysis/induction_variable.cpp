@@ -31,17 +31,15 @@ static ir::opt_support::IndVarInfo::CondType get_cond_type(std::shared_ptr<ir::I
         case ir::ICmp::ICmpType::NE:
             return ir::opt_support::IndVarInfo::CondType::NE;
         default:
-            logger::WARN("[InductionVariableAnalyzation::get_cond_type] icmp's cmp type is not a valid type");
+            logger::ERROR("[InductionVariableAnalyzation::get_cond_type] icmp's cmp type is not a valid type");
             __builtin_unreachable();
     }
 }
 
 static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
     loop->ind_vars.clear();
-    if (loop->header->opt_info.predecessors.size() != 2 || loop->latches.size() != 1 || loop->exits.size() != 1) {
-        logger::WARN("[InductionVariableAnalyzation::analyze_ind_var] loop is not in simplified form");
-        return;
-    }
+    if (loop->header->opt_info.predecessors.size() != 2 || loop->latches.size() != 1 || loop->exits.size() != 1) return;
+
     auto latch = loop->latch();
     for (const auto &ind_var : util::get_phis(loop->header)) {
         std::shared_ptr<ir::Value> init, bound, alu;

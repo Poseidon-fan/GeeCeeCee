@@ -57,7 +57,7 @@ inline int run(const Config &config) {
     opt::pass::ConstFold().run(module);
     opt::pass::GlobalScalarLocalization().run(module);
 
-    // opt::pass::Mem2Reg().run(module);
+    opt::pass::Mem2Reg().run(module);
     // opt::pass::CallGraphAnalyzation().run(module);
     // opt::pass::PureFunctionAnalysis().run(module);
     // opt::pass::SideEffectAnalyzation().run(module);
@@ -67,7 +67,7 @@ inline int run(const Config &config) {
     // opt::pass::ConstFold().run(module);
     // opt::pass::TailRecursionElimination().run(module);
     // opt::pass::SparseConditionalConstantPropagation().run(module);
-
+    //
     // opt::pass::RemoveUnreachableInstructions().run(module);
     // opt::pass::ControlFlowGraphAnalyzation().run(module);
     // opt::pass::RemoveUnreachableBasicBlocks().run(module);
@@ -102,13 +102,20 @@ inline int run(const Config &config) {
     // opt::pass::LoopInvariantCodeMotion().run(module);
     // opt::pass::InductionVariableAnalyzation().run(module);
     // opt::pass::LoopStrengthReduction().run(module);
-
+    //
     // opt::pass::ScalarEvolutionAnalyzation().run(module);
     // opt::pass::TripCountAnalyzation().run(module);
     // opt::pass::InductionVariableReplacement().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
+        file << module->to_string();
+    }
+
+    opt::pass::RemovePhi().run(module);
+
+    if (config.llvm_ir) {
+        std::ofstream file(config.llvm_ir_after_remove_phi_path());
         file << module->to_string();
     }
 

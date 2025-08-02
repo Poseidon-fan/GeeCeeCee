@@ -17,6 +17,7 @@ struct Config {
     std::string asm_after_reorder_path() const { return output_path + "_after_reorder.s"; }
     std::string llvm_ir_path() const { return output_path + ".old.ll"; }
     std::string optimized_llvm_ir_path() const { return output_path + ".ll"; }
+    std::string llvm_ir_after_remove_phi_path() const { return output_path + "_after_remove_phi.ll"; }
 
     explicit Config() {
         input_path = "testcase.sysy";

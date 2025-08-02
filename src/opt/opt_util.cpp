@@ -12,6 +12,7 @@
 #include "ir/instruction.hpp"
 #include "ir/mod.hpp"
 #include "ir/module.hpp"
+#include "ir/support.hpp"
 #include "ir/value.hpp"
 #include "log.hpp"
 #include "util.hpp"
@@ -76,15 +77,6 @@ ir::BasicBlockNode remove_basic_block(const std::shared_ptr<ir::BasicBlock> &bas
 }
 
 void remove_function(ir::Module *module, const std::shared_ptr<ir::Function> &function) {
-    auto blocks_copy = function->get_basic_blocks_ref();
-    for (const auto &block : blocks_copy) {
-        remove_basic_block(block);
-    }
-    auto arguments_copy = function->get_arguments_ref();
-    for (const auto &argument : arguments_copy) {
-        remove_value(argument);
-    }
-
     // remove function from module
     auto &functions = module->get_functions_ref();
     functions.erase(std::remove(functions.begin(), functions.end(), function), functions.end());
@@ -133,7 +125,7 @@ void replace_all_uses_with(std::shared_ptr<ir::Value> ori, std::shared_ptr<ir::V
     }
 }
 
-ir::InstructionNode substitute(const std::shared_ptr<ir::Instruction> &cur, const std::shared_ptr<ir::Value> &target) {
+ir::InstructionNode substitute(std::shared_ptr<ir::Instruction> cur, std::shared_ptr<ir::Value> target) {
     if (cur == target) {
         logger::ERROR("[opt::util::substitute] cur == target");
         __builtin_unreachable();
@@ -276,6 +268,15 @@ std::shared_ptr<ir::Value> get_phi_value(std::shared_ptr<ir::Phi> phi, std::shar
     }
     logger::ERROR("[opt::util::get_phi_value] phi block not found");
     __builtin_unreachable();
+}
+
+std::shared_ptr<ir::Value> get_phi_value_safe(std::shared_ptr<ir::Phi> phi, std::shared_ptr<ir::BasicBlock> block) {
+    for (size_t i = 0; i < phi->get_operands_ref().size(); i += 2) {
+        if (phi->get_operands_ref()[i + 1] == block) {
+            return phi->get_operands_ref()[i];
+        }
+    }
+    return nullptr;
 }
 
 std::shared_ptr<ir::BasicBlock> get_phi_block(std::shared_ptr<ir::Phi> phi, std::shared_ptr<ir::Value> value) {
