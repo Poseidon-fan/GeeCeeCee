@@ -80,6 +80,8 @@ private:
     std::vector<OptGroup *> early_opts;
     // post lauch opts
     std::vector<OptGroup *> late_opts;
+    // pushed to pipeline `cycle_times` times
+    std::vector<OptGroup *> mid_opts;
     // pipeline cycle times
     int cycle_times;
 };

@@ -52,22 +52,32 @@ void OptEngine::pre_lauch(std::vector<OptGroup *> groups) { this->early_opts = s
 
 void OptEngine::defer(std::vector<OptGroup *> groups) { this->late_opts = std::move(groups); }
 
-void OptEngine::cycle(std::vector<OptGroup *> groups) {
-    for (const auto &group : groups) {
-        pipeline.push_back(group);
-        in_pipeline.insert(group);
-    }
-}
+void OptEngine::cycle(std::vector<OptGroup *> groups) { this->mid_opts = std::move(groups); }
 
 void OptEngine::set_cycle_times(int times) { this->cycle_times = times; }
 
 void OptEngine::compile(ir::Module *module) {
-    while (!pipeline.empty()) {
-        auto *group = pipeline.front();
-        pipeline.pop_front();
-        in_pipeline.erase(group);
-        group->run(module);
+    // 1. early opts
+    for (auto *group : early_opts) group->run(module);
+
+    // 2. main cycle
+    for (int i = 0; i < cycle_times; i++) {
+        for (const auto &group : mid_opts) {
+            pipeline.push_back(group);
+            in_pipeline.insert(group);
+        }
+        while (!pipeline.empty()) {
+            auto *group = pipeline.front();
+            pipeline.pop_front();
+            in_pipeline.erase(group);
+            group->run(module);
+        }
     }
+
+    // 3. late opts
+    for (auto *group : late_opts) group->run(module);
+
+    // 4. clean up
     for (auto *group : groups) delete group;
     for (auto *pass : passes) delete pass;
 }
@@ -217,8 +227,8 @@ void OptEngine::init() {
 
     DEFINE_GROUP(SCCP)
         ->execute({{SparseConditionalConstantPropagation, false}})
-        ->require({CFG});
-        // ->disable({SIMPLE_LOOP, CFG, DOM});
+        ->require({CFG})
+        ->disable({SIMPLE_LOOP, CFG, DOM});
 
     DEFINE_GROUP(FoldConstant)
         ->execute({{ConstFold, false}, {ConstArrayFold, false}});
@@ -249,13 +259,23 @@ void OptEngine::init() {
 
     DEFINE_GROUP(UnrollLoop)
         ->execute({{LoopUnrolling, false}})
-        ->require({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR});
+        ->require({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR})
+        ->disable({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM});
 
     DEFINE_GROUP(ReduceLoopStrength)
         ->execute({{LoopStrengthReduction, false}})
         ->require({SIMPLE_LOOP, LCSSA, IND_VAR});
 
-    pre_lauch({PreTrans, BuildSSA, EliminateTailRecursion, InlineFunc});
+    pre_lauch({
+        PreTrans,
+        BuildSSA,
+        EliminateTailRecursion,
+        InlineFunc,
+        MoveLoopInvariant,
+        ReduceLoopStrength,
+        ReplaceIndVar,
+        UnrollLoop
+    });
     defer({});
     cycle({
         FoldConstant,
@@ -264,7 +284,6 @@ void OptEngine::init() {
         MoveLoopInvariant,
         ReduceLoopStrength,
         ReplaceIndVar,
-        UnrollLoop,
     });
     // clang-format on
 }
