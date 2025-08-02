@@ -278,6 +278,7 @@ void OptEngine::init() {
     });
     defer({});
     cycle({
+        DCE,
         FoldConstant,
         SCCP,
         GCMGVN,
