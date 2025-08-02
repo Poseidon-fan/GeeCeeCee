@@ -20,18 +20,21 @@ void remove_phi(std::shared_ptr<ir::Function> function) {
         if (basic_block->get_instructions_ref().front()->get_ins_type() != ir::Instruction::InstructionType::PHI) {
             continue;
         }
-
+        // insert parallel copies for all predecessors
         auto predecessors_copy = basic_block->opt_info.predecessors;
         for (auto &predecessor_weak : predecessors_copy) {
             auto predecessor = predecessor_weak.lock();
             insert_parallel_copy(predecessor, basic_block);
         }
+
+        // formally eliminate all phi instructions, they still may appear in operands of other instructions
         for (auto &instruction : basic_block->get_instructions()) {
             if (auto phi = std::dynamic_pointer_cast<ir::Phi>(instruction)) {
                 for (auto &predecessor_weak : basic_block->opt_info.predecessors) {
                     auto predecessor = predecessor_weak.lock();
                     auto value = util::get_phi_value_safe(phi, predecessor);
-                    value = value ? value : ir::get_zero(phi->get_type());
+                    // phi may still possess the old basic block instead of the new one added in `insert_parallel_copy`
+                    value = value ? value : util::get_phi_value_safe(phi, predecessor->opt_info.predecessors[0].lock());
                     auto phi_copy =
                         std::dynamic_pointer_cast<ir::PhiCopy>(*std::prev(predecessor->tail_instruction()->node));
                     phi_copy->add(phi, value);
