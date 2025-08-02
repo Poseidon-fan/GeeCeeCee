@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <fstream>
-#include <iostream>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -22,17 +21,54 @@ void PeepHole::run() {
     j_next_optimize();
 }
 
-void PeepHole::data_flow_run() {
+void PeepHole::before_ra_run() {
     loop_peephole();
     delete_useless_def();
     delete_useless_label();
     branch_optimize();
+
+    for (const auto& [name, function] : riscv_module->get_functions()) {
+        // 跳过外部函数（blocks为空的函数）
+        if (function->is_external()) continue;
+        current_function = function;
+
+        // 进行活跃性分析
+        function->liveness_analysis();
+
+        // 对每个基本块执行优化
+        for (auto* block : function->get_blocks()) {
+            // useless_ls_remove(block);
+            // li_0_to_mv_zero(block);
+            // pre_ra_const_value_reuse(block);
+            // pre_ra_const_imm_cal_reuse(block);
+            // pre_ra_const_pointer_reuse(block);
+            add_zero_to_mv(block);
+            // addi_ls_to_ls_offset(block);
+            one_to_zero_beq(block);
+            // seqz_branch_reverse(block);
+        }
+    }
+
+    // 第二轮：对每个函数的基本块执行额外的优化
+    for (const auto& [name, function] : riscv_module->get_functions()) {
+        // 跳过外部函数
+        if (function->is_external()) continue;
+        current_function = function;
+
+        for (auto* block : function->get_blocks()) {
+            // icmp_branch_to_branch(block);
+            sra_sll_to_and(block);
+            // lsw_to_lsd(block);
+            li_to_lui(block);
+        }
+    }
 }
 
 bool PeepHole::peephole() {
     bool is_finished = true;
     
     for (auto& [func_name, function] : riscv_module->get_functions()) {
+        if (function->is_external()) continue;
         // 设置当前正在处理的函数
         current_function = function;
         
@@ -50,22 +86,12 @@ bool PeepHole::peephole() {
                 bool should_increment = true;
                 
                 // 检查并执行各种优化，如果任何优化删除了指令，则不要递增迭代器
-                if (!move_same_reg_optimize(inst_iter, instructions)) {
-                    should_increment = false;
-                }
-                if (!addi_optimize(inst_iter, instructions)) {
-                    should_increment = false;
-                }
-                if (!store_load_optimize(inst_iter, instructions)) {
-                    should_increment = false;
-                }
-                if (!remove_useless_stack_fixer(inst_iter, instructions)) {
-                    should_increment = false;
-                }
-                if (!merge_addi_sp(inst_iter, instructions, block)) {
-                    should_increment = false;
-                }
-                
+                should_increment &= move_same_reg_optimize(inst_iter, instructions);
+                should_increment &= addi_optimize(inst_iter, instructions);
+                should_increment &= store_load_optimize(inst_iter, instructions);
+                should_increment &= remove_useless_stack_fixer(inst_iter, instructions);
+                should_increment &= merge_addi_sp(inst_iter, instructions, block);
+
                 if (should_increment) {
                     ++inst_iter;
                 } else {
@@ -122,6 +148,191 @@ void PeepHole::j_next_optimize() {
     }
 }
 
+void PeepHole::useless_ls_remove(backend::riscv::RVBasicBlock* block) {
+    // 遍历基本块中的所有指令
+    auto& instructions = block->get_insts();
+
+    // 如果指令列表为空或只有一个指令，直接返回
+    if (instructions.size() < 2) {
+        return;
+    }
+
+    for (auto iter = std::next(instructions.begin()); iter != instructions.end();) {
+        backend::riscv::RVInstruction* current_instr = *iter;
+        backend::riscv::RVInstruction* before_instr = std::prev(*iter);
+
+        // 检查前一条指令和当前指令都是内存访问指令（load或store）
+        if (before_instr->is_memory_ins() && current_instr->is_memory_ins()) {
+            // 获取操作数
+            const auto& before_operands = before_instr->get_operands();
+            const auto& current_operands = current_instr->get_operands();
+
+            auto* before_val = before_instr->get_memory_val();
+            auto* current_val = current_instr->get_memory_val();
+            auto* before_base = before_instr->get_memory_base();
+            auto* current_base = current_instr->get_memory_base();
+
+            // 比较addr（地址偏移）
+            auto* before_offset = before_operands[2];
+            auto* current_offset = current_operands[2];
+
+            bool offset_match = true;
+            if (before_offset->get_kind() == backend::riscv::RVOperand::Kind::IMM &&
+                    current_offset->get_kind() == backend::riscv::RVOperand::Kind::IMM) {
+                auto* before_imm = dynamic_cast<backend::riscv::RVImmediate*>(before_offset);
+                auto* current_imm = dynamic_cast<backend::riscv::RVImmediate*>(current_offset);
+                offset_match = (before_imm->value() == current_imm->value());
+            } else {
+                // 其他情况，比较字符串表示
+                offset_match = (before_offset->to_string() == current_offset->to_string());
+            }
+
+            if (offset_match && before_val == current_val && before_base == current_base) {
+                // 从指令列表中移除并更新迭代器
+                iter = (*iter)->delete_self();
+                continue; // 跳过++iter，因为erase已经更新了迭代器
+            }
+        }
+
+        ++iter;
+    }
+}
+
+void PeepHole::li_0_to_mv_zero(backend::riscv::RVBasicBlock* block) {
+    // logger::INFO("li_0_to_mv_zero");
+    // 遍历基本块中的所有指令
+    auto& instructions = block->get_insts();
+
+    // 如果指令列表为空，直接返回
+    if (instructions.empty()) {
+        return;
+    }
+
+    for (auto it = instructions.begin(); it != instructions.end();) {
+        auto* inst = *it;
+
+        // 检查是否是LI指令
+        if (inst->get_type() == backend::riscv::RVInstType::LI) {
+            const auto& operands = inst->get_operands();
+            auto* rd = operands[0];
+            auto* imm = operands[1];
+
+            // 检查立即数是否为0
+            if (auto* immediate = dynamic_cast<backend::riscv::RVImmediate*>(imm)) {
+                if (immediate->value() == 0) {
+                    // 创建mv指令：mv rd, zero
+                    auto* mv_inst = backend::riscv::RVMv::create(rd, backend::riscv::reg_info::get_zero());
+                    it = (*it)->replace_self(mv_inst);
+                    continue;
+                }
+            }
+        }
+
+        ++it;
+    }
+}
+
+void PeepHole::add_zero_to_mv(backend::riscv::RVBasicBlock* block) {
+    // logger::INFO("add_zero_to_mv");
+    // 遍历基本块中的所有指令
+    auto& instructions = block->get_insts();
+
+    // 如果指令列表为空，直接返回
+    if (instructions.empty()) {
+        return;
+    }
+
+    for (auto it = instructions.begin(); it != instructions.end();) {
+        auto* inst = *it;
+
+        // 检查是否是ADD或ADDW指令
+        if (inst->get_type() == backend::riscv::RVInstType::ADD ||
+            inst->get_type() == backend::riscv::RVInstType::ADDW) {
+
+            const auto& operands = inst->get_operands();
+            auto* rd = operands[0];
+            auto* rs1 = operands[1];
+            auto* rs2 = operands[2];
+
+            // 检查rs2是否是零寄存器
+            if (rs2 == backend::riscv::reg_info::get_zero()) {
+                // logger::INFO(inst->to_string());
+                // 创建mv指令：mv rd, rs1
+                auto* mv_inst = backend::riscv::RVMv::create(rd, rs1);
+                it = (*it)->replace_self(mv_inst);
+                continue;
+            }
+
+            // 检查rs1是否是零寄存器
+            if (rs1 == backend::riscv::reg_info::get_zero()) {
+                // 创建mv指令：mv rd, rs2
+                auto* mv_inst = backend::riscv::RVMv::create(rd, rs2);
+                it = (*it)->replace_self(mv_inst);
+                continue;
+            }
+        }
+
+        ++it;
+    }
+}
+
+void PeepHole::one_to_zero_beq(backend::riscv::RVBasicBlock* block) {
+
+    // 遍历指令列表，检查相邻的指令对
+    auto& instructions = block->get_insts();
+    for (auto it = instructions.begin(); it != std::prev(instructions.end());) {
+        auto* current_instr = *it;
+        auto* next_instr = *std::next(it);
+        backend::riscv::RVInstruction* new_branch = nullptr;
+
+        // 检查当前指令是否为LI指令
+        if (current_instr->get_type() == backend::riscv::RVInstType::LI) {
+            const auto& li_operands = current_instr->get_operands();
+            auto* rd = dynamic_cast<backend::riscv::RVReg*>(li_operands[0]);
+            auto* imm = dynamic_cast<backend::riscv::RVImmediate*>(li_operands[1]);
+
+            // 检查下一个指令是否为分支指令
+            if (next_instr->is_b_type_ins()) {
+                const auto& branch_operands = next_instr->get_operands();
+                auto* rs1 = dynamic_cast<backend::riscv::RVReg*>(branch_operands[0]);
+                auto* rs2 = dynamic_cast<backend::riscv::RVReg*>(branch_operands[1]);
+                auto* target = dynamic_cast<backend::riscv::RVLabel*>(branch_operands[2]);
+
+                // 获取zero寄存器
+                auto* zero = backend::riscv::reg_info::get_zero();
+
+                // 检查各种优化条件并直接替换
+                if (imm->value() == 1) {
+                    if (rs1 == rd && next_instr->get_type() == backend::riscv::RVInstType::BGT) {
+                        // li rd, 1; bgt rd, rs2, target -> bge zero, rs2, target
+                        new_branch = backend::riscv::RVBge::create(zero, rs2, target);
+                    } else if (rs2 == rd && next_instr->get_type() == backend::riscv::RVInstType::BLT) {
+                        // li rd, 1; blt rs1, rd, target -> ble rs1, zero, target
+                        new_branch = backend::riscv::RVBle::create(rs1, zero, target);
+                    }
+                } else if (imm->value() == -1) {
+                    if (rs2 == rd && next_instr->get_type() == backend::riscv::RVInstType::BGT) {
+                        // li rd, -1; bgt rs1, rd, target -> bge rs1, zero, target
+                        new_branch = backend::riscv::RVBge::create(rs1, zero, target);
+                    } else if (rs1 == rd && next_instr->get_type() == backend::riscv::RVInstType::BLT) {
+                        // li rd, -1; blt rd, rs2, target -> ble zero, rs2, target
+                        new_branch = backend::riscv::RVBle::create(zero, rs2, target);
+                    }
+                }
+            }
+        }
+        if (new_branch) {
+            // logger::INFO("one_to_zero_beq", block->get_name());
+            // logger::INFO(current_instr->to_string());
+            // logger::INFO(next_instr->to_string());
+            it = (*it)->delete_self();
+            it = (*it)->replace_self(new_branch);
+        } else {
+            ++it;
+        }
+    }
+}
+
 bool PeepHole::move_same_reg_optimize(RVBasicBlock::InstIterator& inst_iter, 
                                        RVBasicBlock::InstList& instructions) {
     bool finished = true;
@@ -142,7 +353,7 @@ bool PeepHole::addi_optimize(RVBasicBlock::InstIterator& inst_iter,
     if (inst_iter != instructions.end() && (*inst_iter)->is_addi_ins()) {
         auto operands = (*inst_iter)->get_operands();
         auto* imm = dynamic_cast<RVImmediate*>(operands[2]);
-        if (imm && imm->value() == 0) {
+        if (imm->value() == 0) {
             auto* def_reg = (*inst_iter)->get_def();
             if (def_reg == operands[1]) {
                 inst_iter = (*inst_iter)->delete_self();
@@ -223,7 +434,7 @@ bool PeepHole::remove_useless_stack_fixer(RVBasicBlock::InstIterator& inst_iter,
                         if (next_inst->get_type() == RVInstType::SUB) {
                             // 查找对应的ADD指令
                             auto node_iter = std::next(next_iter);
-                            assert(dynamic_cast<RVCall*>(*node_iter) != nullptr);
+                            // assert(dynamic_cast<RVCall*>(*node_iter) != nullptr);
                             while (node_iter != instructions.end() &&
                                    ((*node_iter)->get_type() != RVInstType::ADD ||
                                     (*node_iter)->get_def() != reg_info::get_sp())) {
@@ -417,6 +628,93 @@ bool PeepHole::move_useless_mv(RVBasicBlock::InstIterator& inst_iter,
     return finished;
 }
 
+void PeepHole::sra_sll_to_and(backend::riscv::RVBasicBlock* block) {
+    // 将连续的sraiw和slliw指令优化为andi指令
+    auto& instructions = block->get_insts();
+
+    // 遍历指令列表，检查相邻的指令对
+    for (auto iter = instructions.begin(); iter != std::prev(instructions.end());) {
+        backend::riscv::RVInstruction* current_instr = *iter;
+        backend::riscv::RVInstruction* next_instr = *std::next(iter);
+        backend::riscv::RVInstruction* new_andi = nullptr;
+
+        // 检查当前指令是否为SRAIW
+        if (current_instr->get_type() == backend::riscv::RVInstType::SRAIW) {
+            // 检查下一条指令是否为SLLIW
+            if (next_instr->get_type() == backend::riscv::RVInstType::SLLIW) {
+                const auto& sraiw_operands = current_instr->get_operands();
+                const auto& slliw_operands = next_instr->get_operands();
+
+                // 获取SRAIW的操作数
+                auto* sraiw_rd = dynamic_cast<backend::riscv::RVReg*>(sraiw_operands[0]);
+                auto* sraiw_rs1 = dynamic_cast<backend::riscv::RVReg*>(sraiw_operands[1]);
+                auto* sraiw_imm = dynamic_cast<backend::riscv::RVImmediate*>(sraiw_operands[2]);
+
+                // 获取SLLIW的操作数
+                auto* slliw_rd = dynamic_cast<backend::riscv::RVReg*>(slliw_operands[0]);
+                auto* slliw_rs1 = dynamic_cast<backend::riscv::RVReg*>(slliw_operands[1]);
+                auto* slliw_imm = dynamic_cast<backend::riscv::RVImmediate*>(slliw_operands[2]);
+
+                // 检查立即数值是否相同
+                if (sraiw_imm && slliw_imm && sraiw_imm->value() == slliw_imm->value()) {
+                    // 检查SRAIW的目标寄存器是否与SLLIW的源寄存器相同
+                    if (sraiw_rd && slliw_rs1 && sraiw_rd == slliw_rs1) {
+                        // 计算ANDI的立即数值：-(1 << shift_amount)
+                        int shift_amount = static_cast<int>(slliw_imm->value());
+                        int andi_value = -(1 << shift_amount);
+
+                        // 检查立即数是否在有效范围内（-2047到2047）
+                        if (andi_value >= -2048) {
+                            // 创建新的ANDI指令
+                            new_andi = backend::riscv::RVAndi::create(
+                                slliw_rd,           // 目标寄存器
+                                sraiw_rs1,          // 源寄存器
+                                backend::riscv::RVImmediate::create(andi_value)  // 立即数
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        if (new_andi) {
+            iter = (*iter)->delete_self();
+            iter = (*iter)->replace_self(new_andi);
+        } else {
+            ++iter;
+        }
+    }
+}
+
+void PeepHole::li_to_lui(backend::riscv::RVBasicBlock* block) {
+    auto& instructions = block->get_insts();
+
+    for (auto it = instructions.begin(); it != instructions.end();) {
+        auto* inst = *it;
+        backend::riscv::RVInstruction* lui_inst = nullptr;
+        // 检查是否是Li指令
+        if (inst->get_type() == backend::riscv::RVInstType::LI) {
+            const auto& operands = inst->get_operands();
+            // Li指令格式：li rd, imm，操作数为[rd, imm]
+            auto* imm_operand = operands[1];
+            if (auto* imm = dynamic_cast<backend::riscv::RVImmediate*>(imm_operand)) {
+                long long value = imm->value();
+
+                if (value >= 0 && value <= 0x7fffffff && ((value >> 12) << 12) == value) {
+                    // 创建新的Lui指令：lui rd, (value >> 12)
+                    auto* def_reg = inst->get_def();
+                    auto* new_imm = backend::riscv::RVImmediate::create(value >> 12);
+                    lui_inst = backend::riscv::RVLui::create(def_reg, new_imm);
+                }
+            }
+        }
+        if (lui_inst) {
+            it = (*it)->replace_self(lui_inst);
+        } else {
+            ++it;
+        }
+    }
+}
+
 // 合并block
 bool PeepHole::jump_optimize(RVFunction* function, RVBasicBlock* block) {
     bool finished = true;
@@ -578,8 +876,8 @@ void PeepHole::loop_peephole() {
                                         if (other_use) {
                                             continue;
                                         }
-                                        // logger::INFO("loop_peephole");
-                                        // logger::INFO((*next_iter)->to_string());
+                                        logger::INFO("loop_peephole");
+                                        logger::INFO((*next_iter)->to_string());
                                         // 替换使用
                                         for (auto* use_inst : next_def->get_graph_uses()) {
                                             use_inst->replace_regs(next_def, vir_reg);
@@ -624,8 +922,8 @@ void PeepHole::loop_peephole() {
                                     if (other_use) {
                                         continue;
                                     }
-                                    // logger::INFO("loop_peephole");
-                                    // logger::INFO((*next_iter)->to_string());
+                                    logger::INFO("loop_peephole");
+                                    logger::INFO((*next_iter)->to_string());
                                     // 替换使用
                                     for (auto* use_inst : next_def->get_graph_uses()) {
                                         use_inst->replace_regs(next_def, vir_reg);

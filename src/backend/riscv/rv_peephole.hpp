@@ -3,8 +3,6 @@
 
 #pragma once
 #include <unordered_set>
-#include <list>
-#include <memory>
 
 #include "rv_module.hpp"
 #include "rv_basic_block.hpp"
@@ -24,7 +22,7 @@ public:
     void run();
     
     // 数据流优化函数
-    void data_flow_run();
+    void before_ra_run();
     
     // 最终窥孔优化
     void j_next_optimize();
@@ -45,6 +43,10 @@ private:
     bool peephole();
     
     // 各种具体的优化函数
+    void useless_ls_remove(backend::riscv::RVBasicBlock* block);
+    void li_0_to_mv_zero(backend::riscv::RVBasicBlock* block);
+    void add_zero_to_mv(backend::riscv::RVBasicBlock* block);
+    void one_to_zero_beq(backend::riscv::RVBasicBlock* block);
     bool move_same_reg_optimize(RVBasicBlock::InstIterator& inst_iter, 
                                 RVBasicBlock::InstList& instructions);
     bool addi_optimize(RVBasicBlock::InstIterator& inst_iter, 
@@ -57,6 +59,8 @@ private:
                        RVBasicBlock::InstList& instructions, RVBasicBlock* block);
     bool move_useless_mv(RVBasicBlock::InstIterator& inst_iter, 
                                RVBasicBlock::InstList& instructions);
+    void sra_sll_to_and(backend::riscv::RVBasicBlock* block);
+    void li_to_lui(backend::riscv::RVBasicBlock* block);
     bool jump_optimize(RVFunction* function, RVBasicBlock* block);
     
     // 数据流优化相关函数

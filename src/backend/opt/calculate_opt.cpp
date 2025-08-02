@@ -25,7 +25,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule* module) {
         
         // 对每个基本块执行优化
         for (auto* block : function->get_blocks()) {
-            useless_load_remove(block);
+            useless_ls_remove(block);
             li_0_to_mv_zero(block);
             // pre_ra_const_value_reuse(block);
             // pre_ra_const_imm_cal_reuse(block);
@@ -195,7 +195,7 @@ void CalculateOpt::addi_ls_to_ls_offset(backend::riscv::RVBasicBlock* block) {
     }
 }
 
-void CalculateOpt::useless_load_remove(backend::riscv::RVBasicBlock* block) {
+void CalculateOpt::useless_ls_remove(backend::riscv::RVBasicBlock* block) {
     // 遍历基本块中的所有指令
     auto& instructions = block->get_insts();
     

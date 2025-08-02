@@ -94,7 +94,7 @@ inline int run(const Config &config) {
 
         logger::INFO("Starting data flow peephole...");
         backend::riscv::PeepHole peephole(rv_module);
-        peephole.data_flow_run();
+        peephole.before_ra_run();
         logger::INFO("Data flow peephole completed...");
 
         logger::INFO("Starting calculate opt...");

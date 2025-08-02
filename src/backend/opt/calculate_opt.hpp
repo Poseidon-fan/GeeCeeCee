@@ -18,7 +18,7 @@ private:
     static void seqz_branch_reverse(backend::riscv::RVBasicBlock* block);
     static void sra_sll_to_and(backend::riscv::RVBasicBlock* block);
     static void addi_ls_to_ls_offset(backend::riscv::RVBasicBlock* block);
-    static void useless_load_remove(backend::riscv::RVBasicBlock* block);
+    static void useless_ls_remove(backend::riscv::RVBasicBlock* block);
     static void one_to_zero_beq(backend::riscv::RVBasicBlock* block);
     static void add_zero_to_mv(backend::riscv::RVBasicBlock* block);
     static bool match_eq(backend::riscv::RVInstruction* now, backend::riscv::RVInstruction* next, backend::riscv::RVInstruction* far_next);
