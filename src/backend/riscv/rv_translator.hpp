@@ -86,7 +86,7 @@ private:
     // std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
 
     // 分支跳转优化相关
-    std::unordered_map<ir::Br*, std::vector<RVInstruction*>> br_to_branch;
+    std::unordered_map<ir::Br*, std::vector<RVInstruction*>> br_to_branch = std::unordered_map<ir::Br*, std::vector<RVInstruction*>>();
     std::unordered_map<ir::Value*, int> ptr2offset = std::unordered_map<ir::Value*, int>(); // GEP 指针到偏移的映射
 };
 

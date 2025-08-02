@@ -149,7 +149,7 @@ inline int run(const Config &config) {
         logger::INFO("Data flow peephole completed...");
 
         logger::INFO("Starting calculate opt...");
-        backend::opt::CalculateOpt::run_before_ra(rv_module);
+        // backend::opt::CalculateOpt::run_before_ra(rv_module);
         logger::INFO("Calculate opt completed...");
 
         // logger::INFO("Generating assembly output(not allocated)...");
