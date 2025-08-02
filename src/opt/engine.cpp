@@ -281,21 +281,21 @@ void OptEngine::init() {
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
-        DCE,
-        GCMGVN,
-        EliminateTailRecursion,
-        InlineFunc,
-        MoveLoopInvariant,
-        ReduceLoopStrength,
-        ReplaceIndVar,
-        UnrollLoop
+        // DCE,
+        // GCMGVN,
+        // EliminateTailRecursion,
+        // InlineFunc,
+        // MoveLoopInvariant,
+        // ReduceLoopStrength,
+        // ReplaceIndVar,
+        // UnrollLoop
     });
     defer({});
     cycle({
-        DCE,
-        FoldConstant,
-        SCCP,
-        GCMGVN,
+        // DCE,
+        // FoldConstant,
+        // SCCP,
+        // GCMGVN,
     });
     // clang-format on
 }
