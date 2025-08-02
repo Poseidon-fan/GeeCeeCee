@@ -83,7 +83,7 @@ private:
     // 映射表
     std::unordered_map<ir::Value *, RVOperand*> value_to_operand = std::unordered_map<ir::Value *, RVOperand*>();
     std::unordered_map<ir::BasicBlock *, std::string> bb_to_label = std::unordered_map<ir::BasicBlock *, std::string>();
-    // std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
+    std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
 
     // 分支跳转优化相关
     std::unordered_map<ir::Br*, std::vector<RVInstruction*>> br_to_branch = std::unordered_map<ir::Br*, std::vector<RVInstruction*>>();

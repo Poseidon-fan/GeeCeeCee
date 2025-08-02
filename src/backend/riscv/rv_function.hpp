@@ -35,6 +35,7 @@ public:
 
     void alloc_stack(ir::Alloca* alloca);
     int get_alloca_inst_offset(ir::Alloca* alloca);
+    bool has_alloca_inst_offset(ir::Alloca* alloca);
     int get_stack_size() const { return stack_size; }
     void set_stack_size(int size) { stack_size = size; }
 

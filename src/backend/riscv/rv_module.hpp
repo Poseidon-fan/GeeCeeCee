@@ -45,6 +45,9 @@ public:
     RVFunction* get_function(const std::string &name) const;
     const std::unordered_map<std::string, RVFunction*>& get_functions() const;
 
+    // 检查load和store指令的偏移量是否正确
+    void check_memory_offsets() const;
+
 private:
     std::vector<RVGlobalVar*> data_variables = std::vector<RVGlobalVar*>();
     std::vector<RVGlobalVar*> bss_variables = std::vector<RVGlobalVar*>();

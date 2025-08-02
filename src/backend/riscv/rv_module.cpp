@@ -1,5 +1,6 @@
 #include "rv_module.hpp"
 
+#include <cassert>
 #include <cstring>
 
 namespace backend::riscv {
@@ -125,5 +126,44 @@ void RVModule::add_data_variable(RVGlobalVar* var) {
 }
 
 void RVModule::add_bss_variable(RVGlobalVar* var) { bss_variables.push_back(var); }
+
+void RVModule::check_memory_offsets() const {
+    for (const auto& [name, func] : functions) {
+        for (const auto& block : func->get_blocks()) {
+            for (const auto& inst : block->get_insts()) {
+                if (!inst->is_memory_ins()) {
+                    continue;
+                }
+
+                auto* imm = dynamic_cast<RVImmediate*>(inst->get_operands()[2]);
+                int offset = static_cast<int>(imm->value());
+                auto inst_type = inst->get_type();
+                
+                // 检查word类型指令（lw, sw, flw, fsw）的偏移量是否为4的倍数
+                if (inst_type == RVInstType::LW || inst_type == RVInstType::SW || 
+                    inst_type == RVInstType::FLW || inst_type == RVInstType::FSW) {
+                    if (offset % 4 != 0) {
+                        assert(false && "Word类型指令(lw/sw/flw/fsw)的偏移量必须是4的倍数");
+                    }
+                }
+                // 检查double类型指令（ld, sd, fld, fsd）的偏移量是否为8的倍数
+                else if (inst_type == RVInstType::LD || inst_type == RVInstType::SD || 
+                         inst_type == RVInstType::FLD || inst_type == RVInstType::FSD) {
+                    if (offset % 8 != 0) {
+                        assert(false && "Double类型指令(ld/sd/fld/fsd)的偏移量必须是8的倍数");
+                    }
+                }
+                // 检查half word类型指令（lh, lhu, sh）的偏移量是否为2的倍数
+                else if (inst_type == RVInstType::LH || inst_type == RVInstType::LHU || 
+                         inst_type == RVInstType::SH) {
+                    if (offset % 2 != 0) {
+                        assert(false && "Half word类型指令(lh/lhu/sh)的偏移量必须是2的倍数");
+                    }
+                }
+                // byte类型指令（lb, lbu, sb）的偏移量可以是任意值，不需要检查
+            }
+        }
+    }
+}
 
 }  // namespace backend::riscv

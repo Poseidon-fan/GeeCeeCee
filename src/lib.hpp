@@ -114,6 +114,11 @@ inline int run(const Config &config) {
         peephole.run();
         logger::INFO("Final peephole completed...");
 
+        // 检查内存访问指令的偏移量
+        logger::INFO("Checking memory instruction offsets...");
+        rv_module->check_memory_offsets();
+        logger::INFO("Memory offset check completed...");
+
         // Generate and write assembly output
         logger::INFO("Generating assembly output...");
         std::ofstream asm_file(config.asm_path());

@@ -980,8 +980,8 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
     }
     // 3. Alloca
     else if (auto alloca = std::dynamic_pointer_cast<ir::Alloca>(ptr)) {
-        int offset = 0;
-        if (current_function) offset = -current_function->get_alloca_inst_offset(alloca.get());
+        translate_alloca(alloca, bb);
+        int offset = -current_function->get_alloca_inst_offset(alloca.get());
         if (offset < 2048 && offset >= -2048) {
             if (content_ty->is_float_ty()) {
                 res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
@@ -1137,10 +1137,8 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
     }
     // 3. Alloca
     if (auto alloca = std::dynamic_pointer_cast<ir::Alloca>(ptr)) {
-        int offset = 0;
-        if (current_function) {
-            offset = -current_function->get_alloca_inst_offset(alloca.get());
-        }
+        translate_alloca(alloca, bb);
+        int offset = -current_function->get_alloca_inst_offset(alloca.get());
         if (offset < 2048 && offset >= -2048) {
             if (content_ty->is_float_ty()) {
                 if (is_8byte) {
@@ -1357,10 +1355,8 @@ RVOperand *RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
 
     // alloca
     if (auto alloca = std::dynamic_pointer_cast<ir::Alloca>(ir_value)) {
-        int offset = 0;
-        if (current_function) {
-            offset = -current_function->get_alloca_inst_offset(alloca.get());
-        }
+        translate_alloca(alloca, bb);
+        int offset = -current_function->get_alloca_inst_offset(alloca.get());
         RVVirReg *res_reg = allocate_register();
         if (offset >= -2048 && offset < 2048) {
             bb->add_inst(RVAddi::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
@@ -2147,6 +2143,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
 void RVTranslator::translate_alloca(std::shared_ptr<ir::Alloca> alloca, RVBasicBlock::Ptr bb) {
     // 不预先存在寄存器里, 先存个信息, 用到再加载出来
     // 注意alloca不能存进value2operand里！！
+    // predefines?
     current_function->alloc_stack(alloca.get());
 }
 

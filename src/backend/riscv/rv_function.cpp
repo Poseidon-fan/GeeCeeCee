@@ -49,6 +49,9 @@ std::string RVFunction::to_string() const {
 }
 
 void RVFunction::alloc_stack(ir::Alloca* alloca) {
+    if (has_alloca_inst_offset(alloca)) {
+        return;
+    }
     auto content_ty = alloca->get_content_type();
     int size = 0;
     
@@ -73,6 +76,10 @@ int RVFunction::get_alloca_inst_offset(ir::Alloca* alloca) {
         assert(false);
     }
     return it->second;
+}
+
+bool RVFunction::has_alloca_inst_offset(ir::Alloca* alloca) {
+    return alloca_inst_offset_map.find(alloca) != alloca_inst_offset_map.end();
 }
 
 void RVFunction::add_virtual_register(RVVirReg *vir_reg) {
