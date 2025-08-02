@@ -202,7 +202,7 @@ void OptEngine::init() {
 
     DEFINE_GROUP(BuildLCSSA)
         ->execute({{LoopClosedSSA, false}})
-        ->require({LOOP, SIMPLE_LOOP})
+        ->require({LOOP, SIMPLE_LOOP, DOM})
         ->attach(LCSSA);
 
     DEFINE_GROUP(AnalyzeAlias)
@@ -232,7 +232,8 @@ void OptEngine::init() {
         ->require({CFG});
 
     DEFINE_GROUP(DCE)
-        ->execute({{DeadCodeElimination, true}});
+        ->execute({{DeadCodeElimination, true}})
+        ->require({SIDE_EFFECT});
 
     DEFINE_GROUP(SCCP)
         ->execute({{SparseConditionalConstantPropagation, false}})
@@ -245,12 +246,12 @@ void OptEngine::init() {
     DEFINE_GROUP(InlineFunc)
         ->execute({{FunctionInlining, false}})
         ->require({CALL_GRAPH})
-        ->disable({CFG, DOM, LOOP, SIMPLE_LOOP})
+        ->disable({LOOP, CFG, DOM, LOOP, SIMPLE_LOOP})
         ->expose({DCE});
 
     DEFINE_GROUP(EliminateTailRecursion)
         ->execute({{TailRecursionElimination, false}})
-        ->disable({CFG, DOM, LOOP, SIMPLE_LOOP})
+        ->disable({LOOP, CFG, DOM, LOOP, SIMPLE_LOOP})
         ->expose({InlineFunc});
 
     DEFINE_GROUP(GCMGVN)
@@ -264,37 +265,37 @@ void OptEngine::init() {
 
     DEFINE_GROUP(ReplaceIndVar)
         ->execute({{InductionVariableReplacement, false}})
-        ->require({SIMPLE_LOOP, LCSSA, IND_VAR, TRIP_COUNT, SCEV});
+        ->require({LOOP, SIMPLE_LOOP, LCSSA, IND_VAR, TRIP_COUNT, SCEV});
 
     DEFINE_GROUP(UnrollLoop)
         ->execute({{LoopUnrolling, false}})
-        ->require({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR})
-        ->disable({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM})
+        ->require({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM})
         ->follow({MergeBlock, DCE})
         ->expose({SCCP, FoldConstant});
 
     DEFINE_GROUP(ReduceLoopStrength)
         ->execute({{LoopStrengthReduction, false}})
-        ->require({SIMPLE_LOOP, LCSSA, IND_VAR});
+        ->require({LOOP, SIMPLE_LOOP, LCSSA, IND_VAR});
 
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
-        // DCE,
-        // EliminateTailRecursion,
-        // InlineFunc,
-        // GCMGVN,
-        // MoveLoopInvariant,
-        // ReduceLoopStrength,
-        // ReplaceIndVar,
-        // UnrollLoop
+        DCE,
+        EliminateTailRecursion,
+        InlineFunc,
+        GCMGVN,
+        MoveLoopInvariant,
+        ReduceLoopStrength,
+        ReplaceIndVar,
+        UnrollLoop
     });
     defer({});
     cycle({
-        // DCE,
-        // FoldConstant,
-        // SCCP,
-        // GCMGVN,
+        DCE,
+        FoldConstant,
+        SCCP,
+        GCMGVN,
     });
     // clang-format on
 }
