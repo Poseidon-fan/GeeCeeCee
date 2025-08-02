@@ -141,6 +141,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
 
     // 处理函数参数
     current_function->translate_args(ir_func->get_arguments_ref(), value_to_operand, real_entry_bb);
+    real_entry_bb->add_inst(RVJ::create(RVLabel::create(bb_to_label[ir_entry_bb.get()])));
 
     // 翻译所有基本块
     for (auto &ir_bb : ir_func->get_basic_blocks()) {
