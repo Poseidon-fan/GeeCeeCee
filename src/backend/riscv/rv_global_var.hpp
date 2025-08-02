@@ -18,8 +18,8 @@ public:
     ~RVGlobalVar();
 
 private:
-    ir::GlobalVariable *gv;
-    bool is_zero_init_ = false;
+    ir::GlobalVariable *gv = nullptr;
+    bool is_zero_init = false;
 };
 
 }  // namespace backend::riscv

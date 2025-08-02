@@ -83,6 +83,8 @@ enum class RVInstType {
     BNE,
     BLT,
     BGE,
+    BGT,
+    BLE,
     // U-type
     LUI,
     AUIPC,
@@ -171,6 +173,8 @@ public:
             case RVInstType::BNE:
             case RVInstType::BLT:
             case RVInstType::BGE:
+            case RVInstType::BGT:
+            case RVInstType::BLE:
                 return true;
             default:
                 return false;
@@ -250,6 +254,8 @@ public:
             case RVInstType::BNE:
             case RVInstType::BLT:
             case RVInstType::BGE:
+            case RVInstType::BGT:
+            case RVInstType::BLE:
                 return true;
             default:
                 return false;
@@ -339,7 +345,7 @@ protected:
     RVInstType type;
     std::vector<RVOperand*> operands;
     RVBasicBlock::InstIterator inst_iterator;  // 指向该指令在指令列表中的位置
-    RVBasicBlock* parent_block; // 指向该指令所属的基本块
+    RVBasicBlock* parent_block = nullptr; // 指向该指令所属的基本块
 };
 
 /* --- 带 create 的具体指令模板 --- */
@@ -425,6 +431,8 @@ using RVBeq = RVInstImpl<RVInstType::BEQ, 3>;    // beq rs1, rs2, offset
 using RVBne = RVInstImpl<RVInstType::BNE, 3>;    // bne rs1, rs2, offset
 using RVBlt = RVInstImpl<RVInstType::BLT, 3>;    // blt rs1, rs2, offset
 using RVBge = RVInstImpl<RVInstType::BGE, 3>;    // bge rs1, rs2, offset
+using RVBgt = RVInstImpl<RVInstType::BGT, 3>;    // bgt rs1, rs2, offset
+using RVBle = RVInstImpl<RVInstType::BLE, 3>;    // ble rs1, rs2, offset
 
 // U-type (2 operands: rd, imm)
 using RVLui = RVInstImpl<RVInstType::LUI, 2>;      // lui rd, imm

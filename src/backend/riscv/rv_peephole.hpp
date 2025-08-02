@@ -30,16 +30,16 @@ public:
     void j_next_optimize();
 
 private:
-    RVModule* riscv_module;
+    RVModule* riscv_module = nullptr;
     
     // 当前正在处理的函数
-    RVFunction* current_function;
+    RVFunction* current_function = nullptr;
     
     // 活跃信息映射
-    std::unordered_map<RVBasicBlock*, BlockLiveInfo> live_info_map;
+    std::unordered_map<RVBasicBlock*, BlockLiveInfo> live_info_map = std::unordered_map<RVBasicBlock*, BlockLiveInfo>();
     
     // 受影响的寄存器集合
-    std::unordered_set<RVReg*> influenced_reg;
+    std::unordered_set<RVReg*> influenced_reg = std::unordered_set<RVReg*>();
     
     // 主要的窥孔优化函数
     bool peephole();

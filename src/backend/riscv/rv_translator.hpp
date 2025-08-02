@@ -3,7 +3,6 @@
 
 #pragma once
 #include <memory>
-#include <map>
 #include <vector>
 #include <cstdlib>
 
@@ -12,7 +11,6 @@
 #include "rv_operand.hpp"
 #include "rv_basic_block.hpp"
 #include "rv_function.hpp"
-#include "rv_reg_info.hpp"
 
 namespace backend::riscv {
 
@@ -77,19 +75,19 @@ private:
     int get_shift(int temp);
 
 private:
-    ir::Module *ir_module;
-    RVModule* rv_module;
-    RVFunction::Ptr current_function;
-    RVBasicBlock::Ptr current_basic_block;
+    ir::Module *ir_module = nullptr;
+    RVModule* rv_module = nullptr;
+    RVFunction::Ptr current_function = nullptr;
+    RVBasicBlock::Ptr current_basic_block = nullptr;
 
     // 映射表
-    std::unordered_map<ir::Value *, RVOperand*> value_to_operand;
-    std::unordered_map<ir::BasicBlock *, std::string> bb_to_label;
+    std::unordered_map<ir::Value *, RVOperand*> value_to_operand = std::unordered_map<ir::Value *, RVOperand*>();
+    std::unordered_map<ir::BasicBlock *, std::string> bb_to_label = std::unordered_map<ir::BasicBlock *, std::string>();
     // std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
-    std::unordered_map<ir::Value*, int> ptr2offset; // GEP 指针到偏移的映射
-    
+
     // 分支跳转优化相关
     std::unordered_map<ir::Br*, std::vector<RVInstruction*>> br_to_branch;
+    std::unordered_map<ir::Value*, int> ptr2offset = std::unordered_map<ir::Value*, int>(); // GEP 指针到偏移的映射
 };
 
 }  // namespace backend::riscv

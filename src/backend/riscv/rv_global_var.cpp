@@ -52,7 +52,7 @@ void print_constant(ir::Constant *constant, std::string &out) {
 
 namespace backend::riscv {
 
-RVGlobalVar::RVGlobalVar(ir::GlobalVariable *gv, bool is_zero_init) : gv(gv), is_zero_init_(is_zero_init) {}
+RVGlobalVar::RVGlobalVar(ir::GlobalVariable *gv, bool is_zero_init) : gv(gv), is_zero_init(is_zero_init) {}
 
 RVGlobalVar::~RVGlobalVar() {
     // 假设gv的生命周期由外部管理，这里不delete
@@ -71,7 +71,7 @@ std::string RVGlobalVar::to_string() const {
     ret += var_name + ":\n";
 
     auto init = gv->get_init_value();
-    if (is_zero_init_) {
+    if (is_zero_init) {
         // 全零初始化
         auto ptr_type = dynamic_cast<ir::PointerType *>(gv->get_type().get());
         int size_in_bits = ptr_type->get_reference_type()->bits_num();
@@ -85,7 +85,7 @@ std::string RVGlobalVar::to_string() const {
 }
 
 bool RVGlobalVar::is_zero_initialized() const {
-    return is_zero_init_;
+    return is_zero_init;
 }
 
 }  // namespace backend::riscv
