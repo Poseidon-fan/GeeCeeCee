@@ -7,6 +7,7 @@
 #include <unordered_map>
 
 #include "type.hpp"
+#include "util.hpp"
 #include "value.hpp"
 // implementation for `create` method
 namespace ir {
@@ -197,6 +198,24 @@ std::shared_ptr<Phi> Phi::create(const std::shared_ptr<BasicBlock> &parent_block
     return phi;
 }
 
+std::shared_ptr<PhiCopy> PhiCopy::create(const std::shared_ptr<BasicBlock> &parent_block, std::string name) {
+    std::shared_ptr<PhiCopy> phi_copy(new PhiCopy(parent_block, VoidType::get(), name));
+    return phi_copy;
+}
+
+std::shared_ptr<Move> Move::create(const std::shared_ptr<BasicBlock> &parent_block,
+                                   const std::shared_ptr<Value> &src,
+                                   const std::shared_ptr<Value> &dst,
+                                   std::string name) {
+    assert(src->get_type() == dst->get_type());
+    std::shared_ptr<Move> move(new Move(parent_block, src->get_type(), name));
+    move->add_operand(src);
+    move->add_operand(dst);
+    src->add_user(move);
+    dst->add_user(move);
+    return move;
+}
+
 }  // namespace ir
 
 // implementation for `to_string` method
@@ -327,6 +346,21 @@ std::string Phi::to_string() const {
         if (i != 0) res += ", ";
         res += "[ " + operands[i]->get_name() + ", %" + operands[i + 1]->get_name() + " ]";
     }
+    return res;
+}
+
+std::string PhiCopy::to_string() const {
+    std::string res = name + " = phi_copy " + type->to_string() + " ";
+    for (size_t i = 0; i < phis.size(); i++) {
+        if (i != 0) res += ", ";
+        res += "[ " + phis[i]->get_name() + ", %" + values[i]->get_name() + " ]";
+    }
+    return res;
+}
+
+std::string Move::to_string() const {
+    std::string res = "move " + type->to_string() + " ";
+    res += operands[0]->get_name() + " to " + operands[1]->get_name();
     return res;
 }
 
@@ -476,6 +510,18 @@ std::shared_ptr<Instruction> Phi::clone() const {
         blocks.push_back(std::dynamic_pointer_cast<BasicBlock>(operands[i + 1]));
     }
     return Phi::create(nullptr, values, blocks, type, gen_local_var_name());
+}
+
+std::shared_ptr<Instruction> PhiCopy::clone() const {
+    std::shared_ptr<PhiCopy> cloned = create(nullptr, gen_local_var_name());
+    for (size_t i = 0; i < phis.size(); ++i) {
+        cloned->add(phis[i], values[i]);
+    }
+    return cloned;
+}
+
+std::shared_ptr<Instruction> Move::clone() const {
+    return create(nullptr, operands[0], operands[1], gen_local_var_name());
 }
 
 }  // namespace ir

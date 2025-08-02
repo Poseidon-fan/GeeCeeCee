@@ -23,6 +23,7 @@ COMMON_PASS(ConstFold);
 COMMON_PASS(RemoveUnreachableBasicBlocks);
 COMMON_PASS(DominanceAnalyzation);
 COMMON_PASS(Mem2Reg);
+COMMON_PASS(RemovePhi);
 COMMON_PASS(DeadCodeElimination);
 COMMON_PASS(FunctionInlining);
 COMMON_PASS(GepSplitting);  // This optimization is deprecated, as it interferes with the ConstArrayFold optimization
@@ -50,6 +51,7 @@ COMMON_PASS(InductionVariableReplacement);
 COMMON_PASS(LoopUnrolling);
 COMMON_PASS(LoopStrengthReduction);
 COMMON_PASS(TripCountAnalyzation);
+COMMON_PASS(PtrAllocaReduction);
 
 }  // namespace opt::pass
 

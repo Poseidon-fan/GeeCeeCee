@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "type.hpp"
+#include "util.hpp"
 #include "value.hpp"
 namespace ir {
 class Ret : public Instruction {
@@ -343,7 +344,6 @@ public:
                                                      const std::shared_ptr<Type> &type,
                                                      std::string name = "");
     bool is_lcssa = false;  // if the phi is inserted by `LoopClosedSSA`
-    void update_operand(const std::shared_ptr<BasicBlock> &basic_block, const std::shared_ptr<Value> &value);
     [[nodiscard]] std::vector<std::shared_ptr<Value>> values() const {
         std::vector<std::shared_ptr<Value>> result;
         for (size_t i = 0; i + 1 < operands.size(); i += 2) {
@@ -359,6 +359,60 @@ private:
                  const std::shared_ptr<Type> &type,
                  std::string name = "")
         : Instruction(type, InstructionType::PHI, parent_block, name) {}
+};
+
+class PhiCopy : public Instruction {
+public:
+    [[nodiscard]] static std::shared_ptr<PhiCopy> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                         std::string name = "");
+    [[nodiscard]] std::vector<std::shared_ptr<Phi>> get_phis() const { return phis; }
+    [[nodiscard]] std::vector<std::shared_ptr<Value>> get_values() const { return values; }
+    void add(const std::shared_ptr<Phi> &phi, const std::shared_ptr<Value> &value) {
+        phis.push_back(phi);
+        values.push_back(value);
+    }
+
+    void remove(const std::shared_ptr<Phi> &phi, const std::shared_ptr<Value> &value) {
+        for (auto i = 0; i < phis.size(); ++i) {
+            if (phis[i] == phi && values[i] == value) {
+                phis.erase(phis.begin() + i);
+                values.erase(values.begin() + i);
+                break;
+            }
+        }
+    }
+    void change_value(size_t idx, const std::shared_ptr<Value> &value) {
+        if (idx < values.size()) {
+            values[idx] = value;
+        }
+    }
+    std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
+
+private:
+    std::vector<std::shared_ptr<Phi>> phis;
+    std::vector<std::shared_ptr<Value>> values;
+    explicit PhiCopy(const std::shared_ptr<BasicBlock> &parent_block,
+                     const std::shared_ptr<Type> &type,
+                     std::string name = "")
+        : Instruction(type, InstructionType::PHICOPY, parent_block, name) {}
+};
+
+class Move : public Instruction {
+public:
+    [[nodiscard]] static std::shared_ptr<Move> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                      const std::shared_ptr<Value> &src,
+                                                      const std::shared_ptr<Value> &dst,
+                                                      std::string name = "");
+
+    std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
+
+private:
+    explicit Move(const std::shared_ptr<BasicBlock> &parent_block,
+                  const std::shared_ptr<Type> &type,
+                  std::string name = "")
+        : Instruction(type, InstructionType::MOVE, parent_block, name) {}
 };
 
 }  // namespace ir
