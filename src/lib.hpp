@@ -6,7 +6,6 @@
 #include <iostream>
 #include <sstream>
 
-#include "backend/opt/calculate_opt.hpp"
 #include "backend/riscv/rv_peephole.hpp"
 #include "backend/riscv/rv_reg_allocator.hpp"
 #include "backend/riscv/rv_reordering.hpp"
