@@ -60,6 +60,7 @@ inline int run(const Config &config) {
     }
 
     opt::pass::RemovePhi().run(module);
+    opt::pass::ControlFlowGraphAnalyzation().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.llvm_ir_after_remove_phi_path());
