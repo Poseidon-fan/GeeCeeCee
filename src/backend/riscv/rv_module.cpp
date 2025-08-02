@@ -69,7 +69,7 @@ std::string RVModule::emit() const {
     if (!data_variables.empty()) {
         output += ".data\n";
         for (const auto &gv : data_variables) {
-            output += ".align 2\n";
+            output += ".align 3\n";
             output += gv->to_string();
         }
         output += "\n";
@@ -77,9 +77,9 @@ std::string RVModule::emit() const {
 
     // 生成浮点常量数据段
     if (!float_constants.empty()) {
-        output += ".section .srodata.cst4,\"aM\",@progbits,4\n";
-        output += "    .align 2\n";
+        output += ".section .srodata.cst4, \"aM\", @progbits, 4\n";
         for (const auto &[val, f_const] : float_constants) {
+            output += ".align 2\n";
             output += f_const->getName() + ":\n";
             int i_val;
             std::memcpy(&i_val, &val, sizeof(int));
