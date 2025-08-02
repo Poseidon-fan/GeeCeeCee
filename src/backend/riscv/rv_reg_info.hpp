@@ -15,6 +15,7 @@ RVPhyReg* get_ra();    // x1, return address
 RVPhyReg* get_sp();    // x2, stack pointer
 RVPhyReg* get_gp();    // x3, global pointer
 RVPhyReg* get_tp();    // x4, thread pointer
+RVPhyReg* get_a0();
 
 // Accessors for argument registers (a0-a7)
 RVPhyReg* get_arg_reg(int index);

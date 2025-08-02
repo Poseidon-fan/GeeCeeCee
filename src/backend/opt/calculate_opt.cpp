@@ -4,6 +4,8 @@
 #include <unordered_map>
 #include <vector>
 #include <queue>
+#include <iterator>
+#include <climits>
 
 #include "log.hpp"
 #include "backend/riscv/rv_instruction.hpp"
@@ -11,8 +13,6 @@
 #include "backend/riscv/rv_reg_info.hpp"
 
 namespace backend::opt {
-
-std::unordered_map<backend::riscv::RVReg*, long> CalculateOpt::re_to_int;
 
 void CalculateOpt::run_before_ra(backend::riscv::RVModule* module) {
     // 第一轮：对每个函数进行活跃性分析和基本优化
@@ -27,13 +27,13 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule* module) {
         for (auto* block : function->get_blocks()) {
             useless_load_remove(block);
             li_0_to_mv_zero(block);
-            pre_ra_const_value_reuse(block);
-            pre_ra_const_imm_cal_reuse(block);
-            pre_ra_const_pointer_reuse(block);
+            // pre_ra_const_value_reuse(block);
+            // pre_ra_const_imm_cal_reuse(block);
+            // pre_ra_const_pointer_reuse(block);
             add_zero_to_mv(block);
             addi_ls_to_ls_offset(block);
             one_to_zero_beq(block);
-            seqz_branch_reverse(block); //TODO
+            // seqz_branch_reverse(block);
         }
     }
     
@@ -43,9 +43,9 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule* module) {
         if (function->is_external()) continue;
         
         for (auto* block : function->get_blocks()) {
-            icmp_branch_to_branch(block);
+            // icmp_branch_to_branch(block);
             sra_sll_to_and(block);
-            lsw_to_lsd(block);
+            // lsw_to_lsd(block);
             li_to_lui(block);
         }
     }
@@ -60,7 +60,60 @@ void CalculateOpt::seqz_branch_reverse(backend::riscv::RVBasicBlock* block) {
 }
 
 void CalculateOpt::sra_sll_to_and(backend::riscv::RVBasicBlock* block) {
-    // TODO: sra sll转换为and
+    // 将连续的sraiw和slliw指令优化为andi指令
+    auto& instructions = block->get_insts();
+
+    // 遍历指令列表，检查相邻的指令对
+    for (auto iter = instructions.begin(); iter != std::prev(instructions.end());) {
+        backend::riscv::RVInstruction* current_instr = *iter;
+        backend::riscv::RVInstruction* next_instr = *std::next(iter);
+        backend::riscv::RVInstruction* new_andi = nullptr;
+        
+        // 检查当前指令是否为SRAIW
+        if (current_instr->get_type() == backend::riscv::RVInstType::SRAIW) {
+            // 检查下一条指令是否为SLLIW
+            if (next_instr->get_type() == backend::riscv::RVInstType::SLLIW) {
+                const auto& sraiw_operands = current_instr->get_operands();
+                const auto& slliw_operands = next_instr->get_operands();
+                
+                // 获取SRAIW的操作数
+                auto* sraiw_rd = dynamic_cast<backend::riscv::RVReg*>(sraiw_operands[0]);
+                auto* sraiw_rs1 = dynamic_cast<backend::riscv::RVReg*>(sraiw_operands[1]);
+                auto* sraiw_imm = dynamic_cast<backend::riscv::RVImmediate*>(sraiw_operands[2]);
+
+                // 获取SLLIW的操作数
+                auto* slliw_rd = dynamic_cast<backend::riscv::RVReg*>(slliw_operands[0]);
+                auto* slliw_rs1 = dynamic_cast<backend::riscv::RVReg*>(slliw_operands[1]);
+                auto* slliw_imm = dynamic_cast<backend::riscv::RVImmediate*>(slliw_operands[2]);
+
+                // 检查立即数值是否相同
+                if (sraiw_imm && slliw_imm && sraiw_imm->value() == slliw_imm->value()) {
+                    // 检查SRAIW的目标寄存器是否与SLLIW的源寄存器相同
+                    if (sraiw_rd && slliw_rs1 && sraiw_rd == slliw_rs1) {
+                        // 计算ANDI的立即数值：-(1 << shift_amount)
+                        int shift_amount = static_cast<int>(slliw_imm->value());
+                        int andi_value = -(1 << shift_amount);
+
+                        // 检查立即数是否在有效范围内（-2047到2047）
+                        if (andi_value >= -2048) {
+                            // 创建新的ANDI指令
+                            new_andi = backend::riscv::RVAndi::create(
+                                slliw_rd,           // 目标寄存器
+                                sraiw_rs1,          // 源寄存器
+                                backend::riscv::RVImmediate::create(andi_value)  // 立即数
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        if (new_andi) {
+            iter = (*iter)->delete_self();
+            iter = (*iter)->replace_self(new_andi);
+        } else {
+            ++iter;
+        }
+    }
 }
 
 void CalculateOpt::addi_ls_to_ls_offset(backend::riscv::RVBasicBlock* block) {
@@ -132,10 +185,7 @@ void CalculateOpt::addi_ls_to_ls_offset(backend::riscv::RVBasicBlock* block) {
             
             if (can_remove) {
                 // logger::INFO((*iter)->to_string());
-                // 直接在循环中删除指令
-                (*iter)->delete_graph_uses();
-                iter = instructions.erase(iter);
-                delete current_instr;
+                iter = (*iter)->delete_self();
             } else {
                 ++iter;
             }
@@ -185,10 +235,8 @@ void CalculateOpt::useless_load_remove(backend::riscv::RVBasicBlock* block) {
             }
 
             if (offset_match && before_val == current_val && before_base == current_base) {
-                // 清理图使用关系
-                (*iter)->delete_graph_uses();
                 // 从指令列表中移除并更新迭代器
-                iter = instructions.erase(iter);
+                iter = (*iter)->delete_self();
                 continue; // 跳过++iter，因为erase已经更新了迭代器
             }
         }
@@ -198,7 +246,60 @@ void CalculateOpt::useless_load_remove(backend::riscv::RVBasicBlock* block) {
 }
 
 void CalculateOpt::one_to_zero_beq(backend::riscv::RVBasicBlock* block) {
-    // TODO: 1到0的beq转换
+
+    // 遍历指令列表，检查相邻的指令对
+    auto& instructions = block->get_insts();
+    for (auto it = instructions.begin(); it != std::prev(instructions.end());) {
+        auto* current_instr = *it;
+        auto* next_instr = *std::next(it);
+        backend::riscv::RVInstruction* new_branch = nullptr;
+
+        // 检查当前指令是否为LI指令
+        if (current_instr->get_type() == backend::riscv::RVInstType::LI) {
+            const auto& li_operands = current_instr->get_operands();
+            auto* rd = dynamic_cast<backend::riscv::RVReg*>(li_operands[0]);
+            auto* imm = dynamic_cast<backend::riscv::RVImmediate*>(li_operands[1]);
+
+            // 检查下一个指令是否为分支指令
+            if (next_instr->is_b_type_ins()) {
+                const auto& branch_operands = next_instr->get_operands();
+                auto* rs1 = dynamic_cast<backend::riscv::RVReg*>(branch_operands[0]);
+                auto* rs2 = dynamic_cast<backend::riscv::RVReg*>(branch_operands[1]);
+                auto* target = dynamic_cast<backend::riscv::RVLabel*>(branch_operands[2]);
+
+                // 获取zero寄存器
+                auto* zero = backend::riscv::reg_info::get_zero();
+
+                // 检查各种优化条件并直接替换
+                if (imm->value() == 1) {
+                    if (rs1 == rd && next_instr->get_type() == backend::riscv::RVInstType::BGT) {
+                        // li rd, 1; bgt rd, rs2, target -> bge zero, rs2, target
+                        new_branch = backend::riscv::RVBge::create(zero, rs2, target);
+                    } else if (rs2 == rd && next_instr->get_type() == backend::riscv::RVInstType::BLT) {
+                        // li rd, 1; blt rs1, rd, target -> ble rs1, zero, target
+                        new_branch = backend::riscv::RVBle::create(rs1, zero, target);
+                    }
+                } else if (imm->value() == -1) {
+                    if (rs2 == rd && next_instr->get_type() == backend::riscv::RVInstType::BGT) {
+                        // li rd, -1; bgt rs1, rd, target -> bge rs1, zero, target
+                        new_branch = backend::riscv::RVBge::create(rs1, zero, target);
+                    } else if (rs1 == rd && next_instr->get_type() == backend::riscv::RVInstType::BLT) {
+                        // li rd, -1; blt rd, rs2, target -> ble zero, rs2, target
+                        new_branch = backend::riscv::RVBle::create(zero, rs2, target);
+                    }
+                }
+            }
+        }
+        if (new_branch) {
+            // logger::INFO("one_to_zero_beq", block->get_name());
+            // logger::INFO(current_instr->to_string());
+            // logger::INFO(next_instr->to_string());
+            it = (*it)->delete_self();
+            it = (*it)->replace_self(new_branch);
+        } else {
+            ++it;
+        }
+    }
 }
 
 void CalculateOpt::add_zero_to_mv(backend::riscv::RVBasicBlock* block) {
@@ -224,36 +325,20 @@ void CalculateOpt::add_zero_to_mv(backend::riscv::RVBasicBlock* block) {
             auto* rs2 = operands[2];
 
             // 检查rs2是否是零寄存器
-            if (auto* rs2_reg = dynamic_cast<backend::riscv::RVPhyReg*>(rs2)) {
-                if (rs2_reg == backend::riscv::reg_info::get_zero()) {
-                    // logger::INFO(inst->to_string());
-                    // 创建mv指令：mv rd, rs1
-                    auto* mv_inst = backend::riscv::RVMv::create(rd, rs1);
-                    mv_inst->update_graph_uses();
-                    // 清理旧指令的图使用关系
-                    inst->delete_graph_uses();
-                    // 插入新指令
-                    instructions.insert(it, mv_inst);
-                    // 删除旧指令
-                    it = instructions.erase(it);
-                    continue;
-                }
+            if (rs2 == backend::riscv::reg_info::get_zero()) {
+                // logger::INFO(inst->to_string());
+                // 创建mv指令：mv rd, rs1
+                auto* mv_inst = backend::riscv::RVMv::create(rd, rs1);
+                it = (*it)->replace_self(mv_inst);
+                continue;
             }
 
             // 检查rs1是否是零寄存器
-            if (auto* rs1_reg = dynamic_cast<backend::riscv::RVPhyReg*>(rs1)) {
-                if (rs1_reg == backend::riscv::reg_info::get_zero()) {
-                    // 创建mv指令：mv rd, rs2
-                    auto* mv_inst = backend::riscv::RVMv::create(rd, rs2);
-                    mv_inst->update_graph_uses();
-                    // 清理旧指令的图使用关系
-                    inst->delete_graph_uses();
-                    // 插入新指令
-                    instructions.insert(it, mv_inst);
-                    // 删除旧指令
-                    it = instructions.erase(it);
-                    continue;
-                }
+            if (rs1 == backend::riscv::reg_info::get_zero()) {
+                // 创建mv指令：mv rd, rs2
+                auto* mv_inst = backend::riscv::RVMv::create(rd, rs2);
+                it = (*it)->replace_self(mv_inst);
+                continue;
             }
         }
         
@@ -298,7 +383,11 @@ void CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock* block)
     
     for (auto it = instructions.begin(); it != instructions.end();) {
         auto* instr = *it;
-        
+        if (dynamic_cast<riscv::RVPhyReg*>(instr->get_def())) {
+            ++it;
+            continue;
+        }
+
         // 检查指令是否有定义操作数，如果有且不是Li指令，则删除所有重定义的寄存器
         if (instr->get_type() != backend::riscv::RVInstType::LI) {
             auto* def_reg = instr->get_def();
@@ -328,6 +417,7 @@ void CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock* block)
                 // 检查是否已经记录了这个值
                 auto map_it = map.find(value);
                 if (map_it != map.end()) {
+                    // logger::INFO(def_reg->to_string());
                      // 如果前面有记录这个值，那么就将这个li给删掉，然后将后面的所有使用这个的寄存器都换掉
                      auto* now_reg = map_it->second.first;
                      if (now_reg != def_reg) {
@@ -339,10 +429,8 @@ void CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock* block)
                     }
                     map_it->second.second = range;  // 刷新生存周期
                     // logger::INFO(instr->to_string());
-                    
-                    // 删除重复的Li指令
-                    instr->delete_graph_uses();
-                    it = instructions.erase(it);
+
+                    it = (*it)->delete_self();
                     continue;  // 跳过++it，因为erase已经更新了迭代器
                  } else {
                     // 删除所有使用def_reg的记录
@@ -375,17 +463,48 @@ void CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock* block)
 }
 
 void CalculateOpt::li_to_lui(backend::riscv::RVBasicBlock* block) {
-    // TODO: li转换为lui
+    auto& instructions = block->get_insts();
+
+    for (auto it = instructions.begin(); it != instructions.end();) {
+        auto* inst = *it;
+        backend::riscv::RVInstruction* lui_inst = nullptr;
+        // 检查是否是Li指令
+        if (inst->get_type() == backend::riscv::RVInstType::LI) {
+            const auto& operands = inst->get_operands();
+            // Li指令格式：li rd, imm，操作数为[rd, imm]
+            auto* imm_operand = operands[1];
+            if (auto* imm = dynamic_cast<backend::riscv::RVImmediate*>(imm_operand)) {
+                long long value = imm->value();
+
+                if (value >= 0 && value <= INT_MAX && ((value >> 12) << 12) == value) {
+                    // 创建新的Lui指令：lui rd, (value >> 12)
+                    auto* def_reg = inst->get_def();
+                    auto* new_imm = backend::riscv::RVImmediate::create(value >> 12);
+                    lui_inst = backend::riscv::RVLui::create(def_reg, new_imm);
+                }
+            }
+        }
+        if (lui_inst) {
+            it = (*it)->replace_self(lui_inst);
+        } else {
+            ++it;
+        }
+    }
 }
 
 void CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock* block) {
-    // logger::INFO("pre_ra_const_imm_cal_reuse");
+    // logger::INFO("pre_ra_const_imm_cal_reuse: ", block->get_name());
     std::queue<std::pair<backend::riscv::RVReg*, long long>> queue;
     const int window_size = 4;
     auto& instructions = block->get_insts();
 
     for (auto it = instructions.begin(); it != instructions.end();) {
         auto* instr = *it;
+        if (dynamic_cast<riscv::RVPhyReg*>(instr->get_def())) {
+            ++it;
+            continue;
+        }
+
         if (instr->get_type() == backend::riscv::RVInstType::LI) {
             const auto& operands = instr->get_operands();
             auto* imm_operand = operands[1];
@@ -463,10 +582,7 @@ void CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock* bloc
                     // logger::INFO("inst: ", (*it)->to_string());
                     // logger::INFO("new_instr: ", new_instr->to_string());
                     // 统一替换操作
-                    instructions.insert(it, new_instr);
-                    new_instr->update_graph_uses();
-                    (*it)->delete_graph_uses();
-                    it = instructions.erase(it);
+                    it = (*it)->replace_self(new_instr);
                 } else {
                     queue.push(std::make_pair(def_reg, imm_val));
                     while (queue.size() > window_size) {
@@ -491,7 +607,11 @@ void CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock* bloc
     
     for (auto it = instructions.begin(); it != instructions.end();) {
         auto* instr = *it;
-        
+        if (dynamic_cast<riscv::RVPhyReg*>(instr->get_def())) {
+            ++it;
+            continue;
+        }
+
         // 检查指令是否重定义了寄存器，如果是则删除相关映射
         if (instr->get_type() != backend::riscv::RVInstType::LA) {
             auto* def_reg = instr->get_def();
@@ -530,8 +650,7 @@ void CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock* bloc
 
                 // 删除重复的La指令
                 // logger::INFO("deleted instr: ", instr->to_string());
-                instr->delete_graph_uses();
-                it = instructions.erase(it);
+                it = (*it)->delete_self();
                 continue; // 跳过++it，因为erase已经更新了迭代器
             } else {
                 // 删除所有使用rd_reg的映射
@@ -615,13 +734,7 @@ void CalculateOpt::li_0_to_mv_zero(backend::riscv::RVBasicBlock* block) {
                 if (immediate->value() == 0) {
                     // 创建mv指令：mv rd, zero
                     auto* mv_inst = backend::riscv::RVMv::create(rd, backend::riscv::reg_info::get_zero());
-                    mv_inst->update_graph_uses();
-                    // 清理旧指令的图使用关系
-                    inst->delete_graph_uses();
-                    // 插入新指令
-                    instructions.insert(it, mv_inst);
-                    // 删除旧指令
-                    it = instructions.erase(it);
+                    it = (*it)->replace_self(mv_inst);
                     continue;
                 }
             }

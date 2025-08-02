@@ -3,12 +3,9 @@
 
 #pragma once
 #include <unordered_set>
-#include <list>
-#include <memory>
 
 #include "rv_module.hpp"
 #include "rv_basic_block.hpp"
-#include "rv_instruction.hpp"
 #include "rv_operand.hpp"
 
 namespace backend::riscv {
@@ -21,7 +18,7 @@ public:
     // 主优化函数
     void run();
 private:
-    RVModule* riscv_module;
+    RVModule* riscv_module = nullptr;
     
     // 获取函数调用时被修改的寄存器列表
     std::vector<RVPhyReg*> get_call_defs();
@@ -31,8 +28,7 @@ private:
     
     // 检查指令是否包含固定的物理寄存器
     bool has_fix_phy_reg(RVInstruction* inst);
-    
-    // 计算需要重排序的指令数量
+
     int need_reorder(const std::unordered_set<RVReg*>& live_out, 
                      RVBasicBlock::InstIterator inst_iter,
                      const RVBasicBlock::InstList& instructions);

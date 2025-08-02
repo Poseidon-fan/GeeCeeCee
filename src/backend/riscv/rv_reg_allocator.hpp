@@ -1,7 +1,6 @@
 #ifndef GEECEECEE_RV_REG_ALLOCATOR_HPP
 #define GEECEECEE_RV_REG_ALLOCATOR_HPP
 
-#include <algorithm>
 #include <list>
 #include <stack>
 #include <vector>
@@ -15,8 +14,6 @@ class RVRegAllocator {
 public:
     // 主入口：对整个模块分配寄存器
     void allocate(RVModule &module);
-    void simple_allocate(RVModule &module);
-
     ~RVRegAllocator();
 
     // 关键数据结构
@@ -62,7 +59,7 @@ private:
     // 新增辅助函数声明
     RVReg* get_alias(RVReg *n);
     void add_worklist(RVReg *u);
-    bool OK(RVReg *t, RVReg *r);
+    bool ok(RVReg *t, RVReg *r);
     bool conservative(const OperandSet &nodes);
     void combine(RVReg *u, RVReg *v);
     void freeze_moves(RVReg *u);
@@ -71,22 +68,23 @@ private:
     void enable_moves(const OperandSet &nodes);
     std::vector<RVPhyReg*> get_call_defs() const;
 
-    // 指令插入辅助函数
-    void insert_instruction_before(RVInstruction *target,
-                                   RVInstruction *new_inst);
-    void insert_instruction_after(RVInstruction *target,
-                                  RVInstruction *new_inst);
+    OperandSet simplify_worklist = OperandSet();
+    OperandSet freeze_worklist = OperandSet();
+    OperandSet spill_worklist = OperandSet();
+    OperandSet spilled_nodes = OperandSet();
+    OperandSet coalesced_nodes = OperandSet();
+    OperandSet colored_nodes = OperandSet();
+    std::stack<RVReg*> select_stack = std::stack<RVReg*>();
 
-    OperandSet simplify_worklist, freeze_worklist, spill_worklist;
-    OperandSet spilled_nodes, coalesced_nodes, colored_nodes;
-    std::stack<RVReg*> select_stack;
-
-    std::unordered_set<RVInstruction*> coalesced_moves, constrained_moves, frozen_moves, worklist_moves,
-        active_moves;
-    std::unordered_set<std::pair<RVReg*, RVReg*>> adj_set;
-    OperandMap adj_list;
-    std::unordered_map<RVOperand*, int> degree;
-    std::unordered_map<RVOperand*, int> color;
+    std::unordered_set<RVInstruction*> coalesced_moves = std::unordered_set<RVInstruction*>();
+    std::unordered_set<RVInstruction*> constrained_moves = std::unordered_set<RVInstruction*>();
+    std::unordered_set<RVInstruction*> frozen_moves = std::unordered_set<RVInstruction*>();
+    std::unordered_set<RVInstruction*> worklist_moves = std::unordered_set<RVInstruction*>();
+    std::unordered_set<RVInstruction*> active_moves = std::unordered_set<RVInstruction*>();
+    std::unordered_set<std::pair<RVReg*, RVReg*>> adj_set = std::unordered_set<std::pair<RVReg*, RVReg*>>();
+    OperandMap adj_list = OperandMap();
+    std::unordered_map<RVOperand*, int> degree = std::unordered_map<RVOperand*, int>();
+    std::unordered_map<RVOperand*, int> color = std::unordered_map<RVOperand*, int>();
 
     // 当前处理的寄存器类型
     enum class Phase { NONE, FLOAT, INT };
@@ -96,14 +94,16 @@ private:
     static constexpr int K = 27;  // 可用寄存器数量（跳过zero,ra,sp,gp,tp）
 
     // 修正 move_list 类型定义
-    std::unordered_map<RVReg*, std::unordered_set<RVInstruction*>> move_list;
+    std::unordered_map<RVReg*, std::unordered_set<RVInstruction*>> move_list = std::unordered_map<RVReg*, std::unordered_set<RVInstruction*>>();
 
     // 别名映射
-    std::unordered_map<RVReg*, RVReg*> alias;
+    std::unordered_map<RVReg*, RVReg*> alias = std::unordered_map<RVReg*, RVReg*>();
 
     // 活跃信息映射
-    std::unordered_map<RVBasicBlock*, BlockLiveInfo*> live_info_map;
-    // ... 其它辅助成员 ...
+    std::unordered_map<RVBasicBlock*, BlockLiveInfo*> live_info_map = std::unordered_map<RVBasicBlock*, BlockLiveInfo*>();
+    
+    // 当前处理的函数
+    RVFunction* current_function = nullptr;
 };
 
 }  // namespace backend::riscv

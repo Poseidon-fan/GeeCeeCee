@@ -2,7 +2,9 @@
 
 #include <sstream>
 
+#include "rv_basic_block.hpp"
 #include "rv_operand.hpp"
+#include "log.hpp"
 
 namespace backend::riscv {
 
@@ -62,6 +64,8 @@ const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
     {RVInstType::BNE, "bne"},
     {RVInstType::BLT, "blt"},
     {RVInstType::BGE, "bge"},
+    {RVInstType::BGT, "bgt"},
+    {RVInstType::BLE, "ble"},
     {RVInstType::LUI, "lui"},
     {RVInstType::AUIPC, "auipc"},
     {RVInstType::CALL, "jal"},
@@ -168,6 +172,8 @@ std::string RVInstruction::to_string() const {
         case RVInstType::BNE:
         case RVInstType::BLT:
         case RVInstType::BGE:
+        case RVInstType::BGT:
+        case RVInstType::BLE:
             ss << op_str(0) << ", " << op_str(1) << ", " << op_str(2);
             break;
 
@@ -311,6 +317,8 @@ RVReg* RVInstruction::get_def() const {
         case RVInstType::BNE:
         case RVInstType::BLT:
         case RVInstType::BGE:
+        case RVInstType::BGT:
+        case RVInstType::BLE:
         case RVInstType::J:
         case RVInstType::JR:
         case RVInstType::RET:
@@ -336,11 +344,13 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
                 }
             }
             break;
-        // B-type: beq, bne, blt, bge, bltu, bgeu
+        // B-type: beq, bne, blt, bge, bgt, ble
         case RVInstType::BEQ:
         case RVInstType::BNE:
         case RVInstType::BLT:
         case RVInstType::BGE:
+        case RVInstType::BGT:
+        case RVInstType::BLE:
             for (auto* op : operands) {
                 if (auto* reg = dynamic_cast<RVReg*>(op)) {
                     uses.push_back(reg);
@@ -427,6 +437,101 @@ void RVInstruction::update_graph_uses() {
     }
 }
 
+RVBasicBlock* RVInstruction::get_parent_block() const {
+    return parent_block;
+}
+
+RVBasicBlock::InstIterator RVInstruction::insert_inst_before_self(RVInstruction* new_inst) {
+    // 使用基本块的insert_inst方法在当前指令位置插入新指令
+    return parent_block->insert_inst(inst_iterator, new_inst);
+}
+
+RVBasicBlock::InstIterator RVInstruction::insert_inst_after_self(RVInstruction* new_inst) {
+    // // 安全检查：确保父基本块存在
+    // if (!parent_block) {
+    //     logger::INFO("111");
+    //     // 如果父基本块为空，返回无效迭代器
+    //     return RVBasicBlock::InstIterator();
+    // }
+    //
+    // // 安全检查：确保当前指令的迭代器有效
+    // if (inst_iterator == RVBasicBlock::InstIterator()) {
+    //     logger::INFO("222");
+    //     // 如果迭代器无效，尝试在基本块末尾插入
+    //     return parent_block->insert_inst(parent_block->get_insts().end(), new_inst);
+    // }
+    //
+    // // 安全检查：确保迭代器指向的指令确实是当前指令
+    // if (inst_iterator != parent_block->get_insts().end() && *inst_iterator != this) {
+    //     logger::INFO("333");
+    //     // 如果迭代器无效，尝试在基本块末尾插入
+    //     return parent_block->insert_inst(parent_block->get_insts().end(), new_inst);
+    // }
+    
+    // 使用基本块的insert_inst方法在下一个位置插入新指令
+    return parent_block->insert_inst(std::next(inst_iterator), new_inst);
+}
+
+RVBasicBlock::InstIterator RVInstruction::delete_self() {
+    // // 安全检查：确保父基本块存在
+    // if (!parent_block) {
+    //     logger::INFO("delete_self: parent_block is null");
+    //     return;
+    // }
+    
+    // // 安全检查：确保当前指令的迭代器有效
+    // if (inst_iterator == RVBasicBlock::InstIterator()) {
+    //     logger::INFO("delete_self: inst_iterator is invalid");
+    //     return;
+    // }
+    
+    // // 安全检查：确保迭代器指向的指令确实是当前指令
+    // if (inst_iterator != parent_block->get_insts().end() && *inst_iterator != this) {
+    //     logger::INFO("delete_self: inst_iterator does not point to this instruction");
+    //     return;
+    // }
+    
+    // 从父基本块中移除指令（remove_inst 会自动删除指令并清理相关状态）
+    return parent_block->remove_inst(inst_iterator);
+    
+    // 注意：remove_inst 方法已经会删除指令并清理相关状态，
+    // 所以这里不需要再次调用 delete this
+}
+
+RVBasicBlock::InstIterator RVInstruction::replace_self(RVInstruction* new_inst) {
+    // // 安全检查：确保新指令不为空
+    // if (!new_inst) {
+    //     logger::INFO("replace_self: new_inst is null");
+    //     return RVBasicBlock::InstIterator();
+    // }
+    
+    // // 安全检查：确保父基本块存在
+    // if (!parent_block) {
+    //     logger::INFO("replace_self: parent_block is null");
+    //     return RVBasicBlock::InstIterator();
+    // }
+    
+    // // 安全检查：确保当前指令的迭代器有效
+    // if (inst_iterator == RVBasicBlock::InstIterator()) {
+    //     logger::INFO("replace_self: inst_iterator is invalid");
+    //     return RVBasicBlock::InstIterator();
+    // }
+    
+    // // 安全检查：确保迭代器指向的指令确实是当前指令
+    // if (inst_iterator != parent_block->get_insts().end() && *inst_iterator != this) {
+    //     logger::INFO("replace_self: inst_iterator does not point to this instruction");
+    //     return RVBasicBlock::InstIterator();
+    // }
+    
+    // 在当前指令位置插入新指令
+    auto new_it = parent_block->insert_inst(inst_iterator, new_inst);
+    
+    // 删除当前指令（这会自动清理相关状态）
+    parent_block->remove_inst(inst_iterator);
+    
+    return new_it;
+}
+
 RVReg* RVInstruction::get_memory_val() const {
     if (!is_memory_ins() || operands.size() < 3) {
         return nullptr;
@@ -450,12 +555,13 @@ RVReg* RVInstruction::get_memory_base() const {
 }
 
 RVInstruction::~RVInstruction() {
-    for (auto &op : operands) {
-        if (op) {
-            // op->remove_use(this);
-            delete op;
-        }
-    }
+    // 清理迭代器引用
+    clear_inst_iterator();
+    
+    // 清理父基本块引用
+    parent_block = nullptr;
+    
+    this->delete_graph_uses();
     operands.clear();
 }
 

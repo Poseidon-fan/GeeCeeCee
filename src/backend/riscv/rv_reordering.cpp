@@ -235,9 +235,7 @@ bool ReOrdering::reorder_block(RVBasicBlock* bb, const BlockLiveInfo& live_info)
             }
             
             if (target_iter != iter) {
-                // 将当前指令移动到目标位置
-                RVInstruction* current_inst = *iter;
-                instructions.insert(target_iter, current_inst);
+                (*target_iter)->insert_inst_before_self(*iter);
                 iter = instructions.erase(iter);
                 changed = true;
             }

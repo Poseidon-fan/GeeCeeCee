@@ -290,6 +290,15 @@ std::shared_ptr<ir::Value> get_phi_value(std::shared_ptr<ir::Phi> phi, std::shar
     __builtin_unreachable();
 }
 
+std::shared_ptr<ir::Value> get_phi_value_safe(std::shared_ptr<ir::Phi> phi, std::shared_ptr<ir::BasicBlock> block) {
+    for (size_t i = 0; i < phi->get_operands_ref().size(); i += 2) {
+        if (phi->get_operands_ref()[i + 1] == block) {
+            return phi->get_operands_ref()[i];
+        }
+    }
+    return nullptr;
+}
+
 std::shared_ptr<ir::BasicBlock> get_phi_block(std::shared_ptr<ir::Phi> phi, std::shared_ptr<ir::Value> value) {
     for (size_t i = 0; i < phi->get_operands_ref().size(); i += 2) {
         if (phi->get_operands_ref()[i] == value) {

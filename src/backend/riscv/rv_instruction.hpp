@@ -2,15 +2,22 @@
 #define GEECEECEE_RV_INSTRUCTION_HPP
 
 #pragma once
+#include <list>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+#include "rv_basic_block.hpp"
 #include "rv_operand.hpp"
 
 namespace backend::riscv {
 
 class RVInstruction;
+class RVBasicBlock;
+
+// 前向声明指令列表类型（这些类型在rv_basic_block.hpp中定义）
+// using InstList = std::list<RVInstruction*>;
+// using InstIterator = InstList::iterator;
 
 /* --- 指令枚举，与字符串映射 --- */
 enum class RVInstType {
@@ -76,6 +83,8 @@ enum class RVInstType {
     BNE,
     BLT,
     BGE,
+    BGT,
+    BLE,
     // U-type
     LUI,
     AUIPC,
@@ -125,6 +134,20 @@ public:
     void delete_graph_uses();  // 取消对所有操作数的使用关系
     void update_graph_uses();  // 建立对所有操作数的使用关系
 
+    // 指令在基本块中的位置管理
+    void set_inst_iterator(RVBasicBlock::InstIterator it) { inst_iterator = it; }
+    RVBasicBlock::InstIterator get_inst_iterator() const { return inst_iterator; }
+    void clear_inst_iterator() { inst_iterator = RVBasicBlock::InstIterator(); }
+    
+    // 获取指令所属的基本块
+    RVBasicBlock* get_parent_block() const;
+    void set_parent_block(RVBasicBlock* block) { parent_block = block; }
+    
+    RVBasicBlock::InstIterator insert_inst_before_self(RVInstruction* new_inst);
+    RVBasicBlock::InstIterator insert_inst_after_self(RVInstruction* new_inst);
+    RVBasicBlock::InstIterator delete_self();
+    RVBasicBlock::InstIterator replace_self(RVInstruction* new_inst);
+
     // 判断该指令是否为 64 位整数操作
     bool is_64_ins() const {
         switch (type) {
@@ -150,6 +173,8 @@ public:
             case RVInstType::BNE:
             case RVInstType::BLT:
             case RVInstType::BGE:
+            case RVInstType::BGT:
+            case RVInstType::BLE:
                 return true;
             default:
                 return false;
@@ -229,6 +254,8 @@ public:
             case RVInstType::BNE:
             case RVInstType::BLT:
             case RVInstType::BGE:
+            case RVInstType::BGT:
+            case RVInstType::BLE:
                 return true;
             default:
                 return false;
@@ -314,9 +341,11 @@ public:
     }
 
 protected:
-    RVInstruction(RVInstType t, std::vector<RVOperand*> ops) : type(t), operands(std::move(ops)) {}
+    RVInstruction(RVInstType t, std::vector<RVOperand*> ops) : type(t), operands(std::move(ops)), parent_block(nullptr) {}
     RVInstType type;
     std::vector<RVOperand*> operands;
+    RVBasicBlock::InstIterator inst_iterator;  // 指向该指令在指令列表中的位置
+    RVBasicBlock* parent_block = nullptr; // 指向该指令所属的基本块
 };
 
 /* --- 带 create 的具体指令模板 --- */
@@ -402,6 +431,8 @@ using RVBeq = RVInstImpl<RVInstType::BEQ, 3>;    // beq rs1, rs2, offset
 using RVBne = RVInstImpl<RVInstType::BNE, 3>;    // bne rs1, rs2, offset
 using RVBlt = RVInstImpl<RVInstType::BLT, 3>;    // blt rs1, rs2, offset
 using RVBge = RVInstImpl<RVInstType::BGE, 3>;    // bge rs1, rs2, offset
+using RVBgt = RVInstImpl<RVInstType::BGT, 3>;    // bgt rs1, rs2, offset
+using RVBle = RVInstImpl<RVInstType::BLE, 3>;    // ble rs1, rs2, offset
 
 // U-type (2 operands: rd, imm)
 using RVLui = RVInstImpl<RVInstType::LUI, 2>;      // lui rd, imm

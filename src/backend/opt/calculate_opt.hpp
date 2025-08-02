@@ -37,8 +37,7 @@ private:
     static bool ls_conflict(backend::riscv::RVBasicBlock* block, int i, int j, bool check_in_lw, backend::riscv::RVReg* base, long offset);
     static void lsw_to_lsd(backend::riscv::RVBasicBlock* block);
     static void li_0_to_mv_zero(backend::riscv::RVBasicBlock* block);
-    
-    static std::unordered_map<backend::riscv::RVReg*, long> re_to_int;
+
     static void mv_copy(backend::riscv::RVReg* bef, backend::riscv::RVReg* aft);
     static backend::riscv::RVReg* li_find(backend::riscv::RVReg* best_reg, long value);
 };

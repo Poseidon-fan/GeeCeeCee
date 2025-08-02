@@ -56,7 +56,7 @@ def compile_source_code(
         pass
     try:
         result = subprocess.run(cmd, text=True, capture_output=True, check=False, encoding="utf-8", timeout=3000)
-        # 显示编译器的输出
+        # # 显示编译器的输出
         # if result.stdout:
         #     print("=== Compiler stdout ===")
         #     print(result.stdout)
@@ -232,7 +232,7 @@ def run_one_function_case(
             logger.error(f"❌ Case {cur_case_name} Failed")
             return False
 
-        # # 6. link riscv assembly code
+        # 6. link riscv assembly code
         # if not link_riscv_lib(riscv_lib_path, compile_riscv_res_path, link_riscv_res_path):
         #     logger.error(f"❌ Case {cur_case_name} Failed")
         #     return False

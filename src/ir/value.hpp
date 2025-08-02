@@ -254,7 +254,7 @@ public:
         // Conversion instructions
         TRUNC, ZEXT, BITCAST, FPTOSI, SITOFP,
         // Functional instructions
-        ICMP, FCMP, PHI, SELECT, CALL, MEMSET,
+        ICMP, FCMP, PHI, PHICOPY, MOVE, SELECT, CALL, MEMSET,
     };
     // clang-format on
     friend std::ostream &operator<<(std::ostream &os, const InstructionType &type);
@@ -406,6 +406,12 @@ inline std::shared_ptr<Constant> get_zero(const std::shared_ptr<Type> &type) {
     if (type->is_array_ty()) return std::make_shared<ZeroInitializer>(type);
     __builtin_unreachable();
 }
+
+class Placeholder : public Value {
+public:
+    Placeholder(const std::shared_ptr<Type> &type, std::string name) : Value(type, name) {}
+    std::string to_string() const override { return "placeholder " + name + " : " + type->to_string(); }
+};
 
 }  // namespace ir
 

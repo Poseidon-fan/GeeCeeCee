@@ -3,13 +3,16 @@
 
 #pragma once
 #include <list>
-#include <memory>
 #include <string>
+#include <unordered_set>
+#include <unordered_map>
 
 #include "ir/instruction.hpp"
 #include "ir/value.hpp"
 #include "rv_basic_block.hpp"
 #include "rv_reg_info.hpp"
+#include "rv_instruction.hpp"
+#include "rv_operand.hpp"
 
 namespace backend::riscv {
 
@@ -125,14 +128,14 @@ private:
     explicit RVFunction(std::string name);
 
     std::string name;
-    std::list<RVBasicBlock*> blocks;
+    std::list<RVBasicBlock*> blocks = std::list<RVBasicBlock*>();
     int stack_size = 0;
-    std::unordered_set<RVVirReg *> all_vir_reg_used; // 新增
+    std::unordered_set<RVVirReg *> all_vir_reg_used = std::unordered_set<RVVirReg *>(); // 新增
     int next_vreg_index = 0;
-    std::unordered_map<RVVirReg *, int> vir_reg2stack_offset; // 虚拟寄存器到栈偏移的映射
-    std::unordered_map<ir::Argument*, int> arg_offset_map;
-    std::unordered_map<ir::Alloca*, int> alloca_inst_offset_map;
-    RVVirReg* return_vir_reg;; // 存储函数返回地址
+    std::unordered_map<RVVirReg *, int> vir_reg2stack_offset = std::unordered_map<RVVirReg *, int>(); // 虚拟寄存器到栈偏移的映射
+    std::unordered_map<ir::Argument*, int> arg_offset_map = std::unordered_map<ir::Argument*, int>();
+    std::unordered_map<ir::Alloca*, int> alloca_inst_offset_map = std::unordered_map<ir::Alloca*, int>();
+    RVVirReg* return_vir_reg = nullptr;; // 存储函数返回地址
 };
 
 }  // namespace backend::riscv

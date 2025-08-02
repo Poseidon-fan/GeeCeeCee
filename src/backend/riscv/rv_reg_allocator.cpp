@@ -4,6 +4,9 @@
 #include <cassert>
 #include <stack>
 #include <vector>
+#include <utility>
+#include <functional>
+#include <unordered_map>
 
 #include "rv_basic_block.hpp"
 #include "rv_function.hpp"
@@ -19,17 +22,6 @@ RVRegAllocator::~RVRegAllocator() {
         delete kv.second;
     }
     live_info_map.clear();
-}
-
-static void update_graph_use(RVInstruction* inst) {
-    // logger::INFO(inst->to_string() + "888888");
-    const auto& ops = inst->get_operands();
-    // logger::INFO("update_use_def_chain: operands size = ", ops.size());
-    for (auto *operand : ops) {
-        if (dynamic_cast<RVReg*>(operand)) {
-            operand->add_graph_use(inst);
-        }
-    }
 }
 
 RVFunction* current_function;
@@ -222,10 +214,10 @@ void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::ve
             auto *vir_reg = RVVirReg::create(func->get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, func);
             // logger::INFO(vir_reg->to_string());
             auto *mv_inst = RVMv::create(vir_reg, phy_reg);
-            insert_instruction_before(head_inst, mv_inst);
+            head_inst->insert_inst_before_self(mv_inst);
             for (auto *jr_inst : tail_nodes) {
                 auto *mv_inst2 = RVMv::create(phy_reg, vir_reg);
-                insert_instruction_before(jr_inst, mv_inst2);
+                jr_inst->insert_inst_before_self(mv_inst2);
             }
         } else {
             // 浮点寄存器保护
@@ -233,10 +225,10 @@ void RVRegAllocator::gen_protection_move(RVInstruction* head_inst, const std::ve
             auto *vir_reg = RVVirReg::create(func->get_next_vreg_index(), RVVirReg::RegType::FLOAT_TYPE, func);
             // logger::INFO(vir_reg->to_string());
             auto *fmv_inst = RVFmv_s::create(vir_reg, phy_reg);
-            insert_instruction_before(head_inst, fmv_inst);
+            head_inst->insert_inst_before_self(fmv_inst);
             for (auto *jr_inst : tail_nodes) {
                 auto *fmv_inst2 = RVFmv_s::create(phy_reg, vir_reg);
-                insert_instruction_before(jr_inst, fmv_inst2);
+                jr_inst->insert_inst_before_self(fmv_inst2);
             }
         }
     }
@@ -428,7 +420,7 @@ void RVRegAllocator::coalesce() {
         bool flag = true;
         if (u->is_precolored()) {
             for (auto *t : adjacent(v)) {
-                flag = flag && OK(t, u);
+                flag = flag && ok(t, u);
             }
         } else {
             OperandSet computed_nodes;
@@ -550,7 +542,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
 
                     // logger::INFO(store_inst->to_string());
                     // 插入 store 指令
-                    insert_instruction_after(user, store_inst);
+                    user->insert_inst_after_self(store_inst);
                     user->replace_def(new_def_reg);
                     func->replace_virtual_register(new_def_reg, vir_reg);
                 } else {
@@ -572,10 +564,9 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
 
                     // logger::INFO(store_inst->to_string());
                     // 插入指令并维护use-def链, 由于逐条插入, 要倒序插入
-                    insert_instruction_after(user, store_inst);
-                    insert_instruction_after(user, add_inst);
-                    insert_instruction_after(user, li_inst);
-
+                    user->insert_inst_after_self(store_inst);
+                    user->insert_inst_after_self(add_inst);
+                    user->insert_inst_after_self(li_inst);
                     user->replace_def(new_def_reg);
                     func->replace_virtual_register(new_def_reg, vir_reg);
                 }
@@ -596,7 +587,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                             auto *load_inst =
                                 RVLd::create(new_def_reg, reg_info::get_sp(), RVImmediate::create(-offset));
                             // logger::INFO(load_inst->to_string());
-                            insert_instruction_before(user, load_inst);
+                            user->insert_inst_before_self(load_inst);
                             user->replace_regs(spilled_node, new_def_reg);
                         } else {
                             auto *li_inst = RVLi::create(new_def_reg, RVImmediate::create(-offset));
@@ -604,9 +595,9 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                             auto *load_inst = RVLd::create(new_def_reg, new_def_reg, RVImmediate::create(0));
 
                             // logger::INFO(load_inst->to_string());
-                            insert_instruction_before(user, li_inst);
-                            insert_instruction_before(user, add_inst);
-                            insert_instruction_before(user, load_inst);
+                            user->insert_inst_before_self(li_inst);
+                            user->insert_inst_before_self(add_inst);
+                            user->insert_inst_before_self(load_inst);
                             user->replace_regs(spilled_node, new_def_reg);
                         }
                     } else {
@@ -615,7 +606,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                             auto *load_inst =
                                 RVFld::create(new_def_reg, reg_info::get_sp(), RVImmediate::create(-offset));
                             // logger::INFO(load_inst->to_string());
-                            insert_instruction_before(user, load_inst);
+                            user->insert_inst_before_self(load_inst);
                             user->replace_regs(spilled_node, new_def_reg);
                         } else {
                             // 需要辅助寄存器
@@ -627,9 +618,9 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                             auto *load_inst = RVFld::create(new_def_reg, assist_reg, RVImmediate::create(0));
 
                             // logger::INFO(load_inst->to_string());
-                            insert_instruction_before(user, li_inst);
-                            insert_instruction_before(user, add_inst);
-                            insert_instruction_before(user, load_inst);
+                            user->insert_inst_before_self(li_inst);
+                            user->insert_inst_before_self(add_inst);
+                            user->insert_inst_before_self(load_inst);
                             user->replace_regs(spilled_node, new_def_reg);
                         }
                     }
@@ -716,7 +707,7 @@ void RVRegAllocator::add_worklist(RVReg* u) {
     }
 }
 
-bool RVRegAllocator::OK(RVReg* t, RVReg* r) {
+bool RVRegAllocator::ok(RVReg* t, RVReg* r) {
     return (degree.find(t) != degree.end() ? degree[t] : 0) < K || t->is_precolored() ||
            adj_set.find({t, r}) != adj_set.end();
 }
@@ -884,8 +875,7 @@ std::vector<RVPhyReg*> RVRegAllocator::get_call_defs() const {
     std::vector<RVPhyReg*> result;
 
     if (phase == Phase::INT) {
-        // 整数寄存器：t0-t6, a0-a7, s0-s11, t3-t6
-        // !!!这里是否可以加入1?即加入ra?
+        // 整数寄存器：ra, t0-t6, a0-a7, s0-s11, t3-t6
         std::vector<int> int_regs = {1, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
         std::vector<int> float_regs = {0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 28, 29, 30, 31};
 
@@ -905,33 +895,6 @@ std::vector<RVPhyReg*> RVRegAllocator::get_call_defs() const {
     }
 
     return result;
-}
-
-void RVRegAllocator::insert_instruction_before(RVInstruction* target,
-                                               RVInstruction* new_inst) {
-    update_graph_use(new_inst);
-    // 遍历找到包含 target 的基本块
-    for (auto *block : current_function->get_blocks()) {
-        auto &insts = block->get_insts();
-        auto it = std::find(insts.begin(), insts.end(), target);
-        if (it != insts.end()) {
-            insts.insert(it, new_inst);
-            return;
-        }
-    }
-}
-
-void RVRegAllocator::insert_instruction_after(RVInstruction* target,
-                                              RVInstruction* new_inst) {
-    update_graph_use(new_inst);
-    for (auto *block : current_function->get_blocks()) {
-        auto &insts = block->get_insts();
-        auto it = std::find(insts.begin(), insts.end(), target);
-        if (it != insts.end()) {
-            insts.insert(std::next(it), new_inst);
-            return;
-        }
-    }
 }
 
 }  // namespace backend::riscv
