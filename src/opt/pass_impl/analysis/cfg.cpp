@@ -2,7 +2,8 @@
 #include "opt/pass.hpp"
 
 namespace opt::pass {
-void ControlFlowGraphAnalyzation::run(ir::Module *module) {
+bool ControlFlowGraphAnalyzation::run(ir::Module *module) {
+    logger::INFO("Running ControlFlowGraphAnalyzation...");
     module->for_each_func([](auto &func) {
         func->for_each_block([](auto &block) {
             block->opt_info.successors.clear();
@@ -53,5 +54,6 @@ void ControlFlowGraphAnalyzation::run(ir::Module *module) {
             basic_block->opt_info.predecessors = to_weak_vector(predecessor_map[basic_block]);
         });
     });
+    return false;
 }
 }  // namespace opt::pass

@@ -25,7 +25,8 @@ static void basic_induce_var_analysis(std::shared_ptr<ir::Phi> phi,
                                       std::optional<std::shared_ptr<ir::opt_support::LoopInfo>> loop);
 static void general_induce_var_analysis(std::shared_ptr<ir::Instruction> inst);
 
-void ScalarEvolutionAnalyzation::run(ir::Module *module) {
+bool ScalarEvolutionAnalyzation::run(ir::Module *module) {
+    logger::INFO("Running ScalarEvolutionAnalyzation...");
     scev_info = &module->opt_info.scev_info;
     visited.clear();
     for (const auto &func : module->get_functions_ref()) {
@@ -45,6 +46,7 @@ void ScalarEvolutionAnalyzation::run(ir::Module *module) {
         }
     }
     // std::cout << *scev_info << std::endl;
+    return false;
 }
 
 static std::optional<std::shared_ptr<ir::opt_support::LoopInfo>> find_in_loop_header(

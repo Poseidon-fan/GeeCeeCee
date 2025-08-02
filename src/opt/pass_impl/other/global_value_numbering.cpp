@@ -10,9 +10,11 @@ extern std::shared_ptr<ir::Value> simplify_inst(std::shared_ptr<ir::Instruction>
 std::string get_gvm_key(std::shared_ptr<ir::Instruction> inst);
 bool can_gvn(std::shared_ptr<ir::Instruction> inst);
 
-void GlobalValueNumbering::run(ir::Module *module) {
+bool GlobalValueNumbering::run(ir::Module *module) {
+    logger::INFO("Running GlobalValueNumbering...");
     bool modified = false;
     module->for_each_func([&modified](auto &func) { modified |= dfs_gvn(func->get_basic_blocks_ref().front(), {}); });
+    return false;
 }
 
 bool dfs_gvn(std::shared_ptr<ir::BasicBlock> root,

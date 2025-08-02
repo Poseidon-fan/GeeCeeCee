@@ -16,7 +16,8 @@ static void pure_spread();
 static std::queue<std::shared_ptr<ir::Function>> worklist;
 static std::unordered_set<std::shared_ptr<ir::Function>> visited;
 
-void PureFunctionAnalysis::run(ir::Module *module) {
+bool PureFunctionAnalysis::run(ir::Module *module) {
+    logger::INFO("Running PureFunctionAnalysis...");
     visited.clear();
     worklist = std::queue<std::shared_ptr<ir::Function>>();
     module->for_each_func([](auto &func) {
@@ -28,6 +29,7 @@ void PureFunctionAnalysis::run(ir::Module *module) {
         if (!func->opt_info.is_pure || !func->opt_info.effected_global_vars.empty()) worklist.push(func);
         pure_spread();
     });
+    return false;
 }
 
 static bool judge_pure_inside(std::shared_ptr<ir::Function> func) {

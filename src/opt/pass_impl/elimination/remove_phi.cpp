@@ -8,11 +8,12 @@ void remove_phi(std::shared_ptr<ir::Function> function);
 void insert_parallel_copy(std::shared_ptr<ir::BasicBlock> &predecessor, std::shared_ptr<ir::BasicBlock> successor);
 void remove_parallel_copy(std::shared_ptr<ir::Function> function);
 
-void RemovePhi::run(ir::Module *module) {
+bool RemovePhi::run(ir::Module *module) {
     module->for_each_func([](const auto &func) {
         remove_phi(func);
         remove_parallel_copy(func);
     });
+    return false;
 }
 
 void remove_phi(std::shared_ptr<ir::Function> function) {

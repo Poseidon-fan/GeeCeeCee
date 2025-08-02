@@ -196,6 +196,11 @@ namespace ir::opt_support {
 struct FunctionOptInfo {
     ir::Function *parent_func;
 
+    // marked by FunctionAnalysis
+    bool has_inout = false;
+    bool has_global_memory_read = false;
+    bool has_global_memory_write = false;
+    bool has_local_memory_write = false;
     // marked by PureFunctionAnalysis
     bool is_pure = false;
     // marked by PureFunctionAnalysis, the global vars that this function affects

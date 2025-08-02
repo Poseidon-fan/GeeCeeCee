@@ -11,7 +11,8 @@ static std::queue<std::shared_ptr<ir::Alloca>> alloca_worklist;
 
 static void try_reduce_alloca();
 
-void PtrAllocaReduction::run(ir::Module *module) {
+bool PtrAllocaReduction::run(ir::Module *module) {
+    logger::INFO("Running PtrAllocaReduction...");
     module->for_each_func([](auto &func) {
         func->for_each_block([](auto &block) {
             block->for_each_instruction([](auto &inst) {
@@ -21,6 +22,8 @@ void PtrAllocaReduction::run(ir::Module *module) {
     });
 
     try_reduce_alloca();
+
+    return false;
 }
 
 static void try_reduce_alloca() {

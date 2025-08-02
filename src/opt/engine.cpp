@@ -1,0 +1,300 @@
+#include "opt/engine.hpp"
+
+#include <unordered_set>
+#include <vector>
+
+#include "log.hpp"
+#include "opt/pass.hpp"
+
+namespace opt {
+std::unordered_set<OptGroup *> groups;
+std::unordered_set<pass::Pass *> passes;
+
+auto opt_engine = OptEngine();  // singleton
+
+}  // namespace opt
+
+namespace opt {
+OptGroup::OptGroup(std::string name) : name(std::move(name)), engine(&opt_engine) { groups.insert(this); }
+
+OptGroup *OptGroup::attach(OptStatus status) {
+    engine->assiatance_status[status].first = this;
+    this->active_status = status;
+    return this;
+}
+
+OptGroup *OptGroup::execute(std::vector<std::pair<OptNode, bool>> nodes) {
+    this->nodes = std::move(nodes);
+    return this;
+}
+
+OptGroup *OptGroup::require(std::vector<OptStatus> requirements) {
+    this->requirements = std::move(requirements);
+    return this;
+}
+
+OptGroup *OptGroup::expose(std::vector<OptGroup *> exposures) {
+    this->exposures = std::move(exposures);
+    return this;
+}
+
+OptGroup *OptGroup::follow(std::vector<OptGroup *> followings) {
+    this->followings = std::move(followings);
+    return this;
+}
+
+OptGroup *OptGroup::disable(std::vector<OptStatus> destructions) {
+    this->destructions = std::move(destructions);
+    return this;
+}
+
+void OptEngine::pre_lauch(std::vector<OptGroup *> groups) { this->early_opts = std::move(groups); }
+
+void OptEngine::defer(std::vector<OptGroup *> groups) { this->late_opts = std::move(groups); }
+
+void OptEngine::cycle(std::vector<OptGroup *> groups) { this->mid_opts = std::move(groups); }
+
+void OptEngine::set_cycle_times(int times) { this->cycle_times = times; }
+
+void OptEngine::compile(ir::Module *module) {
+    // 1. early opts
+    for (auto *group : early_opts) group->run(module);
+
+    // 2. main cycle
+    for (int i = 0; i < cycle_times; i++) {
+        for (const auto &group : mid_opts) {
+            pipeline.push_back(group);
+            in_pipeline.insert(group);
+        }
+        while (!pipeline.empty()) {
+            auto *group = pipeline.front();
+            pipeline.pop_front();
+            in_pipeline.erase(group);
+            group->run(module);
+        }
+    }
+
+    // 3. late opts
+    for (auto *group : late_opts) group->run(module);
+
+    // 4. clean up
+    for (auto *group : groups) delete group;
+    for (auto *pass : passes) delete pass;
+}
+
+bool OptGroup::run(ir::Module *module) {
+    bool total_modified = false;
+    for (const auto &[node, complete] : nodes) {
+        bool inner_modified = false;
+        do {
+            inner_modified = false;
+            for (const auto &requirement : requirements) {
+                if (!engine->assiatance_status[requirement].second) {
+                    engine->assiatance_status[requirement].first->run(module);
+                }
+            }
+            inner_modified |=
+                std::visit([module](auto &&pass_or_group) -> bool { return pass_or_group->run(module); }, node);
+            total_modified |= inner_modified;
+            if (active_status.has_value()) engine->assiatance_status[active_status.value()].second = true;
+        } while (complete && inner_modified);
+    }
+    logger::INFO("Runned ", name, "...");
+    if (total_modified) {
+        for (const auto &destruction : destructions) engine->assiatance_status[destruction].second = false;
+        for (const auto &following : followings) following->run(module);
+        for (const auto &exposure : exposures) {
+            if (!engine->in_pipeline.count(exposure)) {
+                engine->pipeline.push_back(exposure);
+                engine->in_pipeline.insert(exposure);
+            }
+        }
+    }
+    return total_modified;
+}
+
+}  // namespace opt
+
+namespace opt {
+#define USE_PASS(PassName)                   \
+    auto *(PassName) = new pass::PassName(); \
+    passes.insert(PassName);
+
+#define DEFINE_GROUP(GroupName) auto *GroupName = (new OptGroup(#GroupName))  // NOLINT
+
+void OptEngine::init() {
+    // passes to be used
+    USE_PASS(RemoveUnreachableInstructions);
+    USE_PASS(ControlFlowGraphAnalyzation);
+    USE_PASS(ConstFold);
+    USE_PASS(RemoveUnreachableBasicBlocks);
+    USE_PASS(DominanceAnalyzation);
+    USE_PASS(Mem2Reg);
+    USE_PASS(DeadCodeElimination);
+    USE_PASS(FunctionInlining);
+    USE_PASS(ConstArrayFold);
+    USE_PASS(SparseConditionalConstantPropagation);
+    USE_PASS(TailRecursionElimination);
+    USE_PASS(CallGraphAnalyzation);
+    USE_PASS(PureFunctionAnalysis);
+    USE_PASS(GlobalValueNumbering);
+    USE_PASS(GlobalCodeMotion);
+    USE_PASS(GlobalScalarLocalization);
+    USE_PASS(SideEffectAnalyzation);
+    USE_PASS(LoopAnalyzation);
+    USE_PASS(LoopSimplification);
+    USE_PASS(LoopClosedSSA);
+    USE_PASS(AliasAnalyzation);
+    USE_PASS(LoopInvariantCodeMotion);
+    USE_PASS(ScalarEvolutionAnalyzation);
+    USE_PASS(InductionVariableAnalyzation);
+    USE_PASS(InductionVariableReplacement);
+    USE_PASS(LoopUnrolling);
+    USE_PASS(LoopStrengthReduction);
+    USE_PASS(TripCountAnalyzation);
+    USE_PASS(PtrAllocaReduction);
+    USE_PASS(BlockMerge);
+
+    // define groups rules
+    // clang-format off
+
+    DEFINE_GROUP(BuildCFG)
+        ->execute({{RemoveUnreachableInstructions, false}, {ControlFlowGraphAnalyzation, false}})
+        ->attach(CFG);
+
+    DEFINE_GROUP(BuildDominance)
+        ->execute({{RemoveUnreachableBasicBlocks, false}, {DominanceAnalyzation, false}})
+        ->require({CFG})
+        ->attach(DOM);
+
+    DEFINE_GROUP(BuildSSA)
+        ->execute({{Mem2Reg, false}, {PtrAllocaReduction, false}})
+        ->require({CFG, DOM})
+        ->attach(SSA);
+
+    DEFINE_GROUP(BuildCallGraph)
+        ->execute({{CallGraphAnalyzation, false}})
+        ->require({CFG})
+        ->attach(CALL_GRAPH);
+
+    DEFINE_GROUP(AnalyzePureFunc)
+        ->execute({{PureFunctionAnalysis, false}})
+        ->require({CALL_GRAPH})
+        ->attach(PURE_FUNC);
+
+    DEFINE_GROUP(AnalyzeSideEffect)
+        ->execute({{SideEffectAnalyzation, false}})
+        ->require({CALL_GRAPH})
+        ->attach(SIDE_EFFECT);
+
+    DEFINE_GROUP(BuildSimpleLoop)
+        ->execute({{LoopAnalyzation, false},
+                   {LoopSimplification, false},
+                   {BuildCFG, false},
+                   {BuildDominance, false},
+                   {LoopAnalyzation, false}})
+        ->require({CFG, DOM, CALL_GRAPH})
+        ->attach(SIMPLE_LOOP);
+
+    DEFINE_GROUP(BuildLCSSA)
+        ->execute({{LoopClosedSSA, false}})
+        ->require({SIMPLE_LOOP})
+        ->attach(LCSSA);
+
+    DEFINE_GROUP(AnalyzeAlias)
+        ->execute({{AliasAnalyzation, false}})
+        ->attach(ALIAS);
+
+    DEFINE_GROUP(AnalyzeIndVar)
+        ->execute({{InductionVariableAnalyzation, false}})
+        ->require({SIMPLE_LOOP})
+        ->attach(IND_VAR);
+
+    DEFINE_GROUP(AnalyzeSCEV)
+        ->execute({{ScalarEvolutionAnalyzation, false}})
+        ->require({SIMPLE_LOOP})
+        ->attach(SCEV);
+
+    DEFINE_GROUP(CalculateTripCount)
+        ->execute({{TripCountAnalyzation, false}})
+        ->require({IND_VAR, SCEV})
+        ->attach(TRIP_COUNT);
+
+    DEFINE_GROUP(LocalizeGlobalScalar)
+        ->execute({{GlobalScalarLocalization, false}});
+
+    DEFINE_GROUP(MergeBlock)
+        ->execute({{BlockMerge, false}})
+        ->require({CFG});
+
+    DEFINE_GROUP(DCE)
+        ->execute({{DeadCodeElimination, true}});
+
+    DEFINE_GROUP(SCCP)
+        ->execute({{SparseConditionalConstantPropagation, false}})
+        ->require({CFG})
+        ->disable({SIMPLE_LOOP, CFG, DOM});
+
+    DEFINE_GROUP(FoldConstant)
+        ->execute({{ConstFold, false}, {ConstArrayFold, false}});
+
+    DEFINE_GROUP(InlineFunc)
+        ->execute({{FunctionInlining, false}})
+        ->require({CALL_GRAPH})
+        ->disable({CFG, DOM})
+        ->expose({DCE});
+
+    DEFINE_GROUP(EliminateTailRecursion)
+        ->execute({{TailRecursionElimination, false}})
+        ->disable({CFG, DOM})
+        ->expose({InlineFunc});
+
+    DEFINE_GROUP(GCMGVN)
+        ->execute({{GlobalCodeMotion, false}, {GlobalValueNumbering, false}})
+        ->require({DOM, SIMPLE_LOOP})
+        ->expose({SCCP});
+
+    DEFINE_GROUP(MoveLoopInvariant)
+        ->execute({{LoopInvariantCodeMotion, false}})
+        ->require({SIMPLE_LOOP, LCSSA, ALIAS});
+
+    DEFINE_GROUP(ReplaceIndVar)
+        ->execute({{InductionVariableReplacement, false}})
+        ->require({SIMPLE_LOOP, LCSSA, IND_VAR, TRIP_COUNT, SCEV});
+
+    DEFINE_GROUP(UnrollLoop)
+        ->execute({{LoopUnrolling, false}})
+        ->require({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR})
+        ->disable({SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM})
+        ->follow({MergeBlock, DCE})
+        ->expose({SCCP, FoldConstant})
+        ->execute({{SCCP, false}, {FoldConstant, false}});
+
+    DEFINE_GROUP(ReduceLoopStrength)
+        ->execute({{LoopStrengthReduction, false}})
+        ->require({SIMPLE_LOOP, LCSSA, IND_VAR});
+
+    pre_lauch({
+        LocalizeGlobalScalar,
+        BuildSSA,
+        EliminateTailRecursion,
+        InlineFunc,
+        LocalizeGlobalScalar,
+        MoveLoopInvariant,
+        ReduceLoopStrength,
+        ReplaceIndVar,
+        UnrollLoop
+    });
+    defer({});
+    cycle({
+        DCE,
+        FoldConstant,
+        SCCP,
+        GCMGVN,
+        MoveLoopInvariant,
+        ReduceLoopStrength,
+        ReplaceIndVar,
+    });
+    // clang-format on
+}
+}  // namespace opt

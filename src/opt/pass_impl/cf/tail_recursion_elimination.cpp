@@ -11,6 +11,7 @@
 #include "util.hpp"
 
 namespace opt::pass {
+static bool modified = false;
 
 // Record the functions that have tail recursion, map it to the basic blocks that have tail recursion.
 static std::unordered_map<std::shared_ptr<ir::Function>, std::vector<std::shared_ptr<ir::BasicBlock>>> worklist;
@@ -20,12 +21,16 @@ static void collect(ir::Module *module);
 static void emit_tail_recursion(std::shared_ptr<ir::Function> function,
                                 std::vector<std::shared_ptr<ir::BasicBlock>> &blocks);
 
-void TailRecursionElimination::run(ir::Module *module) {
+bool TailRecursionElimination::run(ir::Module *module) {
+    logger::INFO("Running TailRecursionElimination...");
+    modified = false;
     collect(module);
+    modified = !worklist.empty();
 
     for (auto &[function, blocks] : worklist) {
         emit_tail_recursion(function, blocks);
     }
+    return modified;
 }
 
 static void collect(ir::Module *module) {

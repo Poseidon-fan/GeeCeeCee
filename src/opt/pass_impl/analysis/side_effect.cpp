@@ -12,7 +12,8 @@ static std::unordered_set<std::shared_ptr<ir::Function>> visited;
 
 static bool process(std::shared_ptr<ir::Function> func);
 
-void SideEffectAnalyzation::run(ir::Module *module) {
+bool SideEffectAnalyzation::run(ir::Module *module) {
+    logger::INFO("Running SideEffectAnalyzation...");
     visited.clear();
     module->for_each_func([](auto &func) { func->opt_info.has_side_effect = false; });
     auto &functions = module->get_functions_ref();
@@ -20,6 +21,7 @@ void SideEffectAnalyzation::run(ir::Module *module) {
     process(*main_func);
     (*main_func)->opt_info.has_side_effect = true;
     // assert(visited.size() == functions.size());
+    return false;
 }
 
 static bool process(std::shared_ptr<ir::Function> func) {

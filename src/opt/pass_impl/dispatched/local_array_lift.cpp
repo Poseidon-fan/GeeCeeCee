@@ -8,12 +8,14 @@
 namespace opt::pass {
 static void array_lift(std::shared_ptr<ir::Function> func);
 
-void LocalArrayLift::run(ir::Module *module) {
+bool LocalArrayLift::run(ir::Module *module) {
+    logger::INFO("Running LocalArrayLift...");
     module->for_each_func([](auto &func) {
         if (func->is_main() || func->opt_info.callers.size() == 1) {
             array_lift(func);
         }
     });
+    return false;
 }
 
 static void array_lift(std::shared_ptr<ir::Function> func) {

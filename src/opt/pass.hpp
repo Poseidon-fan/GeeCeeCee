@@ -1,6 +1,7 @@
 #ifndef GEECEECEE_OPT_PASS_HPP
 #define GEECEECEE_OPT_PASS_HPP
 #include "ir/mod.hpp"
+#include "log.hpp"
 
 namespace opt::pass {
 class Pass;
@@ -8,13 +9,13 @@ class Pass;
 class Pass {
 public:
     virtual ~Pass() = default;
-    virtual void run(ir::Module *module) = 0;
+    virtual bool run(ir::Module *module) = 0;
 };
 
 #define COMMON_PASS(PassName)                  \
     class PassName : public Pass {             \
     public:                                    \
-        void run(ir::Module *module) override; \
+        bool run(ir::Module *module) override; \
     }
 
 COMMON_PASS(RemoveUnreachableInstructions);
@@ -52,6 +53,9 @@ COMMON_PASS(LoopUnrolling);
 COMMON_PASS(LoopStrengthReduction);
 COMMON_PASS(TripCountAnalyzation);
 COMMON_PASS(PtrAllocaReduction);
+COMMON_PASS(RedundantRetEliminate);
+COMMON_PASS(FunctionAnalyzation);
+COMMON_PASS(BlockMerge);
 
 }  // namespace opt::pass
 

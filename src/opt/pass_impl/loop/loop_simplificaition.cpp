@@ -18,7 +18,8 @@ static void canonicalize_pre_header(std::shared_ptr<ir::opt_support::LoopInfo> l
 static void canonicalize_latch(std::shared_ptr<ir::opt_support::LoopInfo> loop);
 static void canonicalize_exit(std::shared_ptr<ir::opt_support::LoopInfo> loop);
 
-void LoopSimplification::run(ir::Module *module) {
+bool LoopSimplification::run(ir::Module *module) {
+    logger::INFO("Running LoopSimplification...");
     module->for_each_func([](auto &func) {
         // FIXME(Xingkun): canonicalize_pre_header and canonicalize_latch have no cases in function testcases,
         // so it may be wrong
@@ -57,6 +58,7 @@ void LoopSimplification::run(ir::Module *module) {
             // std::cout << "\n";
         }
     });
+    return false;
 }
 
 static void canonicalize_pre_header(std::shared_ptr<ir::opt_support::LoopInfo> loop) {

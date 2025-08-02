@@ -53,7 +53,8 @@ static void analyze_func(std::shared_ptr<ir::Function> func);
 static bool type_include(std::shared_ptr<ir::Type> t1, std::shared_ptr<ir::Type> t2);
 static void divide_gep(const std::vector<std::shared_ptr<ir::Getelementptr>> &gep_list, uint32_t idx);
 
-void AliasAnalyzation::run(ir::Module *module) {
+bool AliasAnalyzation::run(ir::Module *module) {
+    logger::INFO("Running AliasAnalyzation...");
     alias_info = &module->opt_info.alias_info;
     alias_info->clear();
     global_group.clear();
@@ -65,6 +66,7 @@ void AliasAnalyzation::run(ir::Module *module) {
         global_group.insert(id);
     });
     module->for_each_func([](auto &func) { analyze_func(func); });
+    return false;
 }
 
 static void analyze_func(std::shared_ptr<ir::Function> func) {

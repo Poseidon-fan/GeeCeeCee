@@ -7,7 +7,8 @@
 #include "util.hpp"
 
 namespace opt::pass {
-void InductionVariableCanonicalization::run(ir::Module *module) {
+bool InductionVariableCanonicalization::run(ir::Module *module) {
+    logger::INFO("Running InductionVariableCanonicalization...");
     for (auto &func : module->get_functions_ref()) {
         for (auto &block : func->get_basic_blocks_ref()) {
             auto tail_br = std::dynamic_pointer_cast<ir::Br>(block->tail_instruction());
@@ -68,5 +69,6 @@ void InductionVariableCanonicalization::run(ir::Module *module) {
             }
         }
     }
+    return false;
 }
 }  // namespace opt::pass

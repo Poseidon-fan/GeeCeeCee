@@ -22,12 +22,14 @@ static void construct_loop_in_block(std::shared_ptr<ir::BasicBlock> block,
                                     std::unordered_set<std::shared_ptr<ir::BasicBlock>> latches);
 static void build_loop_relation(std::shared_ptr<ir::BasicBlock> entry_block);
 
-void LoopAnalyzation::run(ir::Module *module) {
+bool LoopAnalyzation::run(ir::Module *module) {
+    logger::INFO("Running LoopAnalyzation...");
     module->for_each_func([](auto &func) {
         clear(func);
         collect_loops(func);
     });
     loops.clear();
+    return false;
 }
 
 static void clear(std::shared_ptr<ir::Function> func) {

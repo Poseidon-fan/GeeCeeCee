@@ -19,7 +19,8 @@ void substitute_for_phi(std::shared_ptr<ir::Phi> phi,
 void cleanup();
 std::string gen_phi_name();
 
-void Mem2Reg::run(ir::Module *module) {
+bool Mem2Reg::run(ir::Module *module) {
+    logger::INFO("Running Mem2Reg...");
     module->for_each_func([&](const auto &func) {
         func->for_each_block([&](const auto &basic_block) {
             basic_block->for_each_instruction([&](const auto &ins) {
@@ -50,6 +51,8 @@ void Mem2Reg::run(ir::Module *module) {
         // release all shared_ptr
         cleanup();
     });
+
+    return false;
 }
 
 void init(std::shared_ptr<ir::Alloca> alloca) {

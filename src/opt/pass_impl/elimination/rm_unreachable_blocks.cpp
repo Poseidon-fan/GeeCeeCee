@@ -3,10 +3,13 @@
 #include "opt/pass.hpp"
 
 namespace opt::pass {
+static bool modified = false;
 void check_reachable(const std::shared_ptr<ir::BasicBlock> &basic_block,
                      std::unordered_map<std::shared_ptr<ir::BasicBlock>, bool> &reachable_map);
 
-void RemoveUnreachableBasicBlocks::run(ir::Module *module) {
+bool RemoveUnreachableBasicBlocks::run(ir::Module *module) {
+    logger::INFO("Running RemoveUnreachableBasicBlocks...");
+    modified = false;
     module->for_each_func([&](const auto &func) {
         // create a map to check if basic blocks are reachable
         std::unordered_map<std::shared_ptr<ir::BasicBlock>, bool> reachable_map;
@@ -19,9 +22,11 @@ void RemoveUnreachableBasicBlocks::run(ir::Module *module) {
         for (const auto &p : reachable_map) {
             if (!p.second) {
                 util::remove_basic_block(p.first);
+                modified = true;
             }
         }
     });
+    return modified;
 }
 
 void check_reachable(const std::shared_ptr<ir::BasicBlock> &basic_block,
