@@ -67,7 +67,6 @@ static ValueStatus pre_status;
 static ValueStatus cur_status;
 static std::shared_ptr<ir::BasicBlock> cur_block;
 static std::shared_ptr<ir::Instruction> cur_inst;
-static std::unordered_set<std::shared_ptr<ir::Instruction>> deleted_insts;
 
 static void travel_function(std::shared_ptr<ir::Function> func);
 static void process_inst(std::shared_ptr<ir::Instruction> inst);
@@ -96,7 +95,6 @@ static void travel_function(std::shared_ptr<ir::Function> func) {
     marked.clear();
     cfg_worklist.clear();
     ssa_worklist.clear();
-    deleted_insts.clear();
 
     cfg_worklist.push_back({nullptr, func->entry_block()});
 
@@ -186,7 +184,6 @@ static void process_foldable(std::shared_ptr<ir::Instruction> inst) {
 }
 
 static void process_inst(std::shared_ptr<ir::Instruction> inst) {
-    if (deleted_insts.count(inst)) return;
     cur_inst = inst;
     cur_block = inst->get_parent_block().lock();
     pre_status = value_map[inst];
@@ -208,7 +205,6 @@ static void process_inst(std::shared_ptr<ir::Instruction> inst) {
         if (cur_status.status == ValueStatus::CONST) {
             util::substitute(inst, cur_status.value);
             modified = true;
-            deleted_insts.insert(inst);
         }
     }
 }

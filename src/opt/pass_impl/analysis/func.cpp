@@ -19,13 +19,14 @@ void get_topological_order(std::shared_ptr<ir::Function> root,
 void inherit();
 void clean_up();
 
-void FunctionAnalyzation::run(ir::Module *module) {
+bool FunctionAnalyzation::run(ir::Module *module) {
     init(module);
     travel(module);
     remove_unused_functions(module);
     module->for_each_func([](const auto &function) { analyze(function); });
     inherit();
     clean_up();
+    return false;
 }
 
 void init(ir::Module *module) {

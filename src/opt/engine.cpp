@@ -48,12 +48,18 @@ OptGroup *OptGroup::disable(std::vector<OptStatus> destructions) {
     return this;
 }
 
-void OptEngine::push_all(std::vector<OptGroup *> groups) {
+void OptEngine::pre_lauch(std::vector<OptGroup *> groups) { this->early_opts = std::move(groups); }
+
+void OptEngine::defer(std::vector<OptGroup *> groups) { this->late_opts = std::move(groups); }
+
+void OptEngine::cycle(std::vector<OptGroup *> groups) {
     for (const auto &group : groups) {
         pipeline.push_back(group);
         in_pipeline.insert(group);
     }
 }
+
+void OptEngine::set_cycle_times(int times) { this->cycle_times = times; }
 
 void OptEngine::compile(ir::Module *module) {
     while (!pipeline.empty()) {
@@ -211,11 +217,11 @@ void OptEngine::init() {
 
     DEFINE_GROUP(SCCP)
         ->execute({{SparseConditionalConstantPropagation, false}})
-        ->require({CFG})
-        ->disable({SIMPLE_LOOP, CFG, DOM});
+        ->require({CFG});
+        // ->disable({SIMPLE_LOOP, CFG, DOM});
 
     DEFINE_GROUP(FoldConstant)
-        ->execute({{ConstFold, false}});
+        ->execute({{ConstFold, false}, {ConstArrayFold, false}});
 
     DEFINE_GROUP(InlineFunc)
         ->execute({{FunctionInlining, false}})
@@ -248,19 +254,18 @@ void OptEngine::init() {
     DEFINE_GROUP(ReduceLoopStrength)
         ->execute({{LoopStrengthReduction, false}})
         ->require({SIMPLE_LOOP, LCSSA, IND_VAR});
-    // clang-format on
 
-    push_all({PreTrans,
-              BuildSSA,
-              InlineFunc,
-              EliminateTailRecursion,
-              FoldConstant,
-              SCCP,
-              GCMGVN,
-              MoveLoopInvariant,
-              ReduceLoopStrength,
-              ReplaceIndVar,
-              UnrollLoop});
-    // push_all({PreTrans, BuildSSA});
+    pre_lauch({PreTrans, BuildSSA, EliminateTailRecursion, InlineFunc});
+    defer({});
+    cycle({
+        FoldConstant,
+        SCCP,
+        GCMGVN,
+        MoveLoopInvariant,
+        ReduceLoopStrength,
+        ReplaceIndVar,
+        UnrollLoop,
+    });
+    // clang-format on
 }
 }  // namespace opt

@@ -62,8 +62,11 @@ class OptEngine {
 public:
     OptEngine() : assiatance_status(END, {nullptr, false}) {}
     void init();
-    void push_all(std::vector<OptGroup *> groups);
     void compile(ir::Module *module);
+    void pre_lauch(std::vector<OptGroup *> groups);
+    void defer(std::vector<OptGroup *> groups);
+    void cycle(std::vector<OptGroup *> groups);
+    void set_cycle_times(int times);
     friend class OptGroup;
 
 private:
@@ -71,11 +74,17 @@ private:
     std::vector<std::pair<OptGroup *, bool>> assiatance_status;
     // if the group is in pipeline
     std::unordered_set<OptGroup *> in_pipeline;
-    // opt pipeline
+    // opt pipeline (mid cycle)
     std::deque<OptGroup *> pipeline;
+    // pre lauch opts
+    std::vector<OptGroup *> early_opts;
+    // post lauch opts
+    std::vector<OptGroup *> late_opts;
+    // pipeline cycle times
+    int cycle_times;
 };
 
-// 全局优化引擎实例
+// global opt engine instance
 extern OptEngine opt_engine;
 
 }  // namespace opt

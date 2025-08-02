@@ -5,10 +5,11 @@
 namespace opt::pass {
 bool handle_func(std::shared_ptr<ir::Function> func);
 
-void RedundantRetEliminate::run(ir::Module *module) {
+bool RedundantRetEliminate::run(ir::Module *module) {
     // probably useless
     bool modified = false;
     module->for_each_func([&modified](const auto &function) { modified |= handle_func(function); });
+    return modified;
 }
 
 bool handle_func(std::shared_ptr<ir::Function> func) {

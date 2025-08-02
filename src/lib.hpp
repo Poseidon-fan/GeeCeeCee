@@ -53,6 +53,7 @@ inline int run(const Config &config) {
 
     opt::opt_engine.init();
     opt::opt_engine.compile(module);
+    opt::opt_engine.set_cycle_times(2);  // TODO(Xingkun) make this configurable
 
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
