@@ -3,12 +3,9 @@
 
 #pragma once
 #include <unordered_set>
-#include <list>
-#include <memory>
 
 #include "rv_module.hpp"
 #include "rv_basic_block.hpp"
-#include "rv_instruction.hpp"
 #include "rv_operand.hpp"
 
 namespace backend::riscv {
@@ -21,7 +18,7 @@ public:
     // 主优化函数
     void run();
 private:
-    RVModule* riscv_module;
+    RVModule* riscv_module = nullptr;
     
     // 获取函数调用时被修改的寄存器列表
     std::vector<RVPhyReg*> get_call_defs();

@@ -28,7 +28,7 @@ public:
     virtual void clear_uses() { graph_uses.clear(); }
 
 protected:
-    std::unordered_set<RVInstruction *> graph_uses;  // Track which instructions use this operand
+    std::unordered_set<RVInstruction *> graph_uses = std::unordered_set<RVInstruction *>();
 };
 
 class RVReg : public RVOperand {
@@ -65,7 +65,7 @@ public:
 private:
     RVPhyReg(int phys_id, std::string name, Type type = Type::INT)
         : _phys_id(phys_id), _name(std::move(name)), _type(type) {}
-    int _phys_id;
+    int _phys_id = 0;
     std::string _name;  // e.g. fa0, ra
     Type _type;         // 寄存器类型
 };

@@ -345,7 +345,7 @@ protected:
     RVInstType type;
     std::vector<RVOperand*> operands;
     RVBasicBlock::InstIterator inst_iterator;  // 指向该指令在指令列表中的位置
-    RVBasicBlock* parent_block; // 指向该指令所属的基本块
+    RVBasicBlock* parent_block = nullptr; // 指向该指令所属的基本块
 };
 
 /* --- 带 create 的具体指令模板 --- */

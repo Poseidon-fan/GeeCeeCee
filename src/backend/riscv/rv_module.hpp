@@ -46,10 +46,10 @@ public:
     const std::unordered_map<std::string, RVFunction*>& get_functions() const;
 
 private:
-    std::vector<RVGlobalVar*> data_variables;
-    std::vector<RVGlobalVar*> bss_variables;
-    std::unordered_map<std::string, RVFunction*> functions;
-    std::unordered_map<float, RVConstFloat*> float_constants;
+    std::vector<RVGlobalVar*> data_variables = std::vector<RVGlobalVar*>();
+    std::vector<RVGlobalVar*> bss_variables = std::vector<RVGlobalVar*>();
+    std::unordered_map<std::string, RVFunction*> functions = std::unordered_map<std::string, RVFunction*>();
+    std::unordered_map<float, RVConstFloat*> float_constants = std::unordered_map<float, RVConstFloat*>();
 };
 
 }  // namespace backend::riscv

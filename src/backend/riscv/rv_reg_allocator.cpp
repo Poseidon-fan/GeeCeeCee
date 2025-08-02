@@ -431,7 +431,7 @@ void RVRegAllocator::coalesce() {
         bool flag = true;
         if (u->is_precolored()) {
             for (auto *t : adjacent(v)) {
-                flag = flag && OK(t, u);
+                flag = flag && ok(t, u);
             }
         } else {
             OperandSet computed_nodes;
@@ -718,7 +718,7 @@ void RVRegAllocator::add_worklist(RVReg* u) {
     }
 }
 
-bool RVRegAllocator::OK(RVReg* t, RVReg* r) {
+bool RVRegAllocator::ok(RVReg* t, RVReg* r) {
     return (degree.find(t) != degree.end() ? degree[t] : 0) < K || t->is_precolored() ||
            adj_set.find({t, r}) != adj_set.end();
 }
