@@ -187,18 +187,22 @@ void OptEngine::init() {
         ->require({CALL_GRAPH})
         ->attach(SIDE_EFFECT);
 
+    DEFINE_GROUP(AnalyzeLoop)
+        ->execute({{LoopAnalyzation, false}})
+        ->require({CFG, DOM})
+        ->attach(LOOP);
+
     DEFINE_GROUP(BuildSimpleLoop)
-        ->execute({{LoopAnalyzation, false},
-                   {LoopSimplification, false},
+        ->execute({{LoopSimplification, false},
                    {BuildCFG, false},
                    {BuildDominance, false},
                    {LoopAnalyzation, false}})
-        ->require({CFG, DOM, CALL_GRAPH})
+        ->require({LOOP, CALL_GRAPH})
         ->attach(SIMPLE_LOOP);
 
     DEFINE_GROUP(BuildLCSSA)
         ->execute({{LoopClosedSSA, false}})
-        ->require({SIMPLE_LOOP})
+        ->require({LOOP, SIMPLE_LOOP})
         ->attach(LCSSA);
 
     DEFINE_GROUP(AnalyzeAlias)
@@ -207,17 +211,17 @@ void OptEngine::init() {
 
     DEFINE_GROUP(AnalyzeIndVar)
         ->execute({{InductionVariableAnalyzation, false}})
-        ->require({SIMPLE_LOOP})
+        ->require({LOOP, SIMPLE_LOOP})
         ->attach(IND_VAR);
 
     DEFINE_GROUP(AnalyzeSCEV)
         ->execute({{ScalarEvolutionAnalyzation, false}})
-        ->require({SIMPLE_LOOP})
+        ->require({LOOP, SIMPLE_LOOP})
         ->attach(SCEV);
 
     DEFINE_GROUP(CalculateTripCount)
         ->execute({{TripCountAnalyzation, false}})
-        ->require({IND_VAR, SCEV})
+        ->require({LOOP, IND_VAR, SCEV, SIMPLE_LOOP, LCSSA})
         ->attach(TRIP_COUNT);
 
     DEFINE_GROUP(LocalizeGlobalScalar)
@@ -233,7 +237,7 @@ void OptEngine::init() {
     DEFINE_GROUP(SCCP)
         ->execute({{SparseConditionalConstantPropagation, false}})
         ->require({CFG})
-        ->disable({SIMPLE_LOOP, CFG, DOM});
+        ->disable({LOOP, SIMPLE_LOOP, DOM, LCSSA, SCEV, IND_VAR});
 
     DEFINE_GROUP(FoldConstant)
         ->execute({{ConstFold, false}, {ConstArrayFold, false}});
@@ -241,22 +245,22 @@ void OptEngine::init() {
     DEFINE_GROUP(InlineFunc)
         ->execute({{FunctionInlining, false}})
         ->require({CALL_GRAPH})
-        ->disable({CFG, DOM})
+        ->disable({CFG, DOM, LOOP, SIMPLE_LOOP})
         ->expose({DCE});
 
     DEFINE_GROUP(EliminateTailRecursion)
         ->execute({{TailRecursionElimination, false}})
-        ->disable({CFG, DOM})
+        ->disable({CFG, DOM, LOOP, SIMPLE_LOOP})
         ->expose({InlineFunc});
 
     DEFINE_GROUP(GCMGVN)
         ->execute({{GlobalCodeMotion, false}, {GlobalValueNumbering, false}})
-        ->require({DOM, SIMPLE_LOOP})
+        ->require({DOM, LOOP})
         ->expose({SCCP});
 
     DEFINE_GROUP(MoveLoopInvariant)
         ->execute({{LoopInvariantCodeMotion, false}})
-        ->require({SIMPLE_LOOP, LCSSA, ALIAS});
+        ->require({LOOP,SIMPLE_LOOP, LCSSA, ALIAS});
 
     DEFINE_GROUP(ReplaceIndVar)
         ->execute({{InductionVariableReplacement, false}})
@@ -276,23 +280,21 @@ void OptEngine::init() {
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
+        DCE,
         EliminateTailRecursion,
         InlineFunc,
-        LocalizeGlobalScalar,
+        GCMGVN,
         MoveLoopInvariant,
         ReduceLoopStrength,
         ReplaceIndVar,
         UnrollLoop
     });
-    defer({BuildCFG});
+    defer({});
     cycle({
         DCE,
         FoldConstant,
         SCCP,
         GCMGVN,
-        MoveLoopInvariant,
-        ReduceLoopStrength,
-        ReplaceIndVar,
     });
     // clang-format on
 }

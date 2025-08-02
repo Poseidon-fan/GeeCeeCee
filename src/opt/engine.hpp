@@ -15,7 +15,7 @@ enum OptStatus {
     // clang-format off
     CFG, DOM, SSA, CALL_GRAPH, PURE_FUNC,
     SIDE_EFFECT, SIMPLE_LOOP, LCSSA, ALIAS,
-    IND_VAR, SCEV, TRIP_COUNT,
+    IND_VAR, SCEV, TRIP_COUNT, LOOP,
 
     END
     // clang-format on
@@ -36,6 +36,7 @@ public:
     OptGroup *expose(std::vector<OptGroup *> exposures);
     OptGroup *follow(std::vector<OptGroup *> followings);
     OptGroup *disable(std::vector<OptStatus> destructions);
+    friend class OptEngine;
 
     bool run(ir::Module *module);
 
