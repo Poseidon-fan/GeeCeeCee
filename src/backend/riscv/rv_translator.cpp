@@ -2119,13 +2119,18 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
     }
 
     // 3. 调用前栈指针调整
-    auto *reg_up = reg_info::get_cpu_reg(9);  // x9
-    bb->add_inst(RVLi::create(reg_up, RVStackFixer::create(current_function, 0)));
-    bb->add_inst(RVSub::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
-    // 4. 插入CALL
-    bb->add_inst(call_inst);
-    // 5. 恢复栈指针
-    bb->add_inst(RVAdd::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
+    if (current_function->is_external()) {
+        bb->add_inst(call_inst);
+    } else {
+        auto *reg_up = reg_info::get_cpu_reg(9);  // x9
+        bb->add_inst(RVLi::create(reg_up, RVStackFixer::create(current_function, 0)));
+        bb->add_inst(RVSub::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
+        // 4. 插入CALL
+        bb->add_inst(call_inst);
+        // 5. 恢复栈指针
+        bb->add_inst(RVAdd::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
+    }
+
     // 6. 处理返回值
     if (callee->get_return_type()->is_float_ty()) {
         // logger::INFO(call->to_string() + "55555");
