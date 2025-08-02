@@ -32,7 +32,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule* module) {
             // pre_ra_const_pointer_reuse(block);
             add_zero_to_mv(block);
             addi_ls_to_ls_offset(block);
-            // one_to_zero_beq(block);
+            one_to_zero_beq(block);
             // seqz_branch_reverse(block); //TODO
         }
     }
@@ -193,7 +193,60 @@ void CalculateOpt::useless_load_remove(backend::riscv::RVBasicBlock* block) {
 }
 
 void CalculateOpt::one_to_zero_beq(backend::riscv::RVBasicBlock* block) {
-    // TODO: 1到0的beq转换
+
+    // 遍历指令列表，检查相邻的指令对
+    auto& instructions = block->get_insts();
+    for (auto it = instructions.begin(); it != std::prev(instructions.end());) {
+        auto* current_instr = *it;
+        auto* next_instr = *std::next(it);
+        backend::riscv::RVInstruction* new_branch = nullptr;
+
+        // 检查当前指令是否为LI指令
+        if (current_instr->get_type() == backend::riscv::RVInstType::LI) {
+            const auto& li_operands = current_instr->get_operands();
+            auto* rd = dynamic_cast<backend::riscv::RVReg*>(li_operands[0]);
+            auto* imm = dynamic_cast<backend::riscv::RVImmediate*>(li_operands[1]);
+
+            // 检查下一个指令是否为分支指令
+            if (next_instr->is_b_type_ins()) {
+                const auto& branch_operands = next_instr->get_operands();
+                auto* rs1 = dynamic_cast<backend::riscv::RVReg*>(branch_operands[0]);
+                auto* rs2 = dynamic_cast<backend::riscv::RVReg*>(branch_operands[1]);
+                auto* target = dynamic_cast<backend::riscv::RVLabel*>(branch_operands[2]);
+
+                // 获取zero寄存器
+                auto* zero = backend::riscv::reg_info::get_zero();
+
+                // 检查各种优化条件并直接替换
+                if (imm->value() == 1) {
+                    if (rs1 == rd && next_instr->get_type() == backend::riscv::RVInstType::BGT) {
+                        // li rd, 1; bgt rd, rs2, target -> bge zero, rs2, target
+                        new_branch = backend::riscv::RVBge::create(zero, rs2, target);
+                    } else if (rs2 == rd && next_instr->get_type() == backend::riscv::RVInstType::BLT) {
+                        // li rd, 1; blt rs1, rd, target -> ble rs1, zero, target
+                        new_branch = backend::riscv::RVBle::create(rs1, zero, target);
+                    }
+                } else if (imm->value() == -1) {
+                    if (rs2 == rd && next_instr->get_type() == backend::riscv::RVInstType::BGT) {
+                        // li rd, -1; bgt rs1, rd, target -> bge rs1, zero, target
+                        new_branch = backend::riscv::RVBge::create(rs1, zero, target);
+                    } else if (rs1 == rd && next_instr->get_type() == backend::riscv::RVInstType::BLT) {
+                        // li rd, -1; blt rd, rs2, target -> ble zero, rs2, target
+                        new_branch = backend::riscv::RVBle::create(zero, rs2, target);
+                    }
+                }
+            }
+        }
+        if (new_branch) {
+            logger::INFO("one_to_zero_beq", block->get_name());
+            logger::INFO(current_instr->to_string());
+            logger::INFO(next_instr->to_string());
+            it = (*it)->delete_self();
+            it = (*it)->replace_self(new_branch);
+        } else {
+            ++it;
+        }
+    }
 }
 
 void CalculateOpt::add_zero_to_mv(backend::riscv::RVBasicBlock* block) {
