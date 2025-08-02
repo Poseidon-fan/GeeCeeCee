@@ -374,4 +374,39 @@ bool is_local(std::shared_ptr<ir::Value> value, std::shared_ptr<ir::Function> fu
     return false;
 }
 
+void static_check(ir::Module *module) {
+    for (auto &func : module->get_functions_ref()) {
+        for (auto &block : func->get_basic_blocks_ref()) {
+            for (auto &inst : block->get_instructions_ref()) {
+                for (auto &weak_user : inst->get_users_ref()) {
+                    auto user = weak_user.lock();
+                    assert(user);
+                    assert(contains(user->get_operands_ref(), inst));
+                }
+
+                for (auto &operand : inst->get_operands_ref()) {
+                    assert(operand);
+                    assert(contains(to_shared_vector(operand->get_users_ref()), inst));
+                }
+
+                // check phi operands
+                if (auto phi = std::dynamic_pointer_cast<ir::Phi>(inst)) {
+                    assert(phi->get_operands_ref().size() % 2 == 0);
+                }
+            }
+
+            for (auto &weak_user : block->get_users_ref()) {
+                auto user = weak_user.lock();
+                assert(user);
+                assert(contains(user->get_operands_ref(), block));
+            }
+        }
+        for (auto &weak_user : func->get_users_ref()) {
+            auto user = weak_user.lock();
+            assert(user);
+            assert(contains(user->get_operands_ref(), func));
+        }
+    }
+}
+
 }  // namespace opt::util

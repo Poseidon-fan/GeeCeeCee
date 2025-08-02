@@ -40,6 +40,8 @@ bool FunctionInlining::run(ir::Module *module) {
     for (const auto &func : to_remove) {
         util::remove_function(module, func);
     }
+
+    // util::static_check(module);
     return modified;
 }
 

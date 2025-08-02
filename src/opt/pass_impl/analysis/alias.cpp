@@ -149,8 +149,9 @@ static void analyze_func(std::shared_ptr<ir::Function> func) {
     // TBAA
     std::unordered_map<std::shared_ptr<ir::PointerType>, uint32_t> types;
     for (const auto &[val, attrs] : alias_info->get_pointer_attrs()) {
-        auto type = val->get_type();
-        types.emplace(std::dynamic_pointer_cast<ir::PointerType>(type), alloca_id++);
+        auto type = std::dynamic_pointer_cast<ir::PointerType>(val->get_type());
+        if (types.count(type)) continue;
+        types.emplace(type, alloca_id++);
     }
 
     const auto byte_t = ir::IntegerType::get(8);
@@ -160,7 +161,7 @@ static void analyze_func(std::shared_ptr<ir::Function> func) {
         for (auto j = std::next(i); j != types.cend(); j++) {
             const auto t2 = j->first->get_reference_type();
             if (t2 == byte_t) continue;
-            if (type_include(t1, t2) || type_include(t2, t1)) alias_info->add_pair(i->second, j->second);
+            if (!type_include(t1, t2) && !type_include(t2, t1)) alias_info->add_pair(i->second, j->second);
         }
     }
     for (const auto &[val, attrs] : alias_info->get_pointer_attrs()) {

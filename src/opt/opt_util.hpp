@@ -54,6 +54,7 @@ std::optional<std::pair<std::shared_ptr<T>, std::shared_ptr<U>>> match_binary_op
 
     return std::nullopt;
 }
+void static_check(ir::Module *module);
 }  // namespace opt::util
 
 #endif  // GEECEECEE_OPT_OPT_UTIL_HPP

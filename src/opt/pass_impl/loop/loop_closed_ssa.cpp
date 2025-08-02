@@ -39,6 +39,7 @@ bool LoopClosedSSA::run(ir::Module *module) {
     //         }
     //     }
     // }
+    // util::static_check(module);
     return false;
 }
 

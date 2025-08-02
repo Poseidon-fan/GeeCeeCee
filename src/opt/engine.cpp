@@ -261,7 +261,7 @@ void OptEngine::init() {
 
     DEFINE_GROUP(MoveLoopInvariant)
         ->execute({{LoopInvariantCodeMotion, false}})
-        ->require({LOOP,SIMPLE_LOOP, LCSSA, ALIAS});
+        ->require({LOOP,SIMPLE_LOOP, LCSSA, ALIAS, SIDE_EFFECT});
 
     DEFINE_GROUP(ReplaceIndVar)
         ->execute({{InductionVariableReplacement, false}})
@@ -282,9 +282,9 @@ void OptEngine::init() {
         LocalizeGlobalScalar,
         BuildSSA,
         DCE,
+        GCMGVN,
         EliminateTailRecursion,
         InlineFunc,
-        GCMGVN,
         MoveLoopInvariant,
         ReduceLoopStrength,
         ReplaceIndVar,
