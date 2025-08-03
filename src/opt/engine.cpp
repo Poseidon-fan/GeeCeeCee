@@ -159,6 +159,7 @@ void OptEngine::init() {
     USE_PASS(PhiElimination);
     USE_PASS(FunctionAnalyzation);
     USE_PASS(PointerBaseAnalyzation);
+    USE_PASS(LocalValueNumbering);
 
     // define groups rules
     // clang-format off
@@ -272,8 +273,13 @@ void OptEngine::init() {
         ->disable({LOOP, CFG, DOM, LOOP, SIMPLE_LOOP, FUNC})
         ->expose({InlineFunc});
 
+    DEFINE_GROUP(LVN)
+    ->execute({{PointerBaseAnalyzation, false},{LocalValueNumbering, false}})
+    ->require({DOM})
+    ->expose({SCCP});
+
     DEFINE_GROUP(GCMGVN)
-        ->execute({{PureFunctionAnalysis, false},{AnalyzeFunc, false},{GlobalCodeMotion, false}, {GlobalValueNumbering, false}})
+        ->execute({{PureFunctionAnalysis, false},{AnalyzeFunc, false},{GlobalCodeMotion, false}, {GlobalValueNumbering, false}, {LVN, false}})
         ->require({DOM, LOOP})
         ->expose({SCCP});
 
@@ -308,7 +314,7 @@ void OptEngine::init() {
         ReplaceIndVar,
         UnrollLoop
     });
-    defer({});
+    defer({LVN});
     cycle({
         DCE,
         RemovePhi,
