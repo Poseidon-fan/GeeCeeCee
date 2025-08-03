@@ -56,6 +56,7 @@ COMMON_PASS(PtrAllocaReduction);
 COMMON_PASS(RedundantRetEliminate);
 COMMON_PASS(FunctionAnalyzation);
 COMMON_PASS(BlockMerge);
+COMMON_PASS(PointerBaseAnalyzation);
 
 }  // namespace opt::pass
 

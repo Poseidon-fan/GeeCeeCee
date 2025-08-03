@@ -193,6 +193,16 @@ public:
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
+struct PointerBaseInfo {
+    void add_pair(std::shared_ptr<ir::Value> ptr1, std::shared_ptr<ir::Value> ptr2) {}
+    void clear() { base_map.clear(); }
+
+private:
+    std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> base_map;
+};
+}  // namespace ir::opt_support
+
+namespace ir::opt_support {
 struct FunctionOptInfo {
     ir::Function *parent_func;
 
@@ -248,6 +258,7 @@ struct BasicBlockOptInfo {
 struct ModuleOptInfo {
     AliasInfo alias_info;
     SCEVInfo scev_info;
+    PointerBaseInfo pointer_base_info;
 };
 
 }  // namespace ir::opt_support
