@@ -2120,7 +2120,7 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
 
     // 3. 调用前栈指针调整
     if (current_function->is_external()) {
-        bb->add_inst(call_inst);
+        // bb->add_inst(call_inst);
     } else {
         auto *reg_up = reg_info::get_cpu_reg(9);  // x9
         bb->add_inst(RVLi::create(reg_up, RVStackFixer::create(current_function, 0)));
@@ -2214,11 +2214,7 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
             offset = tmp;
         }
     }
-    if (!offset) {
-        offset = allocate_register();
-        bb->add_inst(RVMv::create(offset, reg_info::get_zero()));
-    }
-    if (elem_bytes != 1) {
+    if (offset && elem_bytes != 1) {
         int shift = 0;
         int t = elem_bytes;
         while ((t & 1) == 0) {
@@ -2237,7 +2233,12 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
             offset = new_offset;
         }
     }
-    bb->add_inst(RVAdd::create(result, base, offset));
+    if (offset) {
+        bb->add_inst(RVAdd::create(result, base, offset));
+    } else {
+        bb->add_inst(RVMv::create(result, base));
+    }
+
 }
 
 void RVTranslator::translate_conversion(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb) {

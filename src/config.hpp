@@ -12,6 +12,7 @@ struct Config {
     int opt_level;
 
     std::string asm_path() const { return output_path + ".s"; }
+    std::string asm_after_allocated_path() const { return output_path + "_after_allocated.s"; }
     std::string asm_not_allocated_path() const { return output_path + "_no_allocated.s"; }
     std::string asm_after_translate_path() const { return output_path + "_after_translate.s"; }
     std::string asm_after_reorder_path() const { return output_path + "_after_reorder.s"; }

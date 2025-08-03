@@ -20,18 +20,15 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule* module) {
         // 跳过外部函数（blocks为空的函数）
         if (function->is_external()) continue;
         
-        // 进行活跃性分析
-        function->liveness_analysis();
-        
         // 对每个基本块执行优化
         for (auto* block : function->get_blocks()) {
             useless_ls_remove(block);
-            li_0_to_mv_zero(block);
+            // li_0_to_mv_zero(block);
             // pre_ra_const_value_reuse(block);
             // pre_ra_const_imm_cal_reuse(block);
             // pre_ra_const_pointer_reuse(block);
             add_zero_to_mv(block);
-            addi_ls_to_ls_offset(block);
+            // addi_ls_to_ls_offset(block);
             one_to_zero_beq(block);
             // seqz_branch_reverse(block);
         }
@@ -153,8 +150,11 @@ void CalculateOpt::addi_ls_to_ls_offset(backend::riscv::RVBasicBlock* block) {
                                 // 可以合并：将ADDI的立即数作为新的偏移量
                                 long new_offset = rs2->value();
 
+                                logger::INFO("addi_ls_to_ls_offset");
+                                logger::INFO(inst->to_string());
                                 // 更新内存指令的基址寄存器为ADDI的源寄存器
                                 inst->replace_regs(rd, rs1);
+                                logger::INFO(inst->to_string());
 
                                 // 创建新的立即数作为偏移量
                                 auto* new_imm = backend::riscv::RVImmediate::create(new_offset);
@@ -206,7 +206,7 @@ void CalculateOpt::useless_ls_remove(backend::riscv::RVBasicBlock* block) {
 
     for (auto iter = std::next(instructions.begin()); iter != instructions.end();) {
         backend::riscv::RVInstruction* current_instr = *iter;
-        backend::riscv::RVInstruction* before_instr = std::prev(*iter);
+        backend::riscv::RVInstruction* before_instr = *std::prev(iter);
         
         // 检查前一条指令和当前指令都是内存访问指令（load或store）
         if (before_instr->is_memory_ins() && current_instr->is_memory_ins()) {
@@ -476,7 +476,7 @@ void CalculateOpt::li_to_lui(backend::riscv::RVBasicBlock* block) {
             if (auto* imm = dynamic_cast<backend::riscv::RVImmediate*>(imm_operand)) {
                 long long value = imm->value();
 
-                if (value >= 0 && value <= INT_MAX && ((value >> 12) << 12) == value) {
+                if (value > 0 && value <= INT_MAX && ((value >> 12) << 12) == value) {
                     // 创建新的Lui指令：lui rd, (value >> 12)
                     auto* def_reg = inst->get_def();
                     auto* new_imm = backend::riscv::RVImmediate::create(value >> 12);

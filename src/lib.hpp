@@ -98,7 +98,7 @@ inline int run(const Config &config) {
         logger::INFO("Data flow peephole completed...");
 
         logger::INFO("Starting calculate opt...");
-        // backend::opt::CalculateOpt::run_before_ra(rv_module);
+        backend::opt::CalculateOpt::run_before_ra(rv_module);
         logger::INFO("Calculate opt completed...");
 
         // logger::INFO("Generating assembly output(not allocated)...");
@@ -112,8 +112,14 @@ inline int run(const Config &config) {
         allocator.allocate(*rv_module);
         logger::INFO("Register allocation completed");
 
+        // logger::INFO("Generating assembly output(after allocated)...");
+        // std::ofstream asm_after_allocated_file(config.asm_after_allocated_path());
+        // asm_after_allocated_file << rv_module->emit();
+        // asm_after_allocated_file.close();
+        // logger::INFO("Assembly output(after allocated) written to ", config.asm_after_allocated_path());
+
         logger::INFO("Starting final peephole...");
-        peephole.run();
+        peephole.after_ra_run();
         logger::INFO("Final peephole completed...");
 
         // 检查内存访问指令的偏移量

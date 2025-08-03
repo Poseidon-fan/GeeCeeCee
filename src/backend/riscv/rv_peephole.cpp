@@ -13,7 +13,7 @@ namespace backend::riscv {
 
 PeepHole::PeepHole(RVModule* module) : riscv_module(module), current_function(nullptr) {}
 
-void PeepHole::run() {
+void PeepHole::after_ra_run() {
     bool is_finished = false;
     while (!is_finished) {
         is_finished = peephole();
@@ -27,41 +27,38 @@ void PeepHole::before_ra_run() {
     delete_useless_label();
     branch_optimize();
 
-    for (const auto& [name, function] : riscv_module->get_functions()) {
-        // 跳过外部函数（blocks为空的函数）
-        if (function->is_external()) continue;
-        current_function = function;
-
-        // 进行活跃性分析
-        function->liveness_analysis();
-
-        // 对每个基本块执行优化
-        for (auto* block : function->get_blocks()) {
-            // useless_ls_remove(block);
-            // li_0_to_mv_zero(block);
-            // pre_ra_const_value_reuse(block);
-            // pre_ra_const_imm_cal_reuse(block);
-            // pre_ra_const_pointer_reuse(block);
-            add_zero_to_mv(block);
-            // addi_ls_to_ls_offset(block);
-            one_to_zero_beq(block);
-            // seqz_branch_reverse(block);
-        }
-    }
-
-    // 第二轮：对每个函数的基本块执行额外的优化
-    for (const auto& [name, function] : riscv_module->get_functions()) {
-        // 跳过外部函数
-        if (function->is_external()) continue;
-        current_function = function;
-
-        for (auto* block : function->get_blocks()) {
-            // icmp_branch_to_branch(block);
-            sra_sll_to_and(block);
-            // lsw_to_lsd(block);
-            li_to_lui(block);
-        }
-    }
+    // for (const auto& [name, function] : riscv_module->get_functions()) {
+    //     // 跳过外部函数（blocks为空的函数）
+    //     if (function->is_external()) continue;
+    //     current_function = function;
+    //
+    //     // 对每个基本块执行优化
+    //     for (auto* block : function->get_blocks()) {
+    //         // useless_ls_remove(block);
+    //         // li_0_to_mv_zero(block);
+    //         // pre_ra_const_value_reuse(block);
+    //         // pre_ra_const_imm_cal_reuse(block);
+    //         // pre_ra_const_pointer_reuse(block);
+    //         add_zero_to_mv(block);
+    //         // addi_ls_to_ls_offset(block);
+    //         one_to_zero_beq(block);
+    //         // seqz_branch_reverse(block);
+    //     }
+    // }
+    //
+    // // 第二轮：对每个函数的基本块执行额外的优化
+    // for (const auto& [name, function] : riscv_module->get_functions()) {
+    //     // 跳过外部函数
+    //     if (function->is_external()) continue;
+    //     current_function = function;
+    //
+    //     for (auto* block : function->get_blocks()) {
+    //         // icmp_branch_to_branch(block);
+    //         sra_sll_to_and(block);
+    //         // lsw_to_lsd(block);
+    //         li_to_lui(block);
+    //     }
+    // }
 }
 
 bool PeepHole::peephole() {
@@ -159,7 +156,7 @@ void PeepHole::useless_ls_remove(backend::riscv::RVBasicBlock* block) {
 
     for (auto iter = std::next(instructions.begin()); iter != instructions.end();) {
         backend::riscv::RVInstruction* current_instr = *iter;
-        backend::riscv::RVInstruction* before_instr = std::prev(*iter);
+        backend::riscv::RVInstruction* before_instr = *std::prev(iter);
 
         // 检查前一条指令和当前指令都是内存访问指令（load或store）
         if (before_instr->is_memory_ins() && current_instr->is_memory_ins()) {
@@ -222,6 +219,9 @@ void PeepHole::li_0_to_mv_zero(backend::riscv::RVBasicBlock* block) {
                 if (immediate->value() == 0) {
                     // 创建mv指令：mv rd, zero
                     auto* mv_inst = backend::riscv::RVMv::create(rd, backend::riscv::reg_info::get_zero());
+                    logger::INFO("li_0_to_mv_zero");
+                    logger::INFO((*it)->to_string());
+                    logger::INFO(mv_inst->to_string());
                     it = (*it)->replace_self(mv_inst);
                     continue;
                 }
@@ -424,8 +424,9 @@ bool PeepHole::remove_useless_stack_fixer(RVBasicBlock::InstIterator& inst_iter,
                 if (next_inst->is_add_sub_ins()) {
 
                     auto next_operands = next_inst->get_operands();
-                    // 检查是否为SP寄存器（x2）的特殊情况
+                    // 检查是否为SP寄存器的特殊情况
                     if (next_inst->get_def() == reg_info::get_sp()) {
+
                         if (aligned_offset >= 2048 || aligned_offset < -2048) {
                             return true;
                         }

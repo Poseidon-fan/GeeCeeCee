@@ -19,7 +19,7 @@ public:
     ~PeepHole() = default;
 
     // 主优化函数
-    void run();
+    void after_ra_run();
     
     // 数据流优化函数
     void before_ra_run();
