@@ -31,6 +31,7 @@ static std::optional<std::shared_ptr<ir::Value>> trace_inter_procedural_val(std:
                                                                             int depth);
 
 bool PointerBaseAnalyzation::run(ir::Module *module) {
+    logger::INFO("Running PointerBaseAnalyzation");
     pointer_base_info = &module->opt_info.pointer_base_info;
     pointer_base_info->clear();
     module->for_each_func([module](auto &func) { analyze_func(func, module); });

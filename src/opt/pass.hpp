@@ -58,6 +58,7 @@ COMMON_PASS(RedundantRetEliminate);
 COMMON_PASS(FunctionAnalyzation);
 COMMON_PASS(BlockMerge);
 COMMON_PASS(PointerBaseAnalyzation);
+COMMON_PASS(PhiElimination);
 
 }  // namespace opt::pass
 

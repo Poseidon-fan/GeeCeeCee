@@ -63,6 +63,7 @@ void OptEngine::compile(ir::Module *module) {
     // 2. main cycle
     for (int i = 0; i < cycle_times; i++) {
         for (const auto &group : mid_opts) {
+            if (in_pipeline.count(group)) continue;
             pipeline.push_back(group);
             in_pipeline.insert(group);
         }
@@ -155,6 +156,7 @@ void OptEngine::init() {
     USE_PASS(PtrAllocaReduction);
     USE_PASS(BlockMerge);
     USE_PASS(LengauerTarjanDominanceAnalyzation);
+    USE_PASS(PhiElimination);
 
     // define groups rules
     // clang-format off
@@ -201,9 +203,14 @@ void OptEngine::init() {
         ->require({LOOP, CALL_GRAPH})
         ->attach(SIMPLE_LOOP);
 
+    DEFINE_GROUP(RemovePhi)
+        ->execute({{PhiElimination, false}})
+        ->disable({LCSSA});
+
     DEFINE_GROUP(BuildLCSSA)
         ->execute({{LoopClosedSSA, false}})
         ->require({LOOP, SIMPLE_LOOP, DOM})
+        ->expose({RemovePhi})
         ->attach(LCSSA);
 
     DEFINE_GROUP(AnalyzeAlias)
@@ -294,6 +301,7 @@ void OptEngine::init() {
     defer({});
     cycle({
         DCE,
+        RemovePhi,
         FoldConstant,
         SCCP,
         GCMGVN,
