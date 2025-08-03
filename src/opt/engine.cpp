@@ -159,6 +159,7 @@ void OptEngine::init() {
     USE_PASS(PhiElimination);
     USE_PASS(FunctionAnalyzation);
     USE_PASS(PointerBaseAnalyzation);
+    USE_PASS(CommonSubexpressionElimination);
 
     // define groups rules
     // clang-format off
@@ -253,6 +254,11 @@ void OptEngine::init() {
         ->execute({{DeadCodeElimination, true}})
         ->require({SIDE_EFFECT});
 
+    DEFINE_GROUP(CSE)
+        ->require({CFG, CALL_GRAPH})
+        // ->disable({SIDE_EFFECT})
+        ->execute({{PureFunctionAnalysis, false}, {SideEffectAnalyzation, false}, {CommonSubexpressionElimination, false}});
+
     DEFINE_GROUP(SCCP)
         ->execute({{SparseConditionalConstantPropagation, false}})
         ->require({CFG})
@@ -303,6 +309,7 @@ void OptEngine::init() {
         GCMGVN,
         EliminateTailRecursion,
         InlineFunc,
+        // CSE,
         MoveLoopInvariant,
         ReduceLoopStrength,
         ReplaceIndVar,

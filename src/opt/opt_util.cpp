@@ -409,4 +409,20 @@ void static_check(ir::Module *module) {
     }
 }
 
+std::vector<std::shared_ptr<ir::BasicBlock>> get_topo_sort_blocks(std::shared_ptr<ir::Function> func) {
+    std::vector<std::shared_ptr<ir::BasicBlock>> result;
+    auto &blocks = func->get_basic_blocks_ref();
+    for (auto &block : blocks) {
+        if (block->opt_info.successors.empty()) result.push_back(block);
+    }
+    for (size_t i = 0; i < result.size(); i++) {
+        for (auto &pre : result[i]->opt_info.predecessors) {
+            if (!contains(result, pre.lock())) {
+                result.push_back(pre.lock());
+            }
+        }
+    }
+    return result;
+}
+
 }  // namespace opt::util
