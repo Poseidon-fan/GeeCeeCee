@@ -194,7 +194,12 @@ public:
 
 namespace ir::opt_support {
 struct PointerBaseInfo {
-    void add_pair(std::shared_ptr<ir::Value> ptr1, std::shared_ptr<ir::Value> ptr2) {}
+    void put(std::shared_ptr<ir::Value> ptr1, std::shared_ptr<ir::Value> ptr2) { base_map[ptr1] = ptr2; }
+    [[nodiscard]] bool contains(std::shared_ptr<ir::Value> val) { return base_map.count(val); }
+    [[nodiscard]] std::optional<std::shared_ptr<ir::Value>> query(std::shared_ptr<ir::Value> val) {
+        if (!contains(val)) return std::nullopt;
+        return base_map.at(val);
+    }
     void clear() { base_map.clear(); }
 
 private:
