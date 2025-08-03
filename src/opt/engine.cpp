@@ -159,7 +159,6 @@ void OptEngine::init() {
     USE_PASS(LengauerTarjanDominanceAnalyzation);
     USE_PASS(PhiElimination);
     USE_PASS(PointerBaseAnalyzation);
-    USE_PASS(LoadElimination);
 
     // define groups rules
     // clang-format off
@@ -196,10 +195,6 @@ void OptEngine::init() {
     DEFINE_GROUP(AnalyzePointerBase)
         ->execute({{PointerBaseAnalyzation, false}})
         ->attach(POINTER);
-
-    DEFINE_GROUP(EliminateLoad)
-        ->execute({{LoadElimination, false}})
-        ->require({POINTER});
 
     DEFINE_GROUP(AnalyzeLoop)
         ->execute({{LoopAnalyzation, false}})
@@ -276,7 +271,7 @@ void OptEngine::init() {
     DEFINE_GROUP(GCMGVN)
         ->execute({{GlobalCodeMotion, false}, {GlobalValueNumbering, false}})
         ->require({DOM, LOOP})
-        ->expose({SCCP, EliminateLoad});
+        ->expose({SCCP});
 
     DEFINE_GROUP(MoveLoopInvariant)
         ->execute({{LoopInvariantCodeMotion, false}})
@@ -313,7 +308,6 @@ void OptEngine::init() {
     cycle({
         DCE,
         RemovePhi,
-        EliminateLoad,
         FoldConstant,
         SCCP,
         GCMGVN,

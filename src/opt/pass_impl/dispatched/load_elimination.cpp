@@ -19,18 +19,19 @@ bool LoadElimination::run(ir::Module *module) {
     logger::INFO("Running LoadElimination...");
     modified = false;
     ptr_base_info = &module->opt_info.pointer_base_info;
-    // module->for_each_func([](auto &func) { func->for_each_block([](auto &block) { reduce_loads(block); }); });
+    module->for_each_func([](auto &func) { func->for_each_block([](auto &block) { reduce_loads(block); }); });
     return modified;
 }
 
 static void reduce_loads(std::shared_ptr<ir::BasicBlock> block) {
-    for (auto inst : block->get_instructions()) {
+    for (const auto &inst : block->get_instructions()) {
         if (auto load = std::dynamic_pointer_cast<ir::Load>(inst)) {
             auto ptr = ptr_base_info->query(load->addr());
             if (!ptr) continue;
-            if (ptr_value_map.count(*ptr))
+            if (ptr_value_map.count(*ptr)) {
+                modified = true;
                 util::substitute(load, ptr_value_map.at(*ptr));
-            else
+            } else
                 ptr_value_map[*ptr] = load;
         } else if (auto store = std::dynamic_pointer_cast<ir::Store>(inst)) {
             auto ptr = ptr_base_info->query(store->addr());
