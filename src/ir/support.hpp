@@ -226,6 +226,7 @@ struct BasicBlockOptInfo {
 
     // dominance
     std::vector<std::weak_ptr<BasicBlock>> dominated{};
+    std::vector<std::weak_ptr<BasicBlock>> dominator{};
     std::weak_ptr<BasicBlock> immediate_dominator{};
     std::vector<std::weak_ptr<BasicBlock>> immediate_dominated{};
     std::optional<int> dominance_depth{};
