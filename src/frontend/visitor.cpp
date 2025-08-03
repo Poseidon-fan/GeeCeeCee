@@ -1643,6 +1643,21 @@ std::list<std::shared_ptr<Instruction>> Visitor::store_init_val_to_array(
     }
     auto arr_wrap = std::get<ArrayValueWrapper<Value>::WrapperVec>(wrapper->val);
     for (size_t i = 0; i < arr_wrap.size(); ++i) {
+        if (arr_wrap[i]->is_zero()) {
+            // combine zero into memset
+            size_t j = i;
+            while (j < arr_wrap.size() && arr_wrap[j]->is_zero()) j++;
+            if (j - i > 1) {
+                indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i));
+                auto gep = Getelementptr::create(cur_basic_block, arr_ptr, indexes, gen_local_var_name());
+                auto bitcast = Bitcast::create(cur_basic_block, gep, PointerType::get(IntegerType::get(8)), gen_local_var_name());
+                auto memset = Memset::create(cur_basic_block, bitcast, 0, static_cast<int>(j - i) * arr_wrap[i]->bits_num() / 8, gen_local_var_name());
+                ins_list.splice(ins_list.end(), {gep, bitcast, memset});
+                indexes.pop_back();
+                i = j - 1;
+                continue;
+            }
+        }
         indexes.push_back(std::make_shared<ConstantInt>(IntegerType::get(32), i));
         ins_list.splice(ins_list.end(), store_init_val_to_array(arr_wrap[i], arr_ptr, indexes));
         indexes.pop_back();

@@ -447,6 +447,29 @@ struct ArrayValueWrapper : std::enable_shared_from_this<ArrayValueWrapper<T>>, T
         return res;
     }
 
+    bool is_zero() const override {
+        if (is_single()) {
+            auto scalar = std::get<WrapperScalar>(val);
+            return scalar->is_zero();
+        } else {
+            auto vec = std::get<WrapperVec>(val);
+            for (const auto &elem : vec) {
+                if (!elem->is_zero()) return false;
+            }
+            return true;
+        }
+    }
+
+    [[nodiscard]] int bits_num() const {
+        if (is_single()) {
+            auto scalar = std::get<WrapperScalar>(val);
+            return scalar->get_type()->bits_num();
+        } else {
+            auto vec = std::get<WrapperVec>(val);
+            return vec[0]->bits_num() * vec.size();
+        }
+    }
+
 private:
     // parse a `ArrayValueWrapper` with `type` from `begin` to `end`
     // return the pair of the `ArrayValueWrapper` and the next iterator
@@ -516,19 +539,6 @@ private:
         }
 
         __builtin_unreachable();
-    }
-
-    bool is_zero() const override {
-        if (is_single()) {
-            auto scalar = std::get<WrapperScalar>(val);
-            return scalar->is_zero();
-        } else {
-            auto vec = std::get<WrapperVec>(val);
-            for (const auto &elem : vec) {
-                if (!elem->is_zero()) return false;
-            }
-            return true;
-        }
     }
 };
 
