@@ -5,7 +5,6 @@
 
 #include "log.hpp"
 #include "opt/pass.hpp"
-#include "pass.hpp"
 
 namespace opt {
 std::unordered_set<OptGroup *> groups;
@@ -158,6 +157,7 @@ void OptEngine::init() {
     USE_PASS(BlockMerge);
     USE_PASS(LengauerTarjanDominanceAnalyzation);
     USE_PASS(PhiElimination);
+    USE_PASS(FunctionAnalyzation);
     USE_PASS(PointerBaseAnalyzation);
 
     // define groups rules
@@ -186,6 +186,10 @@ void OptEngine::init() {
         ->execute({{PureFunctionAnalysis, false}})
         ->require({CALL_GRAPH})
         ->attach(PURE_FUNC);
+
+    DEFINE_GROUP(AnalyzeFunc)
+        ->execute({{FunctionAnalyzation, false}})
+        ->attach(FUNC);
 
     DEFINE_GROUP(AnalyzeSideEffect)
         ->execute({{SideEffectAnalyzation, false}})
@@ -252,7 +256,7 @@ void OptEngine::init() {
     DEFINE_GROUP(SCCP)
         ->execute({{SparseConditionalConstantPropagation, false}})
         ->require({CFG})
-        ->disable({LOOP, SIMPLE_LOOP, DOM, LCSSA, SCEV, IND_VAR});
+        ->disable({LOOP, SIMPLE_LOOP, DOM, LCSSA, SCEV, IND_VAR, FUNC});
 
     DEFINE_GROUP(FoldConstant)
         ->execute({{ConstFold, false}, {ConstArrayFold, false}});
@@ -260,16 +264,16 @@ void OptEngine::init() {
     DEFINE_GROUP(InlineFunc)
         ->execute({{FunctionInlining, false}})
         ->require({CALL_GRAPH})
-        ->disable({LOOP, CFG, DOM, LOOP, SIMPLE_LOOP})
+        ->disable({LOOP, CFG, DOM, LOOP, SIMPLE_LOOP, FUNC})
         ->expose({DCE});
 
     DEFINE_GROUP(EliminateTailRecursion)
         ->execute({{TailRecursionElimination, false}})
-        ->disable({LOOP, CFG, DOM, LOOP, SIMPLE_LOOP})
+        ->disable({LOOP, CFG, DOM, LOOP, SIMPLE_LOOP, FUNC})
         ->expose({InlineFunc});
 
     DEFINE_GROUP(GCMGVN)
-        ->execute({{GlobalCodeMotion, false}, {GlobalValueNumbering, false}})
+        ->execute({{PureFunctionAnalysis, false},{AnalyzeFunc, false},{GlobalCodeMotion, false}, {GlobalValueNumbering, false}})
         ->require({DOM, LOOP})
         ->expose({SCCP});
 
@@ -284,7 +288,7 @@ void OptEngine::init() {
     DEFINE_GROUP(UnrollLoop)
         ->execute({{LoopUnrolling, false}})
         ->require({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR})
-        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC})
         ->follow({MergeBlock, DCE})
         ->expose({SCCP, FoldConstant});
 

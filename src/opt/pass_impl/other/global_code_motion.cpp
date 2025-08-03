@@ -146,8 +146,7 @@ bool movable(std::shared_ptr<ir::Instruction> inst) {
         case ir::Instruction::InstructionType::CALL: {
             auto func = std::dynamic_pointer_cast<ir::Call>(inst)->get_function();
             auto func_info = func->opt_info;
-            // TODO: return ir::Function::is_lib(func) || func_info.
-            return false;
+            return !ir::Function::is_lib(func) && func_info.is_pure && !func_info.has_inout;
         }
         default:
             return true;

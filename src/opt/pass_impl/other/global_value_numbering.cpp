@@ -119,7 +119,7 @@ std::string get_gvm_key(std::shared_ptr<ir::Instruction> inst) {
             return oss.str();
         }
         default:
-            logger::WARN("Unhandled instruction type: ", inst->get_ins_type());
+            logger::WARN("Unhandled gvn instruction type: ", inst->get_ins_type());
             return inst->to_string();
     }
 }
@@ -149,7 +149,8 @@ bool can_gvn(std::shared_ptr<ir::Instruction> inst) {
             auto func = std::dynamic_pointer_cast<ir::Call>(inst)->get_function();
             auto func_info = func->opt_info;
             //  TODO: func->get_return_type() == ir::VoidType::get() && !ir::Function::is_lib(func) && ...
-            return false;
+            return func->get_return_type() != ir::VoidType::get() && !ir::Function::is_lib(func) && func_info.is_pure &&
+                   !func_info.has_inout;
         }
         default:
             return true;
