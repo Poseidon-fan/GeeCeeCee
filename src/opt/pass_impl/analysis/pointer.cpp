@@ -158,6 +158,7 @@ static std::optional<std::shared_ptr<ir::Value>> trace_inter_procedural_inst(std
         }
         return common_src;
     }
+    return std::nullopt;
 }
 
 static std::optional<std::shared_ptr<ir::Value>> trace_inter_procedural_arg(std::shared_ptr<ir::Function> func,
