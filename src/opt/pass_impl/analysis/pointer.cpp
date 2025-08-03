@@ -29,12 +29,15 @@ static std::optional<std::shared_ptr<ir::Value>> trace_inter_procedural_inst(std
 static std::optional<std::shared_ptr<ir::Value>> trace_inter_procedural_val(std::shared_ptr<ir::Function> func,
                                                                             std::shared_ptr<ir::Value> val,
                                                                             int depth);
+static void adjust();
+static std::shared_ptr<ir::Value> adjust_dfs(std::shared_ptr<ir::Value> root);
 
 bool PointerBaseAnalyzation::run(ir::Module *module) {
     logger::INFO("Running PointerBaseAnalyzation");
     pointer_base_info = &module->opt_info.pointer_base_info;
     pointer_base_info->clear();
     module->for_each_func([module](auto &func) { analyze_func(func, module); });
+    adjust();
     return false;
 }
 
@@ -183,6 +186,22 @@ static std::optional<std::shared_ptr<ir::Value>> trace_inter_procedural_arg(std:
     }
     if (!common_src) return std::nullopt;
     return common_src;
+}
+
+static void adjust() {
+    for (auto pair : pointer_base_info->map()) {
+        adjust_dfs(pair.first);
+    }
+}
+
+static std::shared_ptr<ir::Value> adjust_dfs(std::shared_ptr<ir::Value> root) {
+    auto val = pointer_base_info->query(root);
+    if (val.value() == root) {
+        return root;
+    }
+    auto new_val = adjust_dfs(val.value());
+    pointer_base_info->put(root, new_val);
+    return new_val;
 }
 
 }  // namespace opt::pass

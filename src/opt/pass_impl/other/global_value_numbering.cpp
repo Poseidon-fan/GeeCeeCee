@@ -7,7 +7,7 @@ namespace opt::pass {
 bool dfs_gvn(std::shared_ptr<ir::BasicBlock> root,
              std::unordered_map<std::string, std::shared_ptr<ir::Instruction>> record2inst);
 extern std::shared_ptr<ir::Value> simplify_inst(std::shared_ptr<ir::Instruction> inst);
-std::string get_gvm_key(std::shared_ptr<ir::Instruction> inst);
+std::string get_gvn_key(std::shared_ptr<ir::Instruction> inst);
 bool can_gvn(std::shared_ptr<ir::Instruction> inst);
 
 bool GlobalValueNumbering::run(ir::Module *module) {
@@ -30,9 +30,10 @@ bool dfs_gvn(std::shared_ptr<ir::BasicBlock> root,
             continue;
         }
         if (can_gvn(inst)) {
-            auto key = get_gvm_key(inst);
+            auto key = get_gvn_key(inst);
             if (record2inst.count(key) != 0 && record2inst[key] != inst) {
                 it = util::substitute(inst, record2inst[key]);
+                modified = true;
                 continue;
             }
             record2inst[key] = inst;
@@ -47,7 +48,7 @@ bool dfs_gvn(std::shared_ptr<ir::BasicBlock> root,
     return modified;
 }
 
-std::string get_gvm_key(std::shared_ptr<ir::Instruction> inst) {
+std::string get_gvn_key(std::shared_ptr<ir::Instruction> inst) {
     auto ins_type = inst->get_ins_type();
     switch (ins_type) {
         // TODO: More can be done
@@ -148,7 +149,6 @@ bool can_gvn(std::shared_ptr<ir::Instruction> inst) {
         case ir::Instruction::InstructionType::CALL: {
             auto func = std::dynamic_pointer_cast<ir::Call>(inst)->get_function();
             auto func_info = func->opt_info;
-            //  TODO: func->get_return_type() == ir::VoidType::get() && !ir::Function::is_lib(func) && ...
             return func->get_return_type() != ir::VoidType::get() && !ir::Function::is_lib(func) && func_info.is_pure &&
                    !func_info.has_inout;
         }

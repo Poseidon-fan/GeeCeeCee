@@ -201,6 +201,7 @@ struct PointerBaseInfo {
         return base_map.at(val);
     }
     void clear() { base_map.clear(); }
+    std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> map() { return base_map; }
 
 private:
     std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> base_map;
