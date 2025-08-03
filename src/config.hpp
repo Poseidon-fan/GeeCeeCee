@@ -23,7 +23,7 @@ struct Config {
     explicit Config() {
         input_path = "testcase.sysy";
         output_path = "testcase";
-        assembly = false;
+        assembly = true;
         llvm_ir = true;
         opt_level = 0;
     }

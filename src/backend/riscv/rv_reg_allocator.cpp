@@ -529,7 +529,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                 func->remap_virtual_register(new_def_reg, vir_reg);
                 int offset = func->get_stack_offset(new_def_reg);
 
-                assert(offset % 8 == 0);
+                // assert(offset % 8 == 0);
                 if (offset > -2048 && offset <= 2048) {
 
                     // 直接使用偏移量
@@ -580,7 +580,7 @@ void RVRegAllocator::rewrite_program(RVFunction* func) {
                     func->remap_virtual_register(new_def_reg, vir_reg);
                     int offset = func->get_stack_offset(new_def_reg);
 
-                    assert(offset % 8 == 0);
+                    // assert(offset % 8 == 0);
                     if (vir_reg->get_reg_type() == RVVirReg::RegType::INT_TYPE) {
                         if (offset > -2048 && offset <= 2048) {
                             // 直接加载

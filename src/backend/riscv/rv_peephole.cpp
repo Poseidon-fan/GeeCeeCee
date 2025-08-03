@@ -74,9 +74,10 @@ bool PeepHole::peephole() {
         for (auto* block : function->get_blocks()) {
             live_info_map[block] = block->get_live_info();
         }
-        
+
         // 正序遍历blocks
         for (auto* block : function->get_blocks()) {
+            mv_sd_optimize(block);
             auto& instructions = block->get_insts();
             
             for (auto inst_iter = instructions.begin(); inst_iter != instructions.end(); ) {
@@ -219,9 +220,9 @@ void PeepHole::li_0_to_mv_zero(backend::riscv::RVBasicBlock* block) {
                 if (immediate->value() == 0) {
                     // 创建mv指令：mv rd, zero
                     auto* mv_inst = backend::riscv::RVMv::create(rd, backend::riscv::reg_info::get_zero());
-                    logger::INFO("li_0_to_mv_zero");
-                    logger::INFO((*it)->to_string());
-                    logger::INFO(mv_inst->to_string());
+                    // logger::INFO("li_0_to_mv_zero");
+                    // logger::INFO((*it)->to_string());
+                    // logger::INFO(mv_inst->to_string());
                     it = (*it)->replace_self(mv_inst);
                     continue;
                 }
@@ -1356,6 +1357,76 @@ bool PeepHole::ok2_move(RVBasicBlock::InstIterator cmp_iter,
         }
     }
     return false;
+}
+
+bool PeepHole::mv_sd_optimize(backend::riscv::RVBasicBlock* block) {
+    // logger::INFO("mv_sd_optimize: ", block->get_name());
+    bool is_finished = true;
+    // 遍历基本块中的所有指令
+    auto& instructions = block->get_insts();
+
+    // 如果指令列表为空或只有一个指令，直接返回
+    if (instructions.size() < 2) {
+        return is_finished;
+    }
+
+    for (auto iter = std::next(instructions.begin()); iter != instructions.end();) {
+        backend::riscv::RVInstruction* current_instr = *iter;
+        backend::riscv::RVInstruction* before_instr = *std::prev(iter);
+
+        // logger::INFO("cur: ", current_instr->to_string());
+        // logger::INFO("before: ", before_instr->to_string());
+        if (before_instr->is_move_ins()) {
+            if (current_instr->is_store_ins()) {
+                const auto& mv_operands = before_instr->get_operands();
+                auto* mv_rd = dynamic_cast<backend::riscv::RVReg*>(mv_operands[0]);
+                auto* mv_rs = dynamic_cast<backend::riscv::RVReg*>(mv_operands[1]);
+
+                const auto& sd_operands = current_instr->get_operands();
+                auto* sd_rs = dynamic_cast<backend::riscv::RVReg*>(sd_operands[1]);
+                auto* sd_base = dynamic_cast<backend::riscv::RVReg*>(sd_operands[0]);
+                auto* sd_offset = sd_operands[2];
+
+                if (mv_rd == sd_rs) {
+                    backend::riscv::RVInstruction* new_store = nullptr;
+                    
+                    // 根据存储指令的类型创建相应的新指令
+                    switch (current_instr->get_type()) {
+                        case backend::riscv::RVInstType::SB:
+                            new_store = backend::riscv::RVSb::create(sd_base, mv_rs, sd_offset);
+                            break;
+                        case backend::riscv::RVInstType::SH:
+                            new_store = backend::riscv::RVSh::create(sd_base, mv_rs, sd_offset);
+                            break;
+                        case backend::riscv::RVInstType::SW:
+                            new_store = backend::riscv::RVSw::create(sd_base, mv_rs, sd_offset);
+                            break;
+                        case backend::riscv::RVInstType::SD:
+                            new_store = backend::riscv::RVSd::create(sd_base, mv_rs, sd_offset);
+                            break;
+                        case backend::riscv::RVInstType::FSW:
+                            new_store = backend::riscv::RVFsw::create(sd_base, mv_rs, sd_offset);
+                            break;
+                        case backend::riscv::RVInstType::FSD:
+                            new_store = backend::riscv::RVFsd::create(sd_base, mv_rs, sd_offset);
+                            break;
+                        default:
+                            break;
+                    }
+                    
+                    if (new_store) {
+                        is_finished = false;
+                        before_instr->delete_self();
+                        iter = (*iter)->replace_self(new_store);
+                        // 无论是否替换都要++iter
+                    }
+                }
+            }
+        }
+
+        ++iter;
+    }
+    return is_finished;
 }
 
 }  // namespace backend::riscv 
