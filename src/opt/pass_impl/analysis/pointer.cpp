@@ -1,3 +1,4 @@
+#include <cstdint>
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -32,7 +33,13 @@ static void analyze_func(std::shared_ptr<ir::Function> func) {
             if (!inst->get_type()->is_pointer_ty()) continue;
             if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(inst)) {
                 graph[gep->base_ptr()].push_back(gep);
-            }
+                degree[gep] = 1;
+            } else if (auto bitcast = std::dynamic_pointer_cast<ir::Bitcast>(inst)) {
+                graph[bitcast->val()].push_back(bitcast);
+                degree[bitcast] = 1;
+            } else if (auto phi = std::dynamic_pointer_cast<ir::Phi>(inst)) {
+                degree[phi] = static_cast<int>(phi->get_operands_ref().size()) / 2;
+                for (auto) }
         }
     }
 }

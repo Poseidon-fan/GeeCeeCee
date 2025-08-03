@@ -23,6 +23,7 @@ COMMON_PASS(ControlFlowGraphAnalyzation);
 COMMON_PASS(ConstFold);
 COMMON_PASS(RemoveUnreachableBasicBlocks);
 COMMON_PASS(DominanceAnalyzation);
+COMMON_PASS(LengauerTarjanDominanceAnalyzation);
 COMMON_PASS(Mem2Reg);
 COMMON_PASS(RemovePhi);
 COMMON_PASS(DeadCodeElimination);
