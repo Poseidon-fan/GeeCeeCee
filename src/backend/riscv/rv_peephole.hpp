@@ -62,6 +62,7 @@ private:
     void sra_sll_to_and(backend::riscv::RVBasicBlock* block);
     void li_to_lui(backend::riscv::RVBasicBlock* block);
     bool jump_optimize(RVFunction* function, RVBasicBlock* block);
+    bool mv_sd_optimize(backend::riscv::RVBasicBlock* block);
     
     // 数据流优化相关函数
     void loop_peephole();
