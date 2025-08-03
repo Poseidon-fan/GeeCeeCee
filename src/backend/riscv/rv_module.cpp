@@ -3,45 +3,33 @@
 #include <cassert>
 #include <cstring>
 
-#include "parallel/runtime.hpp"
-
 namespace backend::riscv {
 
 RVModule::RVModule() = default;
 
 RVModule::~RVModule() {
-    for (auto &kv : float_constants) {
+    for (auto& kv : float_constants) {
         delete kv.second;
     }
     float_constants.clear();
-    for (auto &kv : functions) {
+    for (auto& kv : functions) {
         delete kv.second;
     }
     functions.clear();
-    for (auto *var : data_variables) {
+    for (auto* var : data_variables) {
         delete var;
     }
     data_variables.clear();
-    for (auto *var : bss_variables) {
+    for (auto* var : bss_variables) {
         delete var;
     }
     bss_variables.clear();
 }
 
-RVFunction *RVModule::new_function(const std::string &name) {
+RVFunction* RVModule::new_function(const std::string &name) {
     auto func = RVFunction::create(name);
     functions[name] = func;
     return func;
-}
-
-bool RVModule::need_parallel_runtime() const {
-    for (const auto &[name, func] : functions) {
-        if (name == "GCCReduceAddI32" || name == "GCCParallelFor" || name == "GCCReduceAddF32" ||
-            name == "GCCCacheLookup") {
-            return true;
-        }
-    }
-    return false;
 }
 
 std::string RVModule::emit() const {
@@ -102,7 +90,7 @@ std::string RVModule::emit() const {
 
     // 生成.text段
     output += ".text\n";
-
+    
     // 先输出main函数
     for (const auto &[name, func] : functions) {
         if (name == "@main") {
@@ -111,7 +99,7 @@ std::string RVModule::emit() const {
             break;
         }
     }
-
+    
     // 再输出其他函数
     for (const auto &[name, func] : functions) {
         if (name != "@main" && !func->get_blocks().empty()) {
@@ -120,17 +108,10 @@ std::string RVModule::emit() const {
         }
     }
 
-    // 如果需要并行化运行时库，则添加运行时库代码
-    if (need_parallel_runtime()) {
-        output += "\n";
-        output += PARALLEL_RUNTIME_LIB;
-        output += "\n";
-    }
-
     return output;
 }
 
-RVFunction *RVModule::get_function(const std::string &name) const {
+RVFunction* RVModule::get_function(const std::string &name) const {
     auto it = functions.find(name);
     if (it != functions.end()) {
         return it->second;
@@ -138,40 +119,43 @@ RVFunction *RVModule::get_function(const std::string &name) const {
     return nullptr;
 }
 
-const std::unordered_map<std::string, RVFunction *> &RVModule::get_functions() const { return functions; }
+const std::unordered_map<std::string, RVFunction*>& RVModule::get_functions() const { return functions; }
 
-void RVModule::add_data_variable(RVGlobalVar *var) { data_variables.push_back(var); }
+void RVModule::add_data_variable(RVGlobalVar* var) {
+    data_variables.push_back(var);
+}
 
-void RVModule::add_bss_variable(RVGlobalVar *var) { bss_variables.push_back(var); }
+void RVModule::add_bss_variable(RVGlobalVar* var) { bss_variables.push_back(var); }
 
 void RVModule::check_memory_offsets() const {
-    for (const auto &[name, func] : functions) {
-        for (const auto &block : func->get_blocks()) {
-            for (const auto &inst : block->get_insts()) {
+    for (const auto& [name, func] : functions) {
+        for (const auto& block : func->get_blocks()) {
+            for (const auto& inst : block->get_insts()) {
                 if (!inst->is_memory_ins()) {
                     continue;
                 }
 
-                auto *imm = dynamic_cast<RVImmediate *>(inst->get_operands()[2]);
+                auto* imm = dynamic_cast<RVImmediate*>(inst->get_operands()[2]);
                 int offset = static_cast<int>(imm->value());
                 auto inst_type = inst->get_type();
-
+                
                 // 检查word类型指令（lw, sw, flw, fsw）的偏移量是否为4的倍数
-                if (inst_type == RVInstType::LW || inst_type == RVInstType::SW || inst_type == RVInstType::FLW ||
-                    inst_type == RVInstType::FSW) {
+                if (inst_type == RVInstType::LW || inst_type == RVInstType::SW || 
+                    inst_type == RVInstType::FLW || inst_type == RVInstType::FSW) {
                     if (offset % 4 != 0) {
                         assert(false && "Word类型指令(lw/sw/flw/fsw)的偏移量必须是4的倍数");
                     }
                 }
                 // 检查double类型指令（ld, sd, fld, fsd）的偏移量是否为8的倍数
-                else if (inst_type == RVInstType::LD || inst_type == RVInstType::SD || inst_type == RVInstType::FLD ||
-                         inst_type == RVInstType::FSD) {
+                else if (inst_type == RVInstType::LD || inst_type == RVInstType::SD || 
+                         inst_type == RVInstType::FLD || inst_type == RVInstType::FSD) {
                     if (offset % 8 != 0) {
                         assert(false && "Double类型指令(ld/sd/fld/fsd)的偏移量必须是8的倍数");
                     }
                 }
                 // 检查half word类型指令（lh, lhu, sh）的偏移量是否为2的倍数
-                else if (inst_type == RVInstType::LH || inst_type == RVInstType::LHU || inst_type == RVInstType::SH) {
+                else if (inst_type == RVInstType::LH || inst_type == RVInstType::LHU || 
+                         inst_type == RVInstType::SH) {
                     if (offset % 2 != 0) {
                         assert(false && "Half word类型指令(lh/lhu/sh)的偏移量必须是2的倍数");
                     }

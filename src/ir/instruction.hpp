@@ -149,26 +149,6 @@ using Bitcast = ConversionInstructionImpl<Instruction::InstructionType::BITCAST>
 using FPToSI = ConversionInstructionImpl<Instruction::InstructionType::FPTOSI>;
 using SIToFP = ConversionInstructionImpl<Instruction::InstructionType::SITOFP>;
 
-class AtomicAdd : public Instruction {
-public:
-    [[nodiscard]] static std::shared_ptr<AtomicAdd> create(const std::shared_ptr<BasicBlock> &parent_block,
-                                                           const std::shared_ptr<Value> &ptr,
-                                                           const std::shared_ptr<Value> &inc,
-                                                           std::string name = "");
-
-    std::string to_string() const override;
-    std::shared_ptr<Instruction> clone() const override;
-
-    [[nodiscard]] std::shared_ptr<Value> get_ptr() const { return operands[0]; }
-    [[nodiscard]] std::shared_ptr<Value> get_inc() const { return operands[1]; }
-
-private:
-    explicit AtomicAdd(const std::shared_ptr<BasicBlock> &parent_block,
-                       const std::shared_ptr<Type> &type,
-                       std::string name = "")
-        : Instruction(type, InstructionType::ATOMICADD, parent_block, name) {}
-};
-
 class FNeg : public Instruction {
 public:
     [[nodiscard]] static std::shared_ptr<FNeg> create(const std::shared_ptr<BasicBlock> &parent_block,

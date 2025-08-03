@@ -59,27 +59,6 @@ std::shared_ptr<FNeg> FNeg::create(const std::shared_ptr<BasicBlock> &parent_blo
     return fneg;
 }
 
-std::shared_ptr<AtomicAdd> AtomicAdd::create(const std::shared_ptr<BasicBlock> &parent_block,
-                                             const std::shared_ptr<Value> &ptr,
-                                             const std::shared_ptr<Value> &inc,
-                                             std::string name) {
-    // 检查ptr是指针类型
-    assert(ptr->get_type()->get_type_id() == Type::TypeID::POINTER_ID);
-    // 检查inc是整数类型
-    assert(inc->get_type()->get_type_id() == Type::TypeID::INTEGER_ID);
-
-    // 获取指针指向的类型作为AtomicAdd的返回类型
-    auto ptr_type = std::dynamic_pointer_cast<PointerType>(ptr->get_type());
-    auto return_type = ptr_type->get_reference_type();
-
-    std::shared_ptr<AtomicAdd> atomic_add(new AtomicAdd(parent_block, return_type, name));
-    atomic_add->add_operand(ptr);
-    atomic_add->add_operand(inc);
-    ptr->add_user(atomic_add);
-    inc->add_user(atomic_add);
-    return atomic_add;
-}
-
 std::shared_ptr<Alloca> Alloca::create(const std::shared_ptr<BasicBlock> &parent_block,
                                        const std::shared_ptr<Type> &content_type,
                                        std::string name) {
@@ -483,18 +462,7 @@ std::shared_ptr<Instruction> Br::clone() const {
     }
 }
 
-std::shared_ptr<Instruction> FNeg::clone() const { return FNeg::create(nullptr, operands[0]); }
-
-std::string AtomicAdd::to_string() const {
-    auto ptr = operands[0];
-    auto inc = operands[1];
-    return name + " = atomicrmw add " + ptr->get_type()->to_string() + " " + ptr->get_name() + ", " +
-           inc->get_type()->to_string() + " " + inc->get_name() + " monotonic";
-}
-
-std::shared_ptr<Instruction> AtomicAdd::clone() const {
-    return AtomicAdd::create(nullptr, operands[0], operands[1], gen_local_var_name());
-}
+std::shared_ptr<Instruction> FNeg::clone() const { return FNeg::create(nullptr, operands[0], gen_local_var_name()); }
 
 std::shared_ptr<Instruction> Alloca::clone() const {
     return Alloca::create(nullptr, get_content_type(), gen_local_var_name());

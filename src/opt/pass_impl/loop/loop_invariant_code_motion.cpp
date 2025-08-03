@@ -34,6 +34,7 @@ bool LoopInvariantCodeMotion::run(ir::Module *module) {
             }
         }
     }
+    // util::static_check(module);
     return modified;
 }
 

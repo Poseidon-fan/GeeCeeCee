@@ -48,12 +48,6 @@ static void collect_pure_global_arrs(ir::Module *module) {
                         pure_global_arrs.erase(global_var);
                     }
                 }
-                if (auto atomic_add = std::dynamic_pointer_cast<ir::AtomicAdd>(inst)) {
-                    auto root = search_ptr_root(atomic_add->get_ptr());
-                    if (auto global_var = std::dynamic_pointer_cast<ir::GlobalVariable>(root)) {
-                        pure_global_arrs.erase(global_var);
-                    }
-                }
                 if (auto call = std::dynamic_pointer_cast<ir::Call>(inst)) {
                     for (auto &arg : call->args()) {
                         auto root = search_ptr_root(arg);

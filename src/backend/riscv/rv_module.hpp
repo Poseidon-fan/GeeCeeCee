@@ -9,11 +9,7 @@
 #include "rv_function.hpp"
 #include "rv_global_var.hpp"
 
-namespace backend {
-namespace riscv {
-class RVReg;
-}
-}  // namespace backend
+namespace backend { namespace riscv { class RVReg; } }
 
 template <>
 struct std::hash<std::pair<backend::riscv::RVReg *, backend::riscv::RVReg *>> {
@@ -28,17 +24,17 @@ class RVModule {
 public:
     RVModule();
     ~RVModule();
-    RVModule(const RVModule &) = delete;
-    RVModule &operator=(const RVModule &) = delete;
-    RVModule(RVModule &&) = delete;
-    RVModule &operator=(RVModule &&) = delete;
+    RVModule(const RVModule&) = delete;
+    RVModule& operator=(const RVModule&) = delete;
+    RVModule(RVModule&&) = delete;
+    RVModule& operator=(RVModule&&) = delete;
 
-    RVFunction *new_function(const std::string &name);
+    RVFunction* new_function(const std::string &name);
     std::string emit() const;  // 生成完整 .S 文本
 
-    void add_data_variable(RVGlobalVar *var);
-    void add_bss_variable(RVGlobalVar *var);
-    RVConstFloat *get_or_create_float_const(float val) {
+    void add_data_variable(RVGlobalVar* var);
+    void add_bss_variable(RVGlobalVar* var);
+    RVConstFloat* get_or_create_float_const(float val) {
         if (float_constants.find(val) == float_constants.end()) {
             auto name = "float" + std::to_string(float_constants.size());
             float_constants[val] = RVConstFloat::create(val, name);
@@ -46,19 +42,17 @@ public:
         return float_constants[val];
     }
 
-    RVFunction *get_function(const std::string &name) const;
-    const std::unordered_map<std::string, RVFunction *> &get_functions() const;
-    // 检查是否需要并行化运行时库
-    bool need_parallel_runtime() const;
+    RVFunction* get_function(const std::string &name) const;
+    const std::unordered_map<std::string, RVFunction*>& get_functions() const;
 
     // 检查load和store指令的偏移量是否正确
     void check_memory_offsets() const;
 
 private:
-    std::vector<RVGlobalVar *> data_variables = std::vector<RVGlobalVar *>();
-    std::vector<RVGlobalVar *> bss_variables = std::vector<RVGlobalVar *>();
-    std::unordered_map<std::string, RVFunction *> functions = std::unordered_map<std::string, RVFunction *>();
-    std::unordered_map<float, RVConstFloat *> float_constants = std::unordered_map<float, RVConstFloat *>();
+    std::vector<RVGlobalVar*> data_variables = std::vector<RVGlobalVar*>();
+    std::vector<RVGlobalVar*> bss_variables = std::vector<RVGlobalVar*>();
+    std::unordered_map<std::string, RVFunction*> functions = std::unordered_map<std::string, RVFunction*>();
+    std::unordered_map<float, RVConstFloat*> float_constants = std::unordered_map<float, RVConstFloat*>();
 };
 
 }  // namespace backend::riscv

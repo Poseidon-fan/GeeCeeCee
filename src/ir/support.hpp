@@ -61,21 +61,6 @@ public:
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
-struct PointerBaseInfo {
-    void put(std::shared_ptr<ir::Value> ptr1, std::shared_ptr<ir::Value> ptr2) { base_map[ptr1] = ptr2; }
-    [[nodiscard]] bool contains(std::shared_ptr<ir::Value> val) { return base_map.count(val); }
-    [[nodiscard]] std::optional<std::shared_ptr<ir::Value>> query(std::shared_ptr<ir::Value> val) {
-        if (!contains(val)) return std::nullopt;
-        return base_map.at(val);
-    }
-    void clear() { base_map.clear(); }
-
-private:
-    std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> base_map;
-};
-}  // namespace ir::opt_support
-
-namespace ir::opt_support {
 struct IndVarInfo {
     std::shared_ptr<ir::Value> ind_var;  // header's arg
     std::shared_ptr<ir::Value> init;
@@ -85,32 +70,7 @@ struct IndVarInfo {
     std::shared_ptr<ir::Value> step;
 };
 
-// Forward declaration
-struct LoopInfo;
-
-struct LoopCloneInfo {
-    std::shared_ptr<LoopInfo> src;
-    std::shared_ptr<LoopInfo> cpy;
-    std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> reflected_value;
-    std::unordered_map<std::shared_ptr<ir::BasicBlock>, std::shared_ptr<ir::BasicBlock>> reflected_block;
-
-    std::shared_ptr<ir::Value> get_reflected_value(const std::shared_ptr<ir::Value> &orig) const {
-        auto it = reflected_value.find(orig);
-        return it != reflected_value.end() ? it->second : nullptr;
-    }
-
-    std::shared_ptr<ir::BasicBlock> get_reflected_block(const std::shared_ptr<ir::BasicBlock> &orig) const {
-        auto it = reflected_block.find(orig);
-        return it != reflected_block.end() ? it->second : nullptr;
-    }
-
-    void merge(const std::shared_ptr<LoopCloneInfo> &other) {
-        reflected_value.insert(other->reflected_value.begin(), other->reflected_value.end());
-        reflected_block.insert(other->reflected_block.begin(), other->reflected_block.end());
-    }
-};
-
-struct LoopInfo : public std::enable_shared_from_this<LoopInfo> {
+struct LoopInfo {
     // The unique Basic Block that dominates all Basic Blocks in the Loop. This Basic Block is called Header
     std::shared_ptr<ir::BasicBlock> header;
     // Basic Blocks that have Header as their successor, i.e., blocks that jump to the loop header
@@ -146,9 +106,6 @@ struct LoopInfo : public std::enable_shared_from_this<LoopInfo> {
     [[nodiscard]] std::shared_ptr<ir::BasicBlock> latch() const { return *latches.begin(); }
     // trick count * instructions count
     [[nodiscard]] std::optional<int> size() const;
-
-    // Clone the loop and return clone info
-    std::shared_ptr<LoopCloneInfo> clone_and_info() const;
 };
 class LoopForest {
     std::vector<std::shared_ptr<LoopInfo>> top_loops;
@@ -236,6 +193,21 @@ public:
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
+struct PointerBaseInfo {
+    void put(std::shared_ptr<ir::Value> ptr1, std::shared_ptr<ir::Value> ptr2) { base_map[ptr1] = ptr2; }
+    [[nodiscard]] bool contains(std::shared_ptr<ir::Value> val) { return base_map.count(val); }
+    [[nodiscard]] std::optional<std::shared_ptr<ir::Value>> query(std::shared_ptr<ir::Value> val) {
+        if (!contains(val)) return std::nullopt;
+        return base_map.at(val);
+    }
+    void clear() { base_map.clear(); }
+
+private:
+    std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> base_map;
+};
+}  // namespace ir::opt_support
+
+namespace ir::opt_support {
 struct FunctionOptInfo {
     ir::Function *parent_func;
 
@@ -250,19 +222,12 @@ struct FunctionOptInfo {
     std::unordered_set<std::shared_ptr<ir::Value>> effected_global_vars{};
     // marked by SideEffectAnalyzation
     bool has_side_effect = true;
-    // marked by SideEffectAnalyzation
-    bool has_memory_alloc = false;
-    bool has_memory_write = false;
     // the functions that this function calls
     std::set<std::weak_ptr<ir::Function>> callees{};
     // the functions that call this function
     std::set<std::weak_ptr<ir::Function>> callers{};
     // marked by CallGraphAnalysis
     bool is_recursive = false;
-    // marked by LoopParallelization
-    bool is_parallel_loop_body = false;
-    // marked by FuncCache
-    bool is_cached = false;
     // loop forest contains all top-level loops
     LoopForest loop_forest{};
 };
