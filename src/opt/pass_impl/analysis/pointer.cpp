@@ -61,7 +61,7 @@ static void analyze_func(std::shared_ptr<ir::Function> func, ir::Module *module)
     }
     std::queue<std::shared_ptr<ir::Instruction>> q;
     const auto set_storage = [&](std::shared_ptr<ir::Value> dst, std::shared_ptr<ir::Value> src) {
-        assert(!pointer_base_info->contains(dst));
+        assert(!pointer_base_info->contains(dst) || pointer_base_info->query(dst).value() == src);
         pointer_base_info->put(dst, src);
         for (const auto &child : graph[dst]) {
             assert(degree.at(child) > 0);
@@ -157,6 +157,7 @@ static std::optional<std::shared_ptr<ir::Value>> trace_inter_procedural_inst(std
             else if (common_src != src.value())
                 return std::nullopt;
         }
+        if (!common_src) return std::nullopt;
         return common_src;
     }
     return std::nullopt;
@@ -180,6 +181,7 @@ static std::optional<std::shared_ptr<ir::Value>> trace_inter_procedural_arg(std:
         else if (common_src != src.value())
             return std::nullopt;
     }
+    if (!common_src) return std::nullopt;
     return common_src;
 }
 

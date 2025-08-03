@@ -15,7 +15,7 @@ enum OptStatus {
     // clang-format off
     CFG, DOM, SSA, CALL_GRAPH, PURE_FUNC,
     SIDE_EFFECT, SIMPLE_LOOP, LCSSA, ALIAS,
-    IND_VAR, SCEV, TRIP_COUNT, LOOP,
+    IND_VAR, SCEV, TRIP_COUNT, LOOP, POINTER,
 
     END
     // clang-format on
