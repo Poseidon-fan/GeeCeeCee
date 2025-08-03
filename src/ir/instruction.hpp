@@ -130,6 +130,8 @@ public:
                " " + operands[0]->get_name() + " to " + type->to_string();
     }
 
+    std::shared_ptr<ir::Value> val() const { return operands[0]; }
+
     std::shared_ptr<Instruction> clone() const override {
         return ConversionInstructionImpl<ty>::create(nullptr, operands[0], type, gen_local_var_name());
     }

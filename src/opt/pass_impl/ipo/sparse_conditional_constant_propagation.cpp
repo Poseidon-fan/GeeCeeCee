@@ -16,13 +16,13 @@
 #include "util.hpp"
 namespace opt::pass {
 struct ValueStatus {
-    enum Status { BOT, CONST, TOP };
+    enum Status { BOT, CONS, TOP };
     Status status;
     std::shared_ptr<ir::Constant> value;
 
     bool operator!=(ValueStatus &other) const {
         if (status != other.status) return true;
-        if (status != CONST) return false;
+        if (status != CONS) return false;
         if (std::dynamic_pointer_cast<ir::ConstantInt>(value))
             return std::dynamic_pointer_cast<ir::ConstantInt>(value) !=
                    std::dynamic_pointer_cast<ir::ConstantInt>(other.value);
@@ -34,10 +34,10 @@ struct ValueStatus {
     }
 
     void operator^=(ValueStatus &other) {
-        if ((status == TOP && other.status != TOP) || (status == CONST && other.status == BOT)) {
+        if ((status == TOP && other.status != TOP) || (status == CONS && other.status == BOT)) {
             status = other.status;
             value = other.value;
-        } else if (status == other.status && status == CONST) {
+        } else if (status == other.status && status == CONS) {
             if (std::dynamic_pointer_cast<ir::ConstantInt>(value)) {
                 if (std::dynamic_pointer_cast<ir::ConstantInt>(value) !=
                     std::dynamic_pointer_cast<ir::ConstantInt>(other.value)) {
@@ -172,7 +172,7 @@ static void process_br(std::shared_ptr<ir::Br> br) {
 static void process_foldable(std::shared_ptr<ir::Instruction> inst) {
     auto folded = const_fold(inst);
     if (folded) {
-        cur_status.status = ValueStatus::CONST;
+        cur_status.status = ValueStatus::CONS;
         cur_status.value = folded.value();
     } else {
         for (auto &operand : inst->get_operands_ref()) {
@@ -204,7 +204,7 @@ static void process_inst(std::shared_ptr<ir::Instruction> inst) {
         value_map[inst] = cur_status;
         for (auto &user : inst->get_users_ref())
             if (auto instr = std::dynamic_pointer_cast<ir::Instruction>(user.lock())) ssa_worklist.push_back(instr);
-        if (cur_status.status == ValueStatus::CONST) {
+        if (cur_status.status == ValueStatus::CONS) {
             util::substitute(inst, cur_status.value);
             modified = true;
             deleted_insts.insert(inst);

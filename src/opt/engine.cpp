@@ -10,7 +10,7 @@ namespace opt {
 std::unordered_set<OptGroup *> groups;
 std::unordered_set<pass::Pass *> passes;
 
-auto opt_engine = OptEngine();  // singleton
+OptEngine opt_engine = OptEngine();
 
 }  // namespace opt
 
@@ -154,6 +154,7 @@ void OptEngine::init() {
     USE_PASS(TripCountAnalyzation);
     USE_PASS(PtrAllocaReduction);
     USE_PASS(BlockMerge);
+    USE_PASS(LengauerTarjanDominanceAnalyzation);
 
     // define groups rules
     // clang-format off
@@ -163,7 +164,7 @@ void OptEngine::init() {
         ->attach(CFG);
 
     DEFINE_GROUP(BuildDominance)
-        ->execute({{RemoveUnreachableBasicBlocks, false}, {DominanceAnalyzation, false}})
+        ->execute({{RemoveUnreachableBasicBlocks, false}, {LengauerTarjanDominanceAnalyzation, false}})
         ->require({CFG})
         ->attach(DOM);
 
@@ -281,21 +282,21 @@ void OptEngine::init() {
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
-        // DCE,
-        // GCMGVN,
-        // EliminateTailRecursion,
-        // InlineFunc,
-        // MoveLoopInvariant,
-        // ReduceLoopStrength,
-        // ReplaceIndVar,
-        // UnrollLoop
+        DCE,
+        GCMGVN,
+        EliminateTailRecursion,
+        InlineFunc,
+        MoveLoopInvariant,
+        ReduceLoopStrength,
+        ReplaceIndVar,
+        UnrollLoop
     });
     defer({});
     cycle({
-        // DCE,
-        // FoldConstant,
-        // SCCP,
-        // GCMGVN,
+        DCE,
+        FoldConstant,
+        SCCP,
+        GCMGVN,
     });
     // clang-format on
 }

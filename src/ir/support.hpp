@@ -193,6 +193,21 @@ public:
 }  // namespace ir::opt_support
 
 namespace ir::opt_support {
+struct PointerBaseInfo {
+    void put(std::shared_ptr<ir::Value> ptr1, std::shared_ptr<ir::Value> ptr2) { base_map[ptr1] = ptr2; }
+    [[nodiscard]] bool contains(std::shared_ptr<ir::Value> val) { return base_map.count(val); }
+    [[nodiscard]] std::optional<std::shared_ptr<ir::Value>> query(std::shared_ptr<ir::Value> val) {
+        if (!contains(val)) return std::nullopt;
+        return base_map.at(val);
+    }
+    void clear() { base_map.clear(); }
+
+private:
+    std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> base_map;
+};
+}  // namespace ir::opt_support
+
+namespace ir::opt_support {
 struct FunctionOptInfo {
     ir::Function *parent_func;
 
@@ -226,6 +241,7 @@ struct BasicBlockOptInfo {
 
     // dominance
     std::vector<std::weak_ptr<BasicBlock>> dominated{};
+    std::vector<std::weak_ptr<BasicBlock>> dominator{};
     std::weak_ptr<BasicBlock> immediate_dominator{};
     std::vector<std::weak_ptr<BasicBlock>> immediate_dominated{};
     std::optional<int> dominance_depth{};
@@ -248,6 +264,7 @@ struct BasicBlockOptInfo {
 struct ModuleOptInfo {
     AliasInfo alias_info;
     SCEVInfo scev_info;
+    PointerBaseInfo pointer_base_info;
 };
 
 }  // namespace ir::opt_support

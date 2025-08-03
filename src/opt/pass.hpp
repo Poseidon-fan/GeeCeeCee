@@ -23,6 +23,7 @@ COMMON_PASS(ControlFlowGraphAnalyzation);
 COMMON_PASS(ConstFold);
 COMMON_PASS(RemoveUnreachableBasicBlocks);
 COMMON_PASS(DominanceAnalyzation);
+COMMON_PASS(LengauerTarjanDominanceAnalyzation);
 COMMON_PASS(Mem2Reg);
 COMMON_PASS(RemovePhi);
 COMMON_PASS(DeadCodeElimination);
@@ -56,6 +57,7 @@ COMMON_PASS(PtrAllocaReduction);
 COMMON_PASS(RedundantRetEliminate);
 COMMON_PASS(FunctionAnalyzation);
 COMMON_PASS(BlockMerge);
+COMMON_PASS(PointerBaseAnalyzation);
 
 }  // namespace opt::pass
 
