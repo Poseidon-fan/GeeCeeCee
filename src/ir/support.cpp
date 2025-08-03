@@ -217,4 +217,110 @@ bool BasicBlockOptInfo::dominates(std::shared_ptr<BasicBlock> block) {
     auto shared_dominated = to_shared_vector(dominated);
     return std::find(shared_dominated.begin(), shared_dominated.end(), block) != shared_dominated.end();
 }
+
+std::shared_ptr<LoopCloneInfo> LoopInfo::clone_and_info() const {
+    auto info = std::make_shared<LoopCloneInfo>();
+
+    info->src = std::const_pointer_cast<LoopInfo>(shared_from_this());
+
+    info->cpy = std::make_shared<LoopInfo>();
+
+    for (auto &child : children) {
+        auto child_info = child->clone_and_info();
+
+        info->cpy->children.push_back(child_info->cpy);
+
+        info->merge(child_info);
+    }
+
+    // 参考func_inlining中的clone_func实现，克隆所有基本块
+    for (auto &bb : blocks) {
+        // 创建新的基本块
+        auto new_bb = std::make_shared<ir::BasicBlock>(nullptr, gen_block_name());
+        info->reflected_block[bb] = new_bb;
+
+        // 克隆指令
+        for (auto &inst : bb->get_instructions_ref()) {
+            auto new_inst = inst->clone();
+            new_bb->add_instruction(new_bb->get_instructions_ref().end(), new_inst);
+            new_inst->set_parent_block(new_bb);
+            info->reflected_value[inst] = new_inst;
+        }
+
+        // 添加到克隆的循环中
+        info->cpy->blocks.push_back(new_bb);
+    }
+
+    // 修复克隆后的指令操作数引用
+    for (auto &bb : info->cpy->blocks) {
+        for (auto &inst : bb->get_instructions_ref()) {
+            // 使用util::substitute_operand修复操作数引用
+            for (size_t i = 0; i < inst->get_operands_ref().size(); i++) {
+                auto &operand = inst->get_operands_ref()[i];
+                if (info->reflected_value.count(operand)) {
+                    auto new_operand = info->reflected_value[operand];
+                    operand->remove_user(inst);
+                    inst->get_operands_ref()[i] = new_operand;
+                    new_operand->add_user(inst);
+                }
+                // 特殊处理基本块操作数（主要是分支指令）
+                else if (auto block = std::dynamic_pointer_cast<ir::BasicBlock>(operand)) {
+                    if (info->reflected_block.count(block)) {
+                        auto new_block = info->reflected_block[block];
+                        operand->remove_user(inst);
+                        inst->get_operands_ref()[i] = new_block;
+                        new_block->add_user(inst);
+                    }
+                }
+            }
+        }
+    }
+
+    if (info->reflected_block.count(header)) {
+        info->cpy->header = info->reflected_block[header];
+    }
+
+    for (auto &entering : enterings) {
+        if (info->reflected_block.count(entering)) {
+            info->cpy->enterings.insert(info->reflected_block[entering]);
+        } else {
+            info->cpy->enterings.insert(entering);
+        }
+    }
+
+    for (auto &exit : exits) {
+        if (info->reflected_block.count(exit)) {
+            info->cpy->exits.insert(info->reflected_block[exit]);
+        } else {
+            info->cpy->exits.insert(exit);
+        }
+    }
+
+    for (auto &latch : latches) {
+        if (info->reflected_block.count(latch)) {
+            info->cpy->latches.insert(info->reflected_block[latch]);
+        }
+    }
+
+    for (auto &exiting : exitings) {
+        if (info->reflected_block.count(exiting)) {
+            info->cpy->exitings.insert(info->reflected_block[exiting]);
+        }
+    }
+
+    // 复制其他属性
+    info->cpy->pre_header = pre_header;
+    info->cpy->depth = depth;
+    info->cpy->ind_vars = ind_vars;
+
+    auto cp_loop = info->cpy;
+
+    cp_loop->trip_count = trip_count;
+
+    cp_loop->parent = parent;
+
+    // 注意：C++的LoopInfo结构中没有isRoot字段，跳过
+
+    return info;
+}
 }  // namespace ir::opt_support

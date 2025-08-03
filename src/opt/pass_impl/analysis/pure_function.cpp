@@ -46,6 +46,14 @@ static bool judge_pure_inside(std::shared_ptr<ir::Function> func) {
                     func->opt_info.effected_global_vars.insert(global_var);
                 }
                 return false;
+            } else if (auto atomic_add = std::dynamic_pointer_cast<ir::AtomicAdd>(inst)) {
+                // AtomicAdd指令涉及内存写入，需要检查是否影响全局变量
+                auto ptr = atomic_add->get_ptr();
+                while (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) ptr = gep->base_ptr();
+                if (auto global_var = std::dynamic_pointer_cast<ir::GlobalVariable>(ptr)) {
+                    func->opt_info.effected_global_vars.insert(global_var);
+                }
+                return false;
             }
         }
     }

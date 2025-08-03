@@ -142,9 +142,14 @@ bool movable(std::shared_ptr<ir::Instruction> inst) {
         case ir::Instruction::InstructionType::STORE:
         case ir::Instruction::InstructionType::LOAD:
         case ir::Instruction::InstructionType::MEMSET:
+        case ir::Instruction::InstructionType::ATOMICADD:
             return false;
         case ir::Instruction::InstructionType::CALL: {
             auto func = std::dynamic_pointer_cast<ir::Call>(inst)->get_function();
+            // Java: if (callee.getName().equals("NELParallelFor") || callee.getName().equals("NELCacheLookup"))
+            if (func->get_name() == "GCCParallelFor" || func->get_name() == "GCCCacheLookup") {
+                return false;  // 这些函数调用不能移动
+            }
             auto func_info = func->opt_info;
             return !ir::Function::is_lib(func) && func_info.is_pure && !func_info.has_inout;
         }

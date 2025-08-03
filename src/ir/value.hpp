@@ -93,6 +93,7 @@ public:
     std::list<std::shared_ptr<BasicBlock>> get_basic_blocks() { return basic_blocks; }
     BasicBlockNode erase_basic_block(BasicBlockNode pos) { return basic_blocks.erase(pos); }
     [[nodiscard]] bool is_main() const { return name == "@main"; }
+    [[nodiscard]] bool is_external() const { return basic_blocks.empty(); }
     [[nodiscard]] std::shared_ptr<Type> get_return_type() const {
         return std::dynamic_pointer_cast<FunctionType>(type)->get_return_type();
     }
@@ -254,7 +255,9 @@ public:
         // Conversion instructions
         TRUNC, ZEXT, BITCAST, FPTOSI, SITOFP,
         // Functional instructions
-        ICMP, FCMP, PHI, PHICOPY, MOVE, SELECT, CALL, MEMSET,
+        ICMP, FCMP, PHI,PHICOPY, MOVE, SELECT, CALL, MEMSET,
+        // Atomic instructions
+        ATOMICADD,
     };
     // clang-format on
     friend std::ostream &operator<<(std::ostream &os, const InstructionType &type);

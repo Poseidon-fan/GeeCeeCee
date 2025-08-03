@@ -45,6 +45,7 @@ bool ScalarEvolutionAnalyzation::run(ir::Module *module) {
             }
         }
     }
+    std::cout << *scev_info << std::endl;
     // std::cout << *scev_info << std::endl;
     return false;
 }

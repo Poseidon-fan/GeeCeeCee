@@ -12,6 +12,13 @@ static std::unordered_set<std::shared_ptr<ir::Function>> visited;
 
 static bool process(std::shared_ptr<ir::Function> func);
 
+// BuildLibAttribute
+static void build_lib_attribute(std::shared_ptr<ir::Function> function) {
+    function->opt_info.has_memory_alloc = true;
+    function->opt_info.has_memory_write = true;
+    function->opt_info.has_side_effect = true;
+}
+
 bool SideEffectAnalyzation::run(ir::Module *module) {
     logger::INFO("Running SideEffectAnalyzation...");
     visited.clear();

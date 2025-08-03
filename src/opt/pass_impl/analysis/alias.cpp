@@ -129,6 +129,11 @@ static void analyze_func(std::shared_ptr<ir::Function> func) {
                 alias_info->add_value(inst, {});
                 continue;
             }
+            if (auto atomic_add = std::dynamic_pointer_cast<ir::AtomicAdd>(inst)) {
+                // AtomicAdd指令涉及内存写入，需要别名分析
+                alias_info->add_value(atomic_add, {});
+                continue;
+            }
             if (auto phi = std::dynamic_pointer_cast<ir::Phi>(inst)) {
                 alias_info->add_value(phi, {});
                 std::unordered_set<std::shared_ptr<ir::Value>> inherit_set;

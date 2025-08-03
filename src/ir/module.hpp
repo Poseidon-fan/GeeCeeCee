@@ -56,6 +56,7 @@ public:
             str += gv->to_string() + "\n";
         }
         str += "declare void @llvm.memset.p0.i32(i8* nocapture writeonly, i8, i32, i1 immarg)\n";
+        // str += "declare void @GCCParallelFor(i32, i32, void)\n";
         str += "\n";
         for (const auto &func : Function::get_lib_funcs()) {
             str += "declare dso_local " + func->get_return_type()->to_string() + " " + func->get_name() + "(";

@@ -130,6 +130,7 @@ bool can_gvn(std::shared_ptr<ir::Instruction> inst) {
         case ir::Instruction::InstructionType::ALLOCA:
         case ir::Instruction::InstructionType::LOAD:
         case ir::Instruction::InstructionType::STORE:
+        case ir::Instruction::InstructionType::ATOMICADD:
         case ir::Instruction::InstructionType::PHI:
         case ir::Instruction::InstructionType::RET:
         case ir::Instruction::InstructionType::BITCAST:

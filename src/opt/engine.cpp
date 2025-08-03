@@ -159,6 +159,8 @@ void OptEngine::init() {
     USE_PASS(PhiElimination);
     USE_PASS(FunctionAnalyzation);
     USE_PASS(PointerBaseAnalyzation);
+    USE_PASS(LoopParallelization);
+    USE_PASS(FuncCache);
 
     // define groups rules
     // clang-format off
@@ -296,6 +298,13 @@ void OptEngine::init() {
         ->execute({{LoopStrengthReduction, false}})
         ->require({LOOP, SIMPLE_LOOP, LCSSA, IND_VAR});
 
+    DEFINE_GROUP(ParallelizeLoop)
+        ->execute({{LoopParallelization, false}})
+        ->require({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM})
+        ->follow({MergeBlock, DCE})
+        ->expose({SCCP, FoldConstant});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -306,7 +315,8 @@ void OptEngine::init() {
         MoveLoopInvariant,
         ReduceLoopStrength,
         ReplaceIndVar,
-        UnrollLoop
+        UnrollLoop,
+        // ParallelizeLoop
     });
     defer({});
     cycle({

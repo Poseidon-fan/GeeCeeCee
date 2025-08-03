@@ -42,6 +42,7 @@ static void try_localize(const std::shared_ptr<ir::GlobalVariable> &global_var) 
             auto function = user_inst->get_parent_block().lock()->get_parent_func().lock();
             user_funcs.insert(function);
             if (std::dynamic_pointer_cast<ir::Store>(user_inst)) stored = true;
+            if (std::dynamic_pointer_cast<ir::AtomicAdd>(user_inst)) stored = true;
         }
     }
 

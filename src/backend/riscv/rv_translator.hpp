@@ -11,29 +11,30 @@
 #include "rv_operand.hpp"
 #include "rv_basic_block.hpp"
 #include "rv_function.hpp"
+#include "rv_reg_info.hpp"
 
 namespace backend::riscv {
 
 class RVTranslator {
 public:
-    static RVModule* translate(ir::Module *ir_module);
-    RVVirReg* allocate_register();
+    static RVModule *translate(ir::Module *ir_module);
+    RVVirReg *allocate_register();
 
 private:
     explicit RVTranslator(ir::Module *ir_mod) : ir_module(ir_mod) {}
 
-    RVModule* run();
+    RVModule *run();
     void translate_function(std::shared_ptr<ir::Function> ir_func);
     void translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVBasicBlock::Ptr rv_bb);
     void translate_instruction(std::shared_ptr<ir::Instruction> ir_inst, RVBasicBlock::Ptr rv_bb);
 
     // 操作数获取和寄存器分配
-    RVOperand* get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
-    RVOperand* get_operand_or_imm(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value, const bool _2048_flag);
-    RVVirReg* get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirReg::RegType reg_type);
-    RVVirReg* get_new_vir_reg(RVVirReg::RegType reg_type);
-    RVVirReg* allocate_fregister();
-    RVVirReg* allocate_virtual_register(RVVirReg::RegType reg_type);
+    RVOperand *get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
+    RVOperand *get_operand_or_imm(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value, const bool _2048_flag);
+    RVVirReg *get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirReg::RegType reg_type);
+    RVVirReg *get_new_vir_reg(RVVirReg::RegType reg_type);
+    RVVirReg *allocate_fregister();
+    RVVirReg *allocate_virtual_register(RVVirReg::RegType reg_type);
     std::string get_label_name(std::shared_ptr<ir::BasicBlock> bb);
 
     // 二元操作翻译方法
@@ -59,13 +60,15 @@ private:
     void translate_br(const std::shared_ptr<ir::Br> &br, const RVBasicBlock::Ptr &bb);
     void translate_ret(const std::shared_ptr<ir::Ret> &ret, RVBasicBlock::Ptr bb);
     void translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::Ptr bb);
+    void translate_parallel_for_call(std::shared_ptr<ir::Call> call, RVBasicBlock::Ptr bb);
     void translate_alloca(std::shared_ptr<ir::Alloca> alloca, RVBasicBlock::Ptr bb);
     void translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasicBlock::Ptr bb);
+    void translate_atomic_add(std::shared_ptr<ir::AtomicAdd> atomic_add, RVBasicBlock::Ptr bb);
     void translate_conversion(std::shared_ptr<ir::Instruction> inst, RVBasicBlock::Ptr bb);
     void translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicBlock::Ptr bb);
 
     // 新增：全局变量翻译
-    void translate_global_variable(const std::shared_ptr<ir::GlobalVariable>& gv);
+    void translate_global_variable(const std::shared_ptr<ir::GlobalVariable> &gv);
 
     // 新增：库函数处理
     void translate_lib_functions();
@@ -75,10 +78,10 @@ private:
     int get_shift(int temp);
 
 private:
-    ir::Module *ir_module = nullptr;
-    RVModule* rv_module = nullptr;
-    RVFunction::Ptr current_function = nullptr;
-    RVBasicBlock::Ptr current_basic_block = nullptr;
+    ir::Module *ir_module;
+    RVModule *rv_module;
+    RVFunction::Ptr current_function;
+    RVBasicBlock::Ptr current_basic_block;
 
     // 映射表
     std::unordered_map<ir::Value *, RVOperand*> value_to_operand = std::unordered_map<ir::Value *, RVOperand*>();

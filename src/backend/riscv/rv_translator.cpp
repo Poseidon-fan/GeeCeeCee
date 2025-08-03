@@ -243,6 +243,9 @@ void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_ins
         case InstrType::STORE:
             translate_store(std::dynamic_pointer_cast<ir::Store>(ir_inst), bb);
             break;
+        case InstrType::ATOMICADD:
+            translate_atomic_add(std::dynamic_pointer_cast<ir::AtomicAdd>(ir_inst), bb);
+            break;
         case InstrType::ALLOCA:
             translate_alloca(std::dynamic_pointer_cast<ir::Alloca>(ir_inst), bb);
             break;
@@ -2031,6 +2034,13 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
     if (!func_name.empty() && func_name[0] == '@') {
         func_name = func_name.substr(1);
     }
+
+    // 特殊处理GCCParallelFor调用
+    if (func_name == "GCCParallelFor") {
+        translate_parallel_for_call(call, bb);
+        return;
+    }
+
     auto *call_inst = RVCall::create(reg_info::get_ra(), RVLabel::create(func_name));
 
     int stack_cur = 0, int_cur = 0, float_cur = 0;
@@ -2269,6 +2279,62 @@ void RVTranslator::translate_conversion(std::shared_ptr<ir::Instruction> inst, R
         default:
             assert(false && "[RVTranslator] 未实现的类型转换指令: %d\n");
             break;
+    }
+}
+
+void RVTranslator::translate_atomic_add(std::shared_ptr<ir::AtomicAdd> atomic_add, RVBasicBlock::Ptr bb) {
+    // 获取参数
+    auto ptr = atomic_add->get_ptr();
+    auto inc = atomic_add->get_inc();
+
+    // 获取操作数
+    auto ptr_operand = get_operand(bb, ptr);
+    auto inc_operand = get_operand(bb, inc);
+
+    // 分配结果寄存器
+    auto res_reg = get_res_reg(atomic_add, RVVirReg::RegType::INT_TYPE);
+
+    // 使用真正的原子指令：amoadd.w.aqrl rd, val, (base)
+    // rd: 结果寄存器，存储原子操作前的内存值
+    // val: 增量值
+    // base: 内存地址
+    bb->add_inst(RVAmoadd::create(res_reg, inc_operand, ptr_operand));
+}
+
+void RVTranslator::translate_parallel_for_call(std::shared_ptr<ir::Call> call, RVBasicBlock::Ptr bb) {
+    // 获取参数：beg, end, func_ptr
+    auto &operands = call->get_operands_ref();
+    auto beg_param = operands[0];   // 第一个参数：beg
+    auto end_param = operands[1];   // 第二个参数：end
+    auto func_param = operands[2];  // 第三个参数：函数指针
+
+    // 1. 处理beg参数 (a0寄存器)
+    auto *beg_reg = get_operand(bb, beg_param);
+    bb->add_inst(RVMv::create(reg_info::get_arg_reg(0), beg_reg));
+
+    // 2. 处理end参数 (a1寄存器)
+    auto *end_reg = get_operand(bb, end_param);
+    bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), end_reg));
+
+    // 3. 处理函数指针参数 (a2寄存器)
+    // 需要生成函数标签名
+    std::string func_name = func_param->get_name();
+    if (!func_name.empty() && func_name[0] == '@') {
+        func_name = func_name.substr(1);
+    }
+    // 添加"f_"前缀
+    std::string func_label = "f_" + func_name;
+    bb->add_inst(RVLla::create(reg_info::get_arg_reg(2), RVLabel::create(func_label)));
+
+    // 4. 调用GCCParallelFor
+    auto *call_inst = RVCall::create(reg_info::get_ra(), RVLabel::create("GCCParallelFor"));
+    bb->add_inst(call_inst);
+
+    // 5. 处理返回值（如果有的话）
+    if (call->get_type()->is_integer_ty() || call->get_type()->is_float_ty()) {
+        auto *res_reg = get_res_reg(call, RVVirReg::RegType::INT_TYPE);
+        bb->add_inst(RVMv::create(res_reg, reg_info::get_arg_reg(0)));
+        value_to_operand[call.get()] = res_reg;
     }
 }
 

@@ -47,7 +47,6 @@ bool DeadCodeElimination::run(ir::Module *module) {
         // Clear the set for the next function
         useful_instructions.clear();
     });
-    // util::static_check(module);
     return modified;
 }
 
