@@ -161,6 +161,7 @@ void OptEngine::init() {
     USE_PASS(PointerBaseAnalyzation);
     USE_PASS(CommonSubexpressionElimination);
     USE_PASS(LocalValueNumbering);
+    USE_PASS(LoadElimination);
 
     // define groups rules
     // clang-format off
@@ -255,6 +256,9 @@ void OptEngine::init() {
         ->execute({{DeadCodeElimination, true}})
         ->require({SIDE_EFFECT});
 
+    DEFINE_GROUP(EliminateLoad)
+        ->execute({{FunctionAnalyzation, false}, {LoadElimination, false}});
+
     DEFINE_GROUP(CSE)
         ->require({CFG, CALL_GRAPH})
         // ->disable({SIDE_EFFECT})
@@ -328,6 +332,7 @@ void OptEngine::init() {
         FoldConstant,
         SCCP,
         MergeBlock,
+        EliminateLoad,
         GCMGVN,
     });
     // clang-format on

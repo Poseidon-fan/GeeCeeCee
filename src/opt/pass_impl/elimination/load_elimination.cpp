@@ -1,4 +1,5 @@
 #include <memory>
+#include <optional>
 #include <unordered_map>
 
 #include "ir/support.hpp"
@@ -9,8 +10,7 @@
 
 namespace opt::pass {
 static bool modified = false;
-static ir::opt_support::PointerBaseInfo *ptr_base_info;
-// record each ptr's cur val
+
 static std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> ptr_value_map;
 
 static void reduce_loads(std::shared_ptr<ir::BasicBlock> block);
@@ -18,7 +18,6 @@ static void reduce_loads(std::shared_ptr<ir::BasicBlock> block);
 bool LoadElimination::run(ir::Module *module) {
     logger::INFO("Running LoadElimination...");
     modified = false;
-    ptr_base_info = &module->opt_info.pointer_base_info;
     module->for_each_func([](auto &func) { func->for_each_block([](auto &block) { reduce_loads(block); }); });
     return modified;
 }
@@ -26,21 +25,22 @@ bool LoadElimination::run(ir::Module *module) {
 static void reduce_loads(std::shared_ptr<ir::BasicBlock> block) {
     for (const auto &inst : block->get_instructions()) {
         if (auto load = std::dynamic_pointer_cast<ir::Load>(inst)) {
-            auto ptr = ptr_base_info->query(load->addr());
-            if (!ptr) continue;
-            if (ptr_value_map.count(*ptr)) {
+            auto addr = load->addr();
+            if (ptr_value_map.count(addr)) {
                 modified = true;
-                util::substitute(load, ptr_value_map.at(*ptr));
-            } else
-                ptr_value_map[*ptr] = load;
+                util::substitute(load, ptr_value_map.at(addr));
+            } else {
+                ptr_value_map[addr] = load;
+            }
         } else if (auto store = std::dynamic_pointer_cast<ir::Store>(inst)) {
-            auto ptr = ptr_base_info->query(store->addr());
-            if (!ptr) continue;
-            // TODO(Xingkun): if last value is store and never used, remove it
-            ptr_value_map[*ptr] = store->val();
+            auto addr = store->addr();
+            auto val = store->val();
+            ptr_value_map[addr] = val;
+            // TODO(Xingkun): eliminate store if nerver used
         } else if (auto call = std::dynamic_pointer_cast<ir::Call>(inst)) {
-            // TODO(Xingkun): enhance it by side effect analysis, cross function
-            ptr_value_map.clear();
+            auto func = call->get_function();
+            if (!func->opt_info.has_global_memory_read || !func->opt_info.has_global_memory_write)
+                ptr_value_map.clear();
         }
     }
 
