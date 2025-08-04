@@ -140,7 +140,7 @@ static void emit_tail_recursion(std::shared_ptr<ir::Function> function,
             auto phi = phi_map[func_arg];
             util::add_incoming(phi, block, call_arg);
         }
-        util::remove_instruction(call);
+        util::remove_instruction_safe(call);
     }
 }
 
