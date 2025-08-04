@@ -40,6 +40,7 @@ private:
 
     static void mv_copy(backend::riscv::RVReg* bef, backend::riscv::RVReg* aft);
     static backend::riscv::RVReg* li_find(backend::riscv::RVReg* best_reg, long value);
+    static void slliw_add_to_shadd(backend::riscv::RVBasicBlock* block);
 };
 
 } // namespace backend::opt 

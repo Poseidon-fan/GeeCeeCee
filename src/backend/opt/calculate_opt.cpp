@@ -44,6 +44,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule* module) {
             sra_sll_to_and(block);
             // lsw_to_lsd(block);
             li_to_lui(block);
+            slliw_add_to_shadd(block);
         }
     }
 }
@@ -741,6 +742,89 @@ void CalculateOpt::li_0_to_mv_zero(backend::riscv::RVBasicBlock* block) {
         }
         
         ++it;
+    }
+}
+
+void CalculateOpt::slliw_add_to_shadd(backend::riscv::RVBasicBlock* block) {
+    // 遍历基本块中的所有指令，检查相邻的指令对
+    auto& instructions = block->get_insts();
+    
+    // 如果指令列表为空或只有一个指令，直接返回
+    if (instructions.size() < 2) {
+        return;
+    }
+
+    for (auto iter = instructions.begin(); iter != std::prev(instructions.end());) {
+        backend::riscv::RVInstruction* current_instr = *iter;
+        backend::riscv::RVInstruction* next_instr = *std::next(iter);
+        backend::riscv::RVInstruction* new_shadd = nullptr;
+        
+        // 检查当前指令是否为SLLIW指令
+        if (current_instr->get_type() == backend::riscv::RVInstType::SLLIW) {
+            // 检查下一条指令是否为ADD指令
+            if (next_instr->get_type() == backend::riscv::RVInstType::ADD) {
+                const auto& slliw_operands = current_instr->get_operands();
+                const auto& add_operands = next_instr->get_operands();
+                
+                // 获取SLLIW的操作数
+                auto* slliw_rd = dynamic_cast<backend::riscv::RVReg*>(slliw_operands[0]);
+                auto* slliw_rs1 = dynamic_cast<backend::riscv::RVReg*>(slliw_operands[1]);
+                auto* slliw_imm = dynamic_cast<backend::riscv::RVImmediate*>(slliw_operands[2]);
+
+                // 获取ADD的操作数
+                auto* add_rd = dynamic_cast<backend::riscv::RVReg*>(add_operands[0]);
+                auto* add_rs1 = dynamic_cast<backend::riscv::RVReg*>(add_operands[1]);
+                auto* add_rs2 = dynamic_cast<backend::riscv::RVReg*>(add_operands[2]);
+
+                // 检查SLLIW的目标寄存器是否与ADD的源操作数之一相同
+                if (slliw_rd && slliw_imm && 
+                    ((add_rs1 == slliw_rd) || (add_rs2 == slliw_rd))) {
+                    
+                    // 获取移位量
+                    int shift_amount = static_cast<int>(slliw_imm->value());
+                    
+                    // 根据移位量决定使用哪种SHADD指令
+                    if (shift_amount >= 1 && shift_amount <= 3) {
+                        backend::riscv::RVReg* shadd_rs1 = nullptr;
+                        backend::riscv::RVReg* shadd_rs2 = nullptr;
+                        
+                        // 确定SHADD指令的操作数
+                        if (add_rs1 == slliw_rd) {
+                            // ADD rd, slliw_rd, rs2 -> SHADD rd, slliw_rs1, rs2
+                            shadd_rs1 = slliw_rs1;
+                            shadd_rs2 = add_rs2;
+                        } else {
+                            // ADD rd, rs1, slliw_rd -> SHADD rd, slliw_rs1, rs1
+                            shadd_rs1 = slliw_rs1;
+                            shadd_rs2 = add_rs1;
+                        }
+                        
+                        // 根据移位量创建相应的SHADD指令
+                        switch (shift_amount) {
+                            case 1:
+                                new_shadd = backend::riscv::RVSh1add::create(add_rd, shadd_rs1, shadd_rs2);
+                                break;
+                            case 2:
+                                new_shadd = backend::riscv::RVSh2add::create(add_rd, shadd_rs1, shadd_rs2);
+                                break;
+                            case 3:
+                                new_shadd = backend::riscv::RVSh3add::create(add_rd, shadd_rs1, shadd_rs2);
+                                break;
+                            default:
+                                break;
+                        }
+                    }
+                }
+            }
+        }
+        
+        if (new_shadd) {
+            // 用新的SHADD指令替换ADD指令
+            iter = (*iter)->delete_self();
+            iter = (*iter)->replace_self(new_shadd);
+        } else {
+            ++iter;
+        }
     }
 }
 
