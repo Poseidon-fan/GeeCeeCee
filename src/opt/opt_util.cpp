@@ -118,6 +118,15 @@ void remove_function(ir::Module *module, const std::shared_ptr<ir::Function> &fu
     remove_value(function);
 }
 
+void remove_global_variable(ir::Module *module, const std::shared_ptr<ir::GlobalVariable> &global_var) {
+    // remove global variable from module
+    auto &global_variables = module->get_global_variables_ref();
+    global_variables.erase(std::remove(global_variables.begin(), global_variables.end(), global_var),
+                           global_variables.end());
+
+    remove_value(global_var);
+}
+
 void substitute_operand(std::shared_ptr<ir::User> user, size_t pos, std::shared_ptr<ir::Value> new_operand) {
     auto &old_operand = user->get_operands_ref()[pos];
 

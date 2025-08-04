@@ -48,7 +48,7 @@ OptGroup *OptGroup::disable(std::vector<OptStatus> destructions) {
     return this;
 }
 
-void OptEngine::pre_lauch(std::vector<OptGroup *> groups) { this->early_opts = std::move(groups); }
+void OptEngine::pre_launch(std::vector<OptGroup *> groups) { this->early_opts = std::move(groups); }
 
 void OptEngine::defer(std::vector<OptGroup *> groups) { this->late_opts = std::move(groups); }
 
@@ -132,6 +132,7 @@ void OptEngine::init() {
     USE_PASS(DominanceAnalyzation);
     USE_PASS(Mem2Reg);
     USE_PASS(DeadCodeElimination);
+    USE_PASS(AggressiveDeadCodeElimination);
     USE_PASS(FunctionInlining);
     USE_PASS(ConstArrayFold);
     USE_PASS(SparseConditionalConstantPropagation);
@@ -259,6 +260,10 @@ void OptEngine::init() {
     DEFINE_GROUP(EliminateLoad)
         ->execute({{FunctionAnalyzation, false}, {LoadElimination, false}});
 
+    DEFINE_GROUP(ADCE)
+        ->execute({{AnalyzeFunc, false}, {AggressiveDeadCodeElimination, true}})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC});
+
     DEFINE_GROUP(CSE)
         ->require({CFG, CALL_GRAPH})
         // ->disable({SIDE_EFFECT})
@@ -312,7 +317,7 @@ void OptEngine::init() {
         ->execute({{LoopStrengthReduction, false}})
         ->require({LOOP, SIMPLE_LOOP, LCSSA, IND_VAR});
 
-    pre_lauch({
+    pre_launch({
         LocalizeGlobalScalar,
         BuildSSA,
         DCE,
@@ -328,6 +333,7 @@ void OptEngine::init() {
     defer({});
     cycle({
         DCE,
+        ADCE,
         RemovePhi,
         FoldConstant,
         SCCP,
