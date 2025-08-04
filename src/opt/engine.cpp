@@ -317,30 +317,30 @@ void OptEngine::init() {
         ->execute({{LoopStrengthReduction, false}})
         ->require({LOOP, SIMPLE_LOOP, LCSSA, IND_VAR});
 
-    pre_launch({
-        LocalizeGlobalScalar,
-        BuildSSA,
-        DCE,
-        GCMGVN,
-        EliminateTailRecursion,
-        InlineFunc,
-        // CSE,
-        MoveLoopInvariant,
-        ReduceLoopStrength,
-        ReplaceIndVar,
-        UnrollLoop
-    });
-    defer({FoldConstant});
-    cycle({
-        DCE,
-        ADCE,
-        RemovePhi,
-        FoldConstant,
-        SCCP,
-        MergeBlock,
-        EliminateLoad,
-        GCMGVN,
-    });
+        pre_launch({
+            LocalizeGlobalScalar,
+            BuildSSA,
+            DCE,
+            GCMGVN,
+            EliminateTailRecursion,
+            InlineFunc,
+            // CSE,
+            MoveLoopInvariant,
+            ReduceLoopStrength,
+            ReplaceIndVar,
+            UnrollLoop
+        });
+        defer({FoldConstant});
+        cycle({
+            DCE,
+            ADCE,
+            RemovePhi,
+            FoldConstant,
+            SCCP,
+            MergeBlock,
+            EliminateLoad,
+            GCMGVN,
+        });
     // clang-format on
 }
 }  // namespace opt
