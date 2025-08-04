@@ -52,7 +52,7 @@ inline int run(const Config &config) {
     }
 
     opt::opt_engine.init();
-    opt::opt_engine.set_cycle_times(2);  // TODO(Xingkun) make this configurable
+    opt::opt_engine.set_cycle_times(3);  // TODO(Xingkun) make this configurable
     opt::opt_engine.compile(module);
 
     if (config.llvm_ir) {
