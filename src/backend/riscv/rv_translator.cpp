@@ -1257,7 +1257,7 @@ RVOperand *RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
     if (auto constant = std::dynamic_pointer_cast<ir::ConstantInt>(ir_value)) {
         auto *reg = allocate_register();
         auto *imm = RVImmediate::create(constant->get_val());
-        // 生成 li 指令加载常量
+        // 生成 li 指令加载常量，注意这里不能来自零寄存器，即不能简化
         bb->add_inst(RVLi::create(reg, imm));
         value_to_operand[ir_value.get()] = reg;
         return reg;
@@ -1359,7 +1359,11 @@ RVOperand *RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
         int offset = -current_function->get_alloca_inst_offset(alloca.get());
         RVVirReg *res_reg = allocate_register();
         if (offset >= -2048 && offset < 2048) {
-            bb->add_inst(RVAddi::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
+            if (offset == 0) {
+                bb->add_inst(RVMv::create(res_reg, reg_info::get_sp()));
+            } else {
+                bb->add_inst(RVAddi::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
+            }
         } else {
             auto *tmp_reg = allocate_register();
             bb->add_inst(RVLi::create(tmp_reg, RVImmediate::create(offset)));
@@ -1485,7 +1489,7 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
     if (has_move) {
         assert(false);
         bool need_result = false;
-        
+
         // 遍历所有用户，检查是否需要寄存器结果
         for (auto &user : icmp->get_users_ref()) {
             if (auto br_inst = std::dynamic_pointer_cast<ir::Br>(user.lock())) {
@@ -1496,7 +1500,7 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
                         // 获取当前基本块和下一个基本块
                         auto current_block = br_inst->get_parent_block().lock();
                         auto parent_func = current_block->get_parent_func().lock();
-                        
+
                         // 找到下一个基本块
                         std::shared_ptr<ir::BasicBlock> next_block = nullptr;
                         bool found_current = false;
@@ -1509,7 +1513,7 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
                                 found_current = true;
                             }
                         }
-                        
+
                         // 根据Br::create的实现，操作数顺序是：cond(0), true_target(1), false_target(2)
                         auto &operands = br_inst->get_operands_ref();
                         auto true_block = std::dynamic_pointer_cast<ir::BasicBlock>(operands[1]);
@@ -1519,11 +1523,11 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
                         if (true_block == false_block) {
                             continue;
                         }
-                        
+
                         // 检查是否有一个分支指向下一个基本块
                         bool reverse_flag = false;
                         std::string jump_label;
-                        
+
                         if (true_block == next_block) {
                             reverse_flag = false;
                             jump_label = get_label_name(false_block);
@@ -1535,7 +1539,7 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
                             need_result = true;
                             continue;
                         }
-                        
+
                         // 生成分支指令
                         auto *jump_target = RVLabel::create(jump_label);
                         RVInstruction *branch_inst = nullptr;
@@ -1605,7 +1609,7 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
                                 need_result = true;
                                 break;
                         }
-                        
+
                         if (branch_inst) {
                             bb->add_inst(branch_inst);
                             // 存储分支信息，供后续处理
@@ -1621,7 +1625,7 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
                 need_result = true;
             }
         }
-        
+
         // 如果需要寄存器结果，生成比较指令
         if (need_result) {
             switch (cmp_type) {
@@ -1711,7 +1715,7 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
     if (has_move) {
         assert(false);
         bool need_result = false;
-        
+
         // 遍历所有用户，检查是否需要寄存器结果
         for (auto &user : fcmp->get_users_ref()) {
             if (auto br_inst = std::dynamic_pointer_cast<ir::Br>(user.lock())) {
@@ -1719,7 +1723,7 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
                     // 获取当前基本块和下一个基本块
                     auto current_block = br_inst->get_parent_block().lock();
                     auto parent_func = current_block->get_parent_func().lock();
-                    
+
                     // 找到下一个基本块
                     std::shared_ptr<ir::BasicBlock> next_block = nullptr;
                     bool found_current = false;
@@ -1732,7 +1736,7 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
                             found_current = true;
                         }
                     }
-                    
+
                     // 根据Br::create的实现，操作数顺序是：cond(0), true_target(1), false_target(2)
                     auto &br_operands = br_inst->get_operands_ref();
                     auto true_block = std::dynamic_pointer_cast<ir::BasicBlock>(br_operands[1]);
@@ -1742,11 +1746,11 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
                     if (true_block == false_block) {
                         continue;
                     }
-                    
+
                     // 检查是否有一个分支指向下一个基本块
                     bool reverse_flag = false;
                     std::string jump_label;
-                    
+
                     if (true_block == next_block) {
                         reverse_flag = false;
                         jump_label = get_label_name(false_block);
@@ -1758,7 +1762,7 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
                         need_result = true;
                         continue;
                     }
-                    
+
                     // 先生成浮点比较指令
                     switch (cmp_type) {
                         case FCmpType::OEQ:
@@ -1786,7 +1790,7 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
                             need_result = true;
                             break;
                     }
-                    
+
                     // 生成分支指令
                     auto *jump_target = RVLabel::create(jump_label);
                     RVInstruction *branch_inst = nullptr;
@@ -1857,7 +1861,7 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
                                 need_result = true;
                                 break;
                         }
-                        
+
                         if (branch_inst) {
                             bb->add_inst(branch_inst);
                             // 存储分支信息，供后续处理
@@ -1871,7 +1875,7 @@ void RVTranslator::translate_fcmp(std::shared_ptr<ir::FCmp> fcmp, RVBasicBlock::
                 need_result = true;
             }
         }
-        
+
         // 如果需要寄存器结果，生成比较指令
         if (need_result) {
             switch (cmp_type) {
@@ -2284,13 +2288,25 @@ void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicB
     // a0: 起始地址
     bb->add_inst(RVMv::create(reg_info::get_arg_reg(0), base));
     // a1: 值
-    auto *tmp_reg1 = allocate_register();
-    bb->add_inst(RVLi::create(tmp_reg1, RVImmediate::create(val)));
-    bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), tmp_reg1));
+    // auto *tmp_reg1 = allocate_register();
+    // if (val == 0) {
+    //     bb->add_inst(RVMv::create(tmp_reg1, reg_info::get_zero()));
+    // } else {
+    //     bb->add_inst(RVLi::create(tmp_reg1, RVImmediate::create(val)));
+    //     bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), tmp_reg1));
+    // }
+    if (val == 0) {
+        bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), reg_info::get_zero()));
+    } else {
+        bb->add_inst(RVLi::create(reg_info::get_arg_reg(1), RVImmediate::create(val)));
+    }
+
     // a2: 长度
+    // auto *tmp_reg2 = allocate_register();
+    // bb->add_inst(RVLi::create(tmp_reg2, RVImmediate::create(size)));
+    // bb->add_inst(RVMv::create(reg_info::get_arg_reg(2), tmp_reg2));
     auto *tmp_reg2 = allocate_register();
-    bb->add_inst(RVLi::create(tmp_reg2, RVImmediate::create(size)));
-    bb->add_inst(RVMv::create(reg_info::get_arg_reg(2), tmp_reg2));
+    bb->add_inst(RVLi::create(reg_info::get_arg_reg(2), RVImmediate::create(size)));
 
     // 使用RVStackFixer动态适配当前函数的栈帧
     auto *reg_up = reg_info::get_cpu_reg(9);  // x9
