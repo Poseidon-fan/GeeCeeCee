@@ -43,6 +43,29 @@ void remove_value(const std::shared_ptr<ir::Value> &value) {
     }
 }
 
+void remove_value_safe(const std::shared_ptr<ir::Value> &value) {
+    // remove from all users' operands
+    for (const auto &weak_user : value->get_users_ref()) {
+        if (auto user = weak_user.lock()) {
+            if (auto phi = std::dynamic_pointer_cast<ir::Phi>(user)) {
+                // special handling for phi nodes
+                remove_phi_value(phi, value);
+                continue;
+            }
+            auto &ops = user->get_operands_ref();
+            ops.erase(std::remove_if(
+                          ops.begin(), ops.end(), [&value](const std::shared_ptr<ir::Value> &v) { return v == value; }),
+                      ops.end());
+        }
+    }
+    value->get_users_ref().clear();
+
+    // if value is a user, remove from all operands' users
+    if (auto user = std::dynamic_pointer_cast<ir::User>(value)) {
+        remove_all_operands(user);
+    }
+}
+
 ir::InstructionNode remove_instruction(const std::shared_ptr<ir::Instruction> &instruction) {
     remove_value(instruction);
     return instruction->get_parent_block().lock()->get_instructions_ref().erase(instruction->node);
@@ -64,7 +87,7 @@ ir::BasicBlockNode remove_basic_block(const std::shared_ptr<ir::BasicBlock> &bas
     // make a copy to avoid potential iterator invalidation
     auto instructions_copy = basic_block->get_instructions_ref();
     for (const auto &instruction : instructions_copy) {
-        remove_value(instruction);
+        remove_value_safe(instruction);
     }
 
     for (const auto &weak_successor : basic_block->opt_info.successors) {
