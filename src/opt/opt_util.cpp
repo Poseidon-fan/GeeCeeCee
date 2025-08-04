@@ -87,6 +87,34 @@ void remove_function(ir::Module *module, const std::shared_ptr<ir::Function> &fu
     auto &functions = module->get_functions_ref();
     functions.erase(std::remove(functions.begin(), functions.end(), function), functions.end());
 
+    // prevent it from effecting global variables and functions
+    for (auto &basic_block : function->get_basic_blocks_ref()) {
+        for (const auto &instruction : basic_block->get_instructions_ref()) {
+            for (auto &global_var : module->get_global_variables_ref()) {
+                for (auto &user : global_var->get_users_ref()) {
+                    if (user.lock() == instruction) {
+                        // remove global variable from instruction's operands
+                        auto &operands = instruction->get_operands_ref();
+                        operands.erase(std::remove(operands.begin(), operands.end(), global_var), operands.end());
+                        // remove instruction from global variable's users
+                        global_var->remove_user(instruction);
+                    }
+                }
+            }
+            for (auto &func : module->get_all_functions()) {
+                for (auto &user : func->get_users_ref()) {
+                    if (user.lock() == instruction) {
+                        // remove function from instruction's operands
+                        auto &operands = instruction->get_operands_ref();
+                        operands.erase(std::remove(operands.begin(), operands.end(), func), operands.end());
+                        // remove instruction from function's users
+                        func->remove_user(instruction);
+                    }
+                }
+            }
+        }
+    }
+
     remove_value(function);
 }
 
