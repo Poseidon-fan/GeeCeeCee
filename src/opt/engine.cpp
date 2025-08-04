@@ -330,7 +330,7 @@ void OptEngine::init() {
         ReplaceIndVar,
         UnrollLoop
     });
-    defer({});
+    defer({FoldConstant});
     cycle({
         DCE,
         ADCE,
