@@ -177,7 +177,7 @@ static void delete_all_useless_values_for_basic_block(const std::shared_ptr<ir::
     }
     modified |= !useless_instructions.empty();
     for (const auto &instruction : useless_instructions) {
-        util::remove_instruction(instruction);
+        util::remove_instruction_safe(instruction);
     }
 }
 

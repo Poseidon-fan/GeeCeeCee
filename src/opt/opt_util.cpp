@@ -71,6 +71,11 @@ ir::InstructionNode remove_instruction(const std::shared_ptr<ir::Instruction> &i
     return instruction->get_parent_block().lock()->get_instructions_ref().erase(instruction->node);
 }
 
+ir::InstructionNode remove_instruction_safe(const std::shared_ptr<ir::Instruction> &instruction) {
+    remove_value_safe(instruction);
+    return instruction->get_parent_block().lock()->get_instructions_ref().erase(instruction->node);
+}
+
 ir::BasicBlockNode remove_basic_block(const std::shared_ptr<ir::BasicBlock> &basic_block) {
     // special treatment for phi instruction
     // collect phis first to avoid iterator invalidation
