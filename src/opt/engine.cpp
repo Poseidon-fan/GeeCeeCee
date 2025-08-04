@@ -248,8 +248,8 @@ void OptEngine::init() {
         ->execute({{GlobalScalarLocalization, false}});
 
     DEFINE_GROUP(MergeBlock)
-        ->execute({{BlockMerge, false}})
-        ->require({CFG});
+        ->execute({{BuildCFG, false}, {BlockMerge, false}})
+        ->disable({DOM});
 
     DEFINE_GROUP(DCE)
         ->execute({{DeadCodeElimination, true}})
@@ -311,23 +311,24 @@ void OptEngine::init() {
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
-        // DCE,
-        // GCMGVN,
-        // EliminateTailRecursion,
-        // InlineFunc,
+        DCE,
+        GCMGVN,
+        EliminateTailRecursion,
+        InlineFunc,
         // CSE,
-        // MoveLoopInvariant,
-        // ReduceLoopStrength,
-        // ReplaceIndVar,
-        // UnrollLoop
+        MoveLoopInvariant,
+        ReduceLoopStrength,
+        ReplaceIndVar,
+        UnrollLoop
     });
-    defer({LVN});
+    defer({});
     cycle({
-        // DCE,
-        // RemovePhi,
-        // FoldConstant,
-        // SCCP,
-        // GCMGVN,
+        DCE,
+        RemovePhi,
+        FoldConstant,
+        SCCP,
+        MergeBlock,
+        GCMGVN,
     });
     // clang-format on
 }
