@@ -19,7 +19,6 @@ overloaded(Args...) -> overloaded<Args...>;
 inline bool can_parse_to_int(std::string_view str) {
     int value;
     auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), value);
-
     return ec == std::errc() && ptr == str.data() + str.size();
 }
 
