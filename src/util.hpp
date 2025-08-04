@@ -17,22 +17,10 @@ template <typename... Args>
 overloaded(Args...) -> overloaded<Args...>;
 
 inline bool can_parse_to_int(std::string_view str) {
-    if (str.empty()) {
-        return false;
-    }
+    int value;
+    auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), value);
 
-    const char *c_str = str.data();
-    char *endptr;
-    std::strtol(c_str, &endptr, 0);
-    if (endptr == c_str) {
-        return false;
-    }
-
-    while (endptr < c_str + str.size() && std::isspace(static_cast<unsigned char>(*endptr))) {
-        endptr++;
-    }
-
-    return endptr == c_str + str.size();
+    return ec == std::errc() && ptr == str.data() + str.size();
 }
 
 template <typename T>
