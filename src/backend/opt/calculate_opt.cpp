@@ -12,6 +12,7 @@
 #include "backend/riscv/rv_operand.hpp"
 #include "backend/riscv/rv_reg_info.hpp"
 
+
 namespace backend::opt {
 
 void CalculateOpt::run_before_ra(backend::riscv::RVModule* module) {
@@ -24,7 +25,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule* module) {
         for (auto* block : function->get_blocks()) {
             useless_ls_remove(block);
             // li_0_to_mv_zero(block);
-            // pre_ra_const_value_reuse(block);
+            pre_ra_const_value_reuse(block);
             // pre_ra_const_imm_cal_reuse(block);
             // pre_ra_const_pointer_reuse(block);
             add_zero_to_mv(block);
@@ -391,15 +392,26 @@ void CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock* block)
 
         // 检查指令是否有定义操作数，如果有且不是Li指令，则删除所有重定义的寄存器
         if (instr->get_type() != backend::riscv::RVInstType::LI) {
-            auto* def_reg = instr->get_def();
-            if (def_reg) {
-                // logger::INFO("remove: ", instr->to_string());
+            if (instr->get_type() == backend::riscv::RVInstType::CALL) {
                 for (auto map_it = map.begin(); map_it != map.end();) {
-                    if (map_it->second.first == def_reg) {
-                        // logger::INFO("ok");
+                    if (riscv::reg_info::is_callee_saved_reg(map_it->second.first)) {
                         map_it = map.erase(map_it);
                     } else {
                         ++map_it;
+                    }
+                }
+
+            } else {
+                auto* def_reg = instr->get_def();
+                if (def_reg) {
+                    // logger::INFO("remove: ", instr->to_string());
+                    for (auto map_it = map.begin(); map_it != map.end();) {
+                        if (map_it->second.first == def_reg) {
+                            // logger::INFO("ok");
+                            map_it = map.erase(map_it);
+                        } else {
+                            ++map_it;
+                        }
                     }
                 }
             }
