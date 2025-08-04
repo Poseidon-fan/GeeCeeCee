@@ -24,14 +24,9 @@ static void delete_all_useless_values_for_basic_block(const std::shared_ptr<ir::
 bool AggressiveDeadCodeElimination::run(ir::Module *module) {
     logger::INFO("Running AggressiveDeadCodeElimination...");
 
-    util::static_check(module);
-    auto s = module->to_string();
-
     init(module->get_main());
     fill_useful_values();
     delete_all_useless_values_for_module(module);
-
-    s = module->to_string();
 
     return modified;
 }
@@ -53,13 +48,6 @@ static void init(std::shared_ptr<ir::Function> main) {
 static void fill_useful_values() {
     bool no_changes = true;
     while (no_changes) {
-        // // debug info
-        // printf("Saved values:\n");
-        // int count = 0;
-        // for (const auto &value : saved_values) {
-        //     printf("%d:\n%s\n", count, value->to_string().c_str());
-        //     count++;
-        // }
         useful_values.insert(saved_values.begin(), saved_values.end());
         auto saved_values_copy = saved_values;
         saved_values.clear();
@@ -80,12 +68,10 @@ static void update_value(std::shared_ptr<ir::Value> value) {
                 inst->get_ins_type() == ir::Instruction::InstructionType::CALL ||
                 inst->get_ins_type() == ir::Instruction::InstructionType::GETELEMENTPTR) {
                 saved_values.insert(inst);
-                assert(inst != nullptr);
                 continue;
             }
             if (!inst->get_users_ref().empty()) {
                 saved_values.insert(inst);
-                assert(inst != nullptr);
             }
         }
     }
@@ -94,7 +80,6 @@ static void update_value(std::shared_ptr<ir::Value> value) {
         saved_values.insert(inst->get_parent_block().lock()->get_parent_func().lock());
         for (const auto &operand : inst->get_operands()) {
             saved_values.insert(operand);
-            assert(operand != nullptr);
         }
     } else if (auto basic_block = std::dynamic_pointer_cast<ir::BasicBlock>(value)) {
         // save useful call instruction
@@ -104,7 +89,6 @@ static void update_value(std::shared_ptr<ir::Value> value) {
                 if (ir::Function::is_lib(callee) || callee->opt_info.has_inout ||
                     useful_values.find(callee) != useful_values.end()) {
                     saved_values.insert(instr);
-                    assert(instr != nullptr);
                 }
             }
         }
@@ -118,14 +102,12 @@ static void update_value(std::shared_ptr<ir::Value> value) {
             auto terminator = (*it)->get_instructions_ref().back();
             if (terminator->get_ins_type() == ir::Instruction::InstructionType::RET) {
                 saved_values.insert(terminator);
-                assert(terminator != nullptr);
             }
 
             // array (pointer) arg is always useful
             for (auto &arg : func->get_arguments_ref()) {
                 if (arg->get_type()->is_pointer_ty()) {
                     saved_values.insert(arg);
-                    assert(arg != nullptr);
                 }
             }
 
@@ -135,7 +117,6 @@ static void update_value(std::shared_ptr<ir::Value> value) {
                 if (useful_values.find(call_block) != useful_values.end() ||
                     saved_values.find(call_block) != saved_values.end()) {
                     saved_values.insert(call);
-                    assert(call != nullptr);
                 }
             }
         }
