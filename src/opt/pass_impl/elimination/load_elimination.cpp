@@ -3,10 +3,11 @@
 #include <unordered_map>
 
 #include "ir/support.hpp"
+#include "ir/value.hpp"
 #include "opt/opt_util.hpp"
 #include "opt/pass.hpp"
 
-// NOTE: only peephole inside basic block, consider enhancing it by dom analysis
+// NOTE: only peephole inside basic block and scalar, consider enhancing it by dom analysis
 
 namespace opt::pass {
 static bool modified = false;
@@ -23,9 +24,10 @@ bool LoadElimination::run(ir::Module *module) {
 }
 
 static void reduce_loads(std::shared_ptr<ir::BasicBlock> block) {
-    for (const auto &inst : block->get_instructions()) {
+    for (auto &inst : block->get_instructions()) {
         if (auto load = std::dynamic_pointer_cast<ir::Load>(inst)) {
             auto addr = load->addr();
+            if (!std::dynamic_pointer_cast<ir::GlobalVariable>(addr)) continue;
             if (ptr_value_map.count(addr)) {
                 modified = true;
                 util::substitute(load, ptr_value_map.at(addr));
@@ -34,13 +36,8 @@ static void reduce_loads(std::shared_ptr<ir::BasicBlock> block) {
             }
         } else if (auto store = std::dynamic_pointer_cast<ir::Store>(inst)) {
             auto addr = store->addr();
-            auto val = store->val();
-            ptr_value_map[addr] = val;
-            // TODO(Xingkun): eliminate store if nerver used
-        } else if (auto call = std::dynamic_pointer_cast<ir::Call>(inst)) {
-            auto func = call->get_function();
-            if (!func->opt_info.has_global_memory_read || !func->opt_info.has_global_memory_write)
-                ptr_value_map.clear();
+            if (!std::dynamic_pointer_cast<ir::GlobalVariable>(addr)) continue;
+            ptr_value_map[addr] = store->val();
         }
     }
 

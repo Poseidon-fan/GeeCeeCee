@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 template <typename... Args>
 struct overloaded : Args... {  // NOLINT
@@ -16,22 +17,9 @@ template <typename... Args>
 overloaded(Args...) -> overloaded<Args...>;
 
 inline bool can_parse_to_int(std::string_view str) {
-    if (str.empty()) {
-        return false;
-    }
-
-    const char *c_str = str.data();
-    char *endptr;
-    std::strtol(c_str, &endptr, 0);
-    if (endptr == c_str) {
-        return false;
-    }
-
-    while (endptr < c_str + str.size() && std::isspace(static_cast<unsigned char>(*endptr))) {
-        endptr++;
-    }
-
-    return endptr == c_str + str.size();
+    int value;
+    auto [ptr, ec] = std::from_chars(str.data(), str.data() + str.size(), value);
+    return ec == std::errc() && ptr == str.data() + str.size();
 }
 
 template <typename T>
@@ -62,6 +50,17 @@ std::vector<std::shared_ptr<T>> to_shared_vector(const std::vector<std::weak_ptr
 template <typename Container, typename T>
 bool contains(const Container &container, const T &value) {
     return std::find(container.begin(), container.end(), value) != container.end();
+}
+
+template <typename T>
+std::unordered_set<T> set_difference(const std::unordered_set<T> &a, const std::unordered_set<T> &b) {
+    std::unordered_set<T> result;
+    for (const T &val : a) {
+        if (b.find(val) == b.end()) {
+            result.insert(val);
+        }
+    }
+    return result;
 }
 
 // generate ir name

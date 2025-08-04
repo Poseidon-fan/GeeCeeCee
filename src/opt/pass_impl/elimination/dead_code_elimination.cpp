@@ -41,7 +41,7 @@ bool DeadCodeElimination::run(ir::Module *module) {
 
         // Remove dead instructions
         for (const auto &dead_instruction : dead_instructions) {
-            util::remove_instruction(dead_instruction);
+            util::remove_instruction_safe(dead_instruction);
         }
 
         // Clear the set for the next function

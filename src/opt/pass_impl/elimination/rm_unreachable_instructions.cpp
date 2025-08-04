@@ -25,7 +25,7 @@ bool RemoveUnreachableInstructions::run(ir::Module *module) {
             modified |= !instructions_to_remove.empty();
 
             for (const auto &ins : instructions_to_remove) {
-                util::remove_instruction(ins);
+                util::remove_instruction_safe(ins);
             }
         });
     });
