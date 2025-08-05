@@ -902,12 +902,12 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
 
     // 1. GEP
     if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
-        // if (ptr2offset.find(ptr.get()) == ptr2offset.end() &&
-        //     value_to_operand.find(ptr.get()) == value_to_operand.end()) {
-        //     // 因为消phi导致的指令提前
-        //     translate_gep(gep, bb);
-        // }
-        translate_gep(gep, bb);
+        if (ptr2offset.find(ptr.get()) == ptr2offset.end() &&
+            value_to_operand.find(ptr.get()) == value_to_operand.end()) {
+            // 因为消phi导致的指令提前
+            translate_gep(gep, bb);
+        }
+        // translate_gep(gep, bb);
         if (ptr2offset.find(ptr.get()) != ptr2offset.end()) {
             assert(false);
             int offset = ptr2offset[ptr.get()];
@@ -1049,12 +1049,12 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
     bool is_8byte = content_ty->is_pointer_ty() || (content_ty->is_integer_ty() && content_ty->bits_num() == 64);
     // 1. GEP
     if (auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(ptr)) {
-        // if (ptr2offset.find(ptr.get()) == ptr2offset.end() &&
-        //     value_to_operand.find(ptr.get()) == value_to_operand.end()) {
-        //     // 消phi导致的指令提前
-        //     translate_gep(gep, bb);
-        // }
-        translate_gep(gep, bb);
+        if (ptr2offset.find(ptr.get()) == ptr2offset.end() &&
+            value_to_operand.find(ptr.get()) == value_to_operand.end()) {
+            // 消phi导致的指令提前
+            translate_gep(gep, bb);
+        }
+        // translate_gep(gep, bb);
         if (ptr2offset.find(ptr.get()) != ptr2offset.end()) {
             assert(false);
             int offset = ptr2offset[ptr.get()];

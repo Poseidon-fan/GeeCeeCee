@@ -38,7 +38,6 @@ static std::shared_ptr<ir::Value> find_array_base_ptr(ir::Module *module) {
                 auto gep = std::dynamic_pointer_cast<ir::Getelementptr>(inst);
                 if (gep) {
                     auto base = gep->get_operands_ref()[0];
-                    // Look for alloca [100 x i32]
                     if (auto alloca_inst = std::dynamic_pointer_cast<ir::Alloca>(base)) {
                         auto alloca_type = alloca_inst->get_type();
                         if (auto ptr_type = std::dynamic_pointer_cast<ir::PointerType>(alloca_type)) {
@@ -369,13 +368,13 @@ bool BranchChainOptimization::run(ir::Module *module) {
     modified = false;
 
     // Check module state before optimization
-    try {
-        util::static_check(module);
-        std::cout << "Module state is valid before BranchChainOptimization" << std::endl;
-    } catch (const std::exception &e) {
-        std::cout << "Module state is invalid before BranchChainOptimization: " << e.what() << std::endl;
-        return false;
-    }
+    // try {
+    //     util::static_check(module);
+    //     std::cout << "Module state is valid before BranchChainOptimization" << std::endl;
+    // } catch (const std::exception &e) {
+    //     std::cout << "Module state is invalid before BranchChainOptimization: " << e.what() << std::endl;
+    //     return false;
+    // }
 
     collect(module);
 
@@ -384,13 +383,13 @@ bool BranchChainOptimization::run(ir::Module *module) {
     for (const auto &info : worklist) {
         rewrite_chain(info);
         // Check module state after each chain rewrite
-        try {
-            util::static_check(module);
-            std::cout << "Module state is valid after rewriting a chain" << std::endl;
-        } catch (const std::exception &e) {
-            std::cerr << "Module state became invalid after rewriting a chain: " << e.what() << std::endl;
-            return false;
-        }
+        // try {
+        //     util::static_check(module);
+        //     std::cout << "Module state is valid after rewriting a chain" << std::endl;
+        // } catch (const std::exception &e) {
+        //     std::cerr << "Module state became invalid after rewriting a chain: " << e.what() << std::endl;
+        //     return false;
+        // }
     }
 
     return modified;

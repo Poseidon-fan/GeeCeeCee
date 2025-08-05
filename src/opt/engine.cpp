@@ -330,7 +330,8 @@ void OptEngine::init() {
         MoveLoopInvariant,
         ReduceLoopStrength,
         ReplaceIndVar,
-        UnrollLoop
+        UnrollLoop,
+        BranchChainOptimizationGrp,
     });
     defer({});
     cycle({
@@ -338,7 +339,6 @@ void OptEngine::init() {
         ADCE,
         RemovePhi,
         FoldConstant,
-        // BranchChainOptimizationGrp,
         SCCP,
         MergeBlock,
         GCMGVN,
