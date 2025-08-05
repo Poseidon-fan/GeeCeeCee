@@ -2,38 +2,41 @@
 #define GEECEECEE_RV_TRANSLATOR_HPP
 
 #pragma once
+#include <cstdlib>
 #include <memory>
 #include <vector>
-#include <cstdlib>
 
 #include "../../ir/mod.hpp"
-#include "rv_module.hpp"
-#include "rv_operand.hpp"
 #include "rv_basic_block.hpp"
 #include "rv_function.hpp"
+#include "rv_module.hpp"
+#include "rv_operand.hpp"
 
 namespace backend::riscv {
 
 class RVTranslator {
 public:
-    static RVModule* translate(ir::Module *ir_module);
-    RVVirReg* allocate_register();
+    static RVModule *translate(ir::Module *ir_module);
+    RVVirReg *allocate_register();
 
 private:
     explicit RVTranslator(ir::Module *ir_mod) : ir_module(ir_mod) {}
 
-    RVModule* run();
+    RVModule *run();
     void translate_function(std::shared_ptr<ir::Function> ir_func);
+    void dfs(std::shared_ptr<ir::BasicBlock> root,
+             std::unordered_set<std::shared_ptr<ir::BasicBlock>> visited,
+             std::unordered_map<ir::BasicBlock *, RVBasicBlock::Ptr> bb_to_rvbb);
     void translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVBasicBlock::Ptr rv_bb);
     void translate_instruction(std::shared_ptr<ir::Instruction> ir_inst, RVBasicBlock::Ptr rv_bb);
 
     // 操作数获取和寄存器分配
-    RVOperand* get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
-    RVOperand* get_operand_or_imm(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value, const bool _2048_flag);
-    RVVirReg* get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirReg::RegType reg_type);
-    RVVirReg* get_new_vir_reg(RVVirReg::RegType reg_type);
-    RVVirReg* allocate_fregister();
-    RVVirReg* allocate_virtual_register(RVVirReg::RegType reg_type);
+    RVOperand *get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value);
+    RVOperand *get_operand_or_imm(RVBasicBlock::Ptr bb, std::shared_ptr<ir::Value> ir_value, const bool _2048_flag);
+    RVVirReg *get_res_reg(std::shared_ptr<ir::Instruction> inst, RVVirReg::RegType reg_type);
+    RVVirReg *get_new_vir_reg(RVVirReg::RegType reg_type);
+    RVVirReg *allocate_fregister();
+    RVVirReg *allocate_virtual_register(RVVirReg::RegType reg_type);
     std::string get_label_name(std::shared_ptr<ir::BasicBlock> bb);
 
     // 二元操作翻译方法
@@ -65,7 +68,7 @@ private:
     void translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicBlock::Ptr bb);
 
     // 新增：全局变量翻译
-    void translate_global_variable(const std::shared_ptr<ir::GlobalVariable>& gv);
+    void translate_global_variable(const std::shared_ptr<ir::GlobalVariable> &gv);
 
     // 新增：库函数处理
     void translate_lib_functions();
@@ -76,18 +79,19 @@ private:
 
 private:
     ir::Module *ir_module = nullptr;
-    RVModule* rv_module = nullptr;
+    RVModule *rv_module = nullptr;
     RVFunction::Ptr current_function = nullptr;
     RVBasicBlock::Ptr current_basic_block = nullptr;
 
     // 映射表
-    std::unordered_map<ir::Value *, RVOperand*> value_to_operand = std::unordered_map<ir::Value *, RVOperand*>();
+    std::unordered_map<ir::Value *, RVOperand *> value_to_operand = std::unordered_map<ir::Value *, RVOperand *>();
     std::unordered_map<ir::BasicBlock *, std::string> bb_to_label = std::unordered_map<ir::BasicBlock *, std::string>();
-    std::unordered_map<ir::Instruction *, std::vector<RVInstruction*>> predefines;
+    std::unordered_map<ir::Instruction *, std::vector<RVInstruction *>> predefines;
 
     // 分支跳转优化相关
-    std::unordered_map<ir::Br*, std::vector<RVInstruction*>> br_to_branch = std::unordered_map<ir::Br*, std::vector<RVInstruction*>>();
-    std::unordered_map<ir::Value*, int> ptr2offset = std::unordered_map<ir::Value*, int>(); // GEP 指针到偏移的映射
+    std::unordered_map<ir::Br *, std::vector<RVInstruction *>> br_to_branch =
+        std::unordered_map<ir::Br *, std::vector<RVInstruction *>>();
+    std::unordered_map<ir::Value *, int> ptr2offset = std::unordered_map<ir::Value *, int>();  // GEP 指针到偏移的映射
 };
 
 }  // namespace backend::riscv
