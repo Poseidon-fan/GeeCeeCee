@@ -223,7 +223,7 @@ static void substitute_call(std::shared_ptr<ir::Call> call) {
         block->set_parent_func(cur_function);
     }
     cur_block->add_instructions({ir::Br::create(cur_block, blocks_copy.front(), gen_local_var_name())});
-    util::remove_instruction_safe(call);
+    util::remove_instruction(call);
 }
 
 std::shared_ptr<ir::Function> clone_func(const std::shared_ptr<ir::Function> &function) {

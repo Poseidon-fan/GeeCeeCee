@@ -9,9 +9,7 @@ namespace opt::util {
 void remove_all_operands(std::shared_ptr<ir::User> user);
 ir::BasicBlockNode remove_basic_block(const std::shared_ptr<ir::BasicBlock> &);
 ir::InstructionNode remove_instruction(const std::shared_ptr<ir::Instruction> &);
-ir::InstructionNode remove_instruction_safe(const std::shared_ptr<ir::Instruction> &);
 void remove_function(ir::Module *, const std::shared_ptr<ir::Function> &);
-void remove_global_variable(ir::Module *, const std::shared_ptr<ir::GlobalVariable> &);
 void substitute_operand(std::shared_ptr<ir::User>, size_t, std::shared_ptr<ir::Value>);
 void substitute_operand(std::shared_ptr<ir::User>,
                         std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>> &);

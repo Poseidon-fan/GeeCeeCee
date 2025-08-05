@@ -476,7 +476,7 @@ std::shared_ptr<Constant> Visitor::visit<NodeType::PRIMARY_EXP, Constant, SINGLE
         if (token->is_type(token_type::TokenType::FLOATCON)) {
             return std::make_shared<ConstantFloat>(FloatType::get(), std::stof(token->get_content()));
         } else if (token->is_type(token_type::TokenType::INTCON)) {
-            return std::make_shared<ConstantInt>(IntegerType::get(32), std::stoi(token->get_content(), nullptr, 0));
+            return std::make_shared<ConstantInt>(IntegerType::get(32), std::stoi(token->get_content()));
         } else {
             __builtin_unreachable();
         }

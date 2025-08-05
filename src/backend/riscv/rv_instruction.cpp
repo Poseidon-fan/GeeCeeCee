@@ -2,9 +2,9 @@
 
 #include <sstream>
 
+#include "log.hpp"
 #include "rv_basic_block.hpp"
 #include "rv_operand.hpp"
-#include "log.hpp"
 
 namespace backend::riscv {
 
@@ -237,7 +237,7 @@ std::string RVInstruction::to_string() const {
     return ss.str();
 }
 
-RVReg* RVInstruction::get_def() const {
+RVReg *RVInstruction::get_def() const {
     switch (type) {
         case RVInstType::ADD:
         case RVInstType::SUB:
@@ -301,11 +301,8 @@ RVReg* RVInstruction::get_def() const {
         case RVInstType::FMV_S:
         case RVInstType::FCVT_S_W:
         case RVInstType::FCVT_W_S:
-        case RVInstType::SH1ADD:
-        case RVInstType::SH2ADD:
-        case RVInstType::SH3ADD:
             if (!operands.empty() && operands[0]) {
-                if (auto* rv_reg = dynamic_cast<RVReg*>(operands[0])) {
+                if (auto *rv_reg = dynamic_cast<RVReg *>(operands[0])) {
                     return rv_reg;
                 }
             }
@@ -331,8 +328,8 @@ RVReg* RVInstruction::get_def() const {
     }
 }
 
-std::vector<RVReg*> RVInstruction::get_uses() const {
-    std::vector<RVReg*> uses;
+std::vector<RVReg *> RVInstruction::get_uses() const {
+    std::vector<RVReg *> uses;
     switch (type) {
         // S-type: sw, sh, sb, sd, fsw, fsd
         case RVInstType::SW:
@@ -341,8 +338,8 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
         case RVInstType::SD:
         case RVInstType::FSW:
         case RVInstType::FSD:
-            for (auto* op : operands) {
-                if (auto* reg = dynamic_cast<RVReg*>(op)) {
+            for (auto *op : operands) {
+                if (auto *reg = dynamic_cast<RVReg *>(op)) {
                     uses.push_back(reg);
                 }
             }
@@ -354,8 +351,8 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
         case RVInstType::BGE:
         case RVInstType::BGT:
         case RVInstType::BLE:
-            for (auto* op : operands) {
-                if (auto* reg = dynamic_cast<RVReg*>(op)) {
+            for (auto *op : operands) {
+                if (auto *reg = dynamic_cast<RVReg *>(op)) {
                     uses.push_back(reg);
                 }
             }
@@ -363,14 +360,14 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
         // JALR: rd, rs1, imm，rs1为use
         case RVInstType::JALR:
             if (operands.size() > 1) {
-                if (auto* reg = dynamic_cast<RVReg*>(operands[1])) {
+                if (auto *reg = dynamic_cast<RVReg *>(operands[1])) {
                     uses.push_back(reg);
                 }
             }
             break;
         case RVInstType::JR:
             if (!operands.empty() && operands[0]) {
-                if (auto* reg = dynamic_cast<RVReg*>(operands[0])) {
+                if (auto *reg = dynamic_cast<RVReg *>(operands[0])) {
                     uses.push_back(reg);
                 }
             }
@@ -378,7 +375,7 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
         // JAL: rd, offset，是广义的 use，是用 add_call_used_reg 维护的 use
         case RVInstType::CALL:
             for (size_t i = 2; i < operands.size(); ++i) {
-                if (auto* reg = dynamic_cast<RVReg*>(operands[i])) {
+                if (auto *reg = dynamic_cast<RVReg *>(operands[i])) {
                     uses.push_back(reg);
                 }
             }
@@ -397,7 +394,7 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
         // 其它类型，默认第一个为def，其余为use
         default:
             for (size_t i = 1; i < operands.size(); ++i) {
-                if (auto* reg = dynamic_cast<RVReg*>(operands[i])) {
+                if (auto *reg = dynamic_cast<RVReg *>(operands[i])) {
                     uses.push_back(reg);
                 }
             }
@@ -406,7 +403,7 @@ std::vector<RVReg*> RVInstruction::get_uses() const {
     return uses;
 }
 
-void RVInstruction::replace_def(RVReg* new_def) {
+void RVInstruction::replace_def(RVReg *new_def) {
     auto *old_def = get_def();
     if (!old_def) return;
 
@@ -416,7 +413,7 @@ void RVInstruction::replace_def(RVReg* new_def) {
     operands[0] = new_def;
 }
 
-void RVInstruction::replace_regs(RVReg* old_reg, RVReg* new_reg) {
+void RVInstruction::replace_regs(RVReg *old_reg, RVReg *new_reg) {
     old_reg->remove_graph_use(this);
     new_reg->add_graph_use(this);
     for (auto &op : operands) {
@@ -428,28 +425,26 @@ void RVInstruction::replace_regs(RVReg* old_reg, RVReg* new_reg) {
 
 void RVInstruction::delete_graph_uses() {
     // 取消对所有操作数的使用关系
-    for (auto* operand : operands) {
+    for (auto *operand : operands) {
         operand->remove_graph_use(this);
     }
 }
 
 void RVInstruction::update_graph_uses() {
     // 建立对所有操作数的使用关系
-    for (auto* operand : operands) {
+    for (auto *operand : operands) {
         operand->add_graph_use(this);
     }
 }
 
-RVBasicBlock* RVInstruction::get_parent_block() const {
-    return parent_block;
-}
+RVBasicBlock *RVInstruction::get_parent_block() const { return parent_block; }
 
-RVBasicBlock::InstIterator RVInstruction::insert_inst_before_self(RVInstruction* new_inst) {
+RVBasicBlock::InstIterator RVInstruction::insert_inst_before_self(RVInstruction *new_inst) {
     // 使用基本块的insert_inst方法在当前指令位置插入新指令
     return parent_block->insert_inst(inst_iterator, new_inst);
 }
 
-RVBasicBlock::InstIterator RVInstruction::insert_inst_after_self(RVInstruction* new_inst) {
+RVBasicBlock::InstIterator RVInstruction::insert_inst_after_self(RVInstruction *new_inst) {
     // // 安全检查：确保父基本块存在
     // if (!parent_block) {
     //     logger::INFO("111");
@@ -470,7 +465,7 @@ RVBasicBlock::InstIterator RVInstruction::insert_inst_after_self(RVInstruction* 
     //     // 如果迭代器无效，尝试在基本块末尾插入
     //     return parent_block->insert_inst(parent_block->get_insts().end(), new_inst);
     // }
-    
+
     // 使用基本块的insert_inst方法在下一个位置插入新指令
     return parent_block->insert_inst(std::next(inst_iterator), new_inst);
 }
@@ -481,89 +476,89 @@ RVBasicBlock::InstIterator RVInstruction::delete_self() {
     //     logger::INFO("delete_self: parent_block is null");
     //     return;
     // }
-    
+
     // // 安全检查：确保当前指令的迭代器有效
     // if (inst_iterator == RVBasicBlock::InstIterator()) {
     //     logger::INFO("delete_self: inst_iterator is invalid");
     //     return;
     // }
-    
+
     // // 安全检查：确保迭代器指向的指令确实是当前指令
     // if (inst_iterator != parent_block->get_insts().end() && *inst_iterator != this) {
     //     logger::INFO("delete_self: inst_iterator does not point to this instruction");
     //     return;
     // }
-    
+
     // 从父基本块中移除指令（remove_inst 会自动删除指令并清理相关状态）
     return parent_block->remove_inst(inst_iterator);
-    
+
     // 注意：remove_inst 方法已经会删除指令并清理相关状态，
     // 所以这里不需要再次调用 delete this
 }
 
-RVBasicBlock::InstIterator RVInstruction::replace_self(RVInstruction* new_inst) {
+RVBasicBlock::InstIterator RVInstruction::replace_self(RVInstruction *new_inst) {
     // // 安全检查：确保新指令不为空
     // if (!new_inst) {
     //     logger::INFO("replace_self: new_inst is null");
     //     return RVBasicBlock::InstIterator();
     // }
-    
+
     // // 安全检查：确保父基本块存在
     // if (!parent_block) {
     //     logger::INFO("replace_self: parent_block is null");
     //     return RVBasicBlock::InstIterator();
     // }
-    
+
     // // 安全检查：确保当前指令的迭代器有效
     // if (inst_iterator == RVBasicBlock::InstIterator()) {
     //     logger::INFO("replace_self: inst_iterator is invalid");
     //     return RVBasicBlock::InstIterator();
     // }
-    
+
     // // 安全检查：确保迭代器指向的指令确实是当前指令
     // if (inst_iterator != parent_block->get_insts().end() && *inst_iterator != this) {
     //     logger::INFO("replace_self: inst_iterator does not point to this instruction");
     //     return RVBasicBlock::InstIterator();
     // }
-    
+
     // 在当前指令位置插入新指令
     auto new_it = parent_block->insert_inst(inst_iterator, new_inst);
-    
+
     // 删除当前指令（这会自动清理相关状态）
     parent_block->remove_inst(inst_iterator);
-    
+
     return new_it;
 }
 
-RVReg* RVInstruction::get_memory_val() const {
+RVReg *RVInstruction::get_memory_val() const {
     if (!is_memory_ins() || operands.size() < 3) {
         return nullptr;
     }
-    
+
     // Load指令：val是目标寄存器(rd)，位于operands[0]
     // Store指令：val是源寄存器(rs2)，位于operands[1]
     size_t val_index = is_load_ins() ? 0 : 1;
-    return dynamic_cast<RVReg*>(operands[val_index]);
+    return dynamic_cast<RVReg *>(operands[val_index]);
 }
 
-RVReg* RVInstruction::get_memory_base() const {
+RVReg *RVInstruction::get_memory_base() const {
     if (!is_memory_ins() || operands.size() < 3) {
         return nullptr;
     }
-    
+
     // Load指令：base是基址寄存器(rs1)，位于operands[1]
     // Store指令：base是基址寄存器(rs1)，位于operands[0]
     size_t base_index = is_load_ins() ? 1 : 0;
-    return dynamic_cast<RVReg*>(operands[base_index]);
+    return dynamic_cast<RVReg *>(operands[base_index]);
 }
 
 RVInstruction::~RVInstruction() {
     // 清理迭代器引用
     clear_inst_iterator();
-    
+
     // 清理父基本块引用
     parent_block = nullptr;
-    
+
     this->delete_graph_uses();
     operands.clear();
 }

@@ -64,7 +64,7 @@ public:
     OptEngine() : assiatance_status(END, {nullptr, false}) {}
     void init();
     void compile(ir::Module *module);
-    void pre_launch(std::vector<OptGroup *> groups);
+    void pre_lauch(std::vector<OptGroup *> groups);
     void defer(std::vector<OptGroup *> groups);
     void cycle(std::vector<OptGroup *> groups);
     void set_cycle_times(int times);

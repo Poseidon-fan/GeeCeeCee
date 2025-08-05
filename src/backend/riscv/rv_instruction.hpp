@@ -123,12 +123,12 @@ public:
     const auto &get_operands() const { return operands; }
     virtual std::string to_string() const;  // 形如：add x3, x1, x2
 
-    RVReg* get_def() const;
-    std::vector<RVReg*> get_uses() const;
-    void add_call_used_reg(RVPhyReg* phy_reg) { operands.push_back(phy_reg); } // 只有 JAL 指令能用
+    RVReg *get_def() const;
+    std::vector<RVReg *> get_uses() const;
+    void add_call_used_reg(RVPhyReg *phy_reg) { operands.push_back(phy_reg); }  // 只有 JAL 指令能用
 
-    void replace_def(RVReg* new_def);
-    void replace_regs(RVReg* old_reg, RVReg* new_reg);
+    void replace_def(RVReg *new_def);
+    void replace_regs(RVReg *old_reg, RVReg *new_reg);
 
     // 图使用关系管理
     void delete_graph_uses();  // 取消对所有操作数的使用关系
@@ -138,15 +138,15 @@ public:
     void set_inst_iterator(RVBasicBlock::InstIterator it) { inst_iterator = it; }
     RVBasicBlock::InstIterator get_inst_iterator() const { return inst_iterator; }
     void clear_inst_iterator() { inst_iterator = RVBasicBlock::InstIterator(); }
-    
+
     // 获取指令所属的基本块
-    RVBasicBlock* get_parent_block() const;
-    void set_parent_block(RVBasicBlock* block) { parent_block = block; }
-    
-    RVBasicBlock::InstIterator insert_inst_before_self(RVInstruction* new_inst);
-    RVBasicBlock::InstIterator insert_inst_after_self(RVInstruction* new_inst);
+    RVBasicBlock *get_parent_block() const;
+    void set_parent_block(RVBasicBlock *block) { parent_block = block; }
+
+    RVBasicBlock::InstIterator insert_inst_before_self(RVInstruction *new_inst);
+    RVBasicBlock::InstIterator insert_inst_after_self(RVInstruction *new_inst);
     RVBasicBlock::InstIterator delete_self();
-    RVBasicBlock::InstIterator replace_self(RVInstruction* new_inst);
+    RVBasicBlock::InstIterator replace_self(RVInstruction *new_inst);
 
     // 判断该指令是否为 64 位整数操作
     bool is_64_ins() const {
@@ -226,15 +226,13 @@ public:
         }
     }
 
-    bool is_memory_ins() const {
-        return is_load_ins() || is_store_ins();
-    }
+    bool is_memory_ins() const { return is_load_ins() || is_store_ins(); }
 
     // 获取内存访问指令的val寄存器（load的目标寄存器或store的源寄存器）
-    RVReg* get_memory_val() const;
-    
+    RVReg *get_memory_val() const;
+
     // 获取内存访问指令的base寄存器（基址寄存器）
-    RVReg* get_memory_base() const;
+    RVReg *get_memory_base() const;
 
     // 判断该指令是否为移动指令
     bool is_move_ins() const {
@@ -334,9 +332,6 @@ public:
             case RVInstType::MULH:
             case RVInstType::SRLI:
             case RVInstType::REM:
-            case RVInstType::SH1ADD:
-            case RVInstType::SH2ADD:
-            case RVInstType::SH3ADD:
                 return true;
             default:
                 return false;
@@ -344,11 +339,12 @@ public:
     }
 
 protected:
-    RVInstruction(RVInstType t, std::vector<RVOperand*> ops) : type(t), operands(std::move(ops)), parent_block(nullptr) {}
+    RVInstruction(RVInstType t, std::vector<RVOperand *> ops)
+        : type(t), operands(std::move(ops)), parent_block(nullptr) {}
     RVInstType type;
-    std::vector<RVOperand*> operands;
+    std::vector<RVOperand *> operands;
     RVBasicBlock::InstIterator inst_iterator;  // 指向该指令在指令列表中的位置
-    RVBasicBlock* parent_block = nullptr; // 指向该指令所属的基本块
+    RVBasicBlock *parent_block = nullptr;      // 指向该指令所属的基本块
 };
 
 /* --- 带 create 的具体指令模板 --- */
@@ -356,15 +352,14 @@ template <RVInstType Ty, size_t N>
 class RVInstImpl final : public RVInstruction {
 public:
     template <typename... Ops>
-    static RVInstImpl* create(Ops&&... ops) {
+    static RVInstImpl *create(Ops &&...ops) {
         static_assert(sizeof...(Ops) == N, "operand number mismatch with riscv instruction spec");
         return new RVInstImpl(std::forward<Ops>(ops)...);
     }
 
 private:
-    template<typename... Ops>
-    explicit RVInstImpl(Ops&&... ops)
-        : RVInstruction(Ty, std::vector<RVOperand*>{std::forward<Ops>(ops)...}) {}
+    template <typename... Ops>
+    explicit RVInstImpl(Ops &&...ops) : RVInstruction(Ty, std::vector<RVOperand *>{std::forward<Ops>(ops)...}) {}
 };
 
 // R-type (3 operands: rd, rs1, rs2)
@@ -419,23 +414,23 @@ using RVMv = RVInstImpl<RVInstType::MV, 2>;          // mv rd, rs1 (伪指令: a
 using RVSext_w = RVInstImpl<RVInstType::SEXT_W, 2>;  // sext.w rd, rs1 (伪指令)
 
 // S-type (3 operands: rs2, offset(rs1))
-using RVSw = RVInstImpl<RVInstType::SW, 3>;    // sw rs2, offset(rs1)
-using RVSh = RVInstImpl<RVInstType::SH, 3>;    // sh rs2, offset(rs1)
-using RVSb = RVInstImpl<RVInstType::SB, 3>;    // sb rs2, offset(rs1)
-using RVSd = RVInstImpl<RVInstType::SD, 3>;    // sd rs2, offset(rs1)
-using RVFsw = RVInstImpl<RVInstType::FSW, 3>;  // fsw fs2, offset(rs1)
-using RVFsd = RVInstImpl<RVInstType::FSD, 3>;  // fsd fs2, offset(rs1)
+using RVSw = RVInstImpl<RVInstType::SW, 3>;          // sw rs2, offset(rs1)
+using RVSh = RVInstImpl<RVInstType::SH, 3>;          // sh rs2, offset(rs1)
+using RVSb = RVInstImpl<RVInstType::SB, 3>;          // sb rs2, offset(rs1)
+using RVSd = RVInstImpl<RVInstType::SD, 3>;          // sd rs2, offset(rs1)
+using RVFsw = RVInstImpl<RVInstType::FSW, 3>;        // fsw fs2, offset(rs1)
+using RVFsd = RVInstImpl<RVInstType::FSD, 3>;        // fsd fs2, offset(rs1)
 using RVSh1add = RVInstImpl<RVInstType::SH1ADD, 3>;  // sh1add rd, rs1, rs2
 using RVSh2add = RVInstImpl<RVInstType::SH2ADD, 3>;  // sh2add rd, rs1, rs2
 using RVSh3add = RVInstImpl<RVInstType::SH3ADD, 3>;  // sh3add rd, rs1, rs2
 
 // B-type (3 operands: rs1, rs2, offset)
-using RVBeq = RVInstImpl<RVInstType::BEQ, 3>;    // beq rs1, rs2, offset
-using RVBne = RVInstImpl<RVInstType::BNE, 3>;    // bne rs1, rs2, offset
-using RVBlt = RVInstImpl<RVInstType::BLT, 3>;    // blt rs1, rs2, offset
-using RVBge = RVInstImpl<RVInstType::BGE, 3>;    // bge rs1, rs2, offset
-using RVBgt = RVInstImpl<RVInstType::BGT, 3>;    // bgt rs1, rs2, offset
-using RVBle = RVInstImpl<RVInstType::BLE, 3>;    // ble rs1, rs2, offset
+using RVBeq = RVInstImpl<RVInstType::BEQ, 3>;  // beq rs1, rs2, offset
+using RVBne = RVInstImpl<RVInstType::BNE, 3>;  // bne rs1, rs2, offset
+using RVBlt = RVInstImpl<RVInstType::BLT, 3>;  // blt rs1, rs2, offset
+using RVBge = RVInstImpl<RVInstType::BGE, 3>;  // bge rs1, rs2, offset
+using RVBgt = RVInstImpl<RVInstType::BGT, 3>;  // bgt rs1, rs2, offset
+using RVBle = RVInstImpl<RVInstType::BLE, 3>;  // ble rs1, rs2, offset
 
 // U-type (2 operands: rd, imm)
 using RVLui = RVInstImpl<RVInstType::LUI, 2>;      // lui rd, imm
@@ -443,11 +438,11 @@ using RVAuipc = RVInstImpl<RVInstType::AUIPC, 2>;  // auipc rd, imm
 
 // J-type (varied operands)
 using RVCall = RVInstImpl<RVInstType::CALL, 2>;  // jal rd, offset (call label)
-using RVJ = RVInstImpl<RVInstType::J, 1>;      // j offset (伪指令: jal x0, offset)
-using RVJr = RVInstImpl<RVInstType::JR, 1>;    // jr rs1 (伪指令: jalr x0, rs1, 0)
-using RVRet = RVInstImpl<RVInstType::RET, 0>;  // ret (伪指令: jalr x0, ra, 0)
-using RVLla = RVInstImpl<RVInstType::LLA, 2>;  // lla rd, symbol (伪指令: 加载标签地址)
-using RVLa = RVInstImpl<RVInstType::LA, 2>;  // la rd, symbol (伪指令: 加载标签地址)
+using RVJ = RVInstImpl<RVInstType::J, 1>;        // j offset (伪指令: jal x0, offset)
+using RVJr = RVInstImpl<RVInstType::JR, 1>;      // jr rs1 (伪指令: jalr x0, rs1, 0)
+using RVRet = RVInstImpl<RVInstType::RET, 0>;    // ret (伪指令: jalr x0, ra, 0)
+using RVLla = RVInstImpl<RVInstType::LLA, 2>;    // lla rd, symbol (伪指令: 加载标签地址)
+using RVLa = RVInstImpl<RVInstType::LA, 2>;      // la rd, symbol (伪指令: 加载标签地址)
 
 // Floating-point instructions
 using RVFadd = RVInstImpl<RVInstType::FADD, 3>;          // fadd.s fd, fs1, fs2

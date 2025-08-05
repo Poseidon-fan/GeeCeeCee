@@ -200,7 +200,7 @@ void rename(const std::shared_ptr<ir::BasicBlock> &root,
 
     // remove
     for (const auto &instruction : instruction_to_remove) {
-        util::remove_instruction_safe(instruction);
+        util::remove_instruction(instruction);
     }
 
     // dfs
