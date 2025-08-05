@@ -12,7 +12,7 @@
 #include "util.hpp"
 
 namespace opt::pass {
-constexpr const int MAX_UNROLL_SIZE = 500;
+constexpr const int MAX_UNROLL_SIZE = 300;
 static bool modified = false;
 
 static void try_unroll(std::shared_ptr<ir::opt_support::LoopInfo> loop);

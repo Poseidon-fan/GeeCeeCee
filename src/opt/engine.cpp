@@ -323,7 +323,6 @@ void OptEngine::init() {
         LocalizeGlobalScalar,
         BuildSSA,
         DCE,
-        ADCE,
         GCMGVN,
         EliminateTailRecursion,
         InlineFunc,

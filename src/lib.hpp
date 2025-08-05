@@ -52,7 +52,7 @@ inline int run(const Config &config) {
     }
 
     opt::opt_engine.init();
-    opt::opt_engine.set_cycle_times(5);  // TODO(Xingkun) make this configurable
+    opt::opt_engine.set_cycle_times(3);  // TODO(Xingkun) make this configurable
     opt::opt_engine.compile(module);
 
     if (config.llvm_ir) {
@@ -62,7 +62,6 @@ inline int run(const Config &config) {
 
     opt::pass::RemovePhi().run(module);
     opt::pass::ControlFlowGraphAnalyzation().run(module);
-    opt::pass::DominanceAnalyzation().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.llvm_ir_after_remove_phi_path());

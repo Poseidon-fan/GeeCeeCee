@@ -144,22 +144,48 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     real_entry_bb->add_inst(RVJ::create(RVLabel::create(bb_to_label[ir_entry_bb.get()])));
 
     // 翻译所有基本块
-    dfs(ir_entry_bb, {}, bb_to_rvbb);
-}
+    for (auto &ir_bb : ir_func->get_basic_blocks()) {
+        auto *rv_bb = bb_to_rvbb[ir_bb.get()];
+        translate_basic_block(ir_bb, rv_bb);
+    }
 
-void RVTranslator::dfs(std::shared_ptr<ir::BasicBlock> root,
-                       std::unordered_set<std::shared_ptr<ir::BasicBlock>> visited,
-                       std::unordered_map<ir::BasicBlock *, RVBasicBlock::Ptr> bb_to_rvbb) {
-    if (visited.find(root) != visited.end()) {
-        return;
-    }
-    visited.insert(root);
-    auto *rv_bb = bb_to_rvbb[root.get()];
-    translate_basic_block(root, rv_bb);
-    for (auto &weak_immediate_dominated : root->opt_info.immediate_dominated) {
-        auto immediate_dominated = weak_immediate_dominated.lock();
-        dfs(immediate_dominated, visited, bb_to_rvbb);
-    }
+    // --- 插入 sext.w 符号扩展指令 ---
+    // for (auto &ir_bb : ir_func->get_basic_blocks()) {
+    //     auto rv_bb = bb_to_rvbb[ir_bb.get()];
+    //     auto &insts = rv_bb->get_insts();
+    //     // 注意：遍历时不能直接插入，需先收集要插入的位置
+    //     std::vector<std::pair<size_t, RVVirReg*>> sext_insert_points;
+    //     for (size_t i = 0; i < insts.size(); ++i) {
+    //         auto *ins = insts[i];
+    //         if (ins->get_type() != RVInstType::LW) continue;
+    //         auto *def_reg = ins->get_def();
+    //         if (!def_reg) continue;
+    //         // 只处理虚拟寄存器
+    //         auto *vreg = dynamic_cast<RVVirReg*>(def_reg);
+    //         if (!vreg) continue;
+    //         bool need_sext = false;
+    //         for (auto *user : def_reg->get_graph_uses()) {
+    //             // 只考虑 RVInstruction 类型
+    //             if (!user) continue;
+    //             if ((user->is64Ins() || user->isBranchIns())
+    //                 && user->get_def() && user->get_def() != def_reg) {
+    //                 need_sext = true;
+    //                 break;
+    //             }
+    //         }
+    //         if (need_sext) {
+    //             sext_insert_points.emplace_back(i, vreg);
+    //         }
+    //     }
+    //     // 倒序插入，避免下标混乱
+    //     for (auto it = sext_insert_points.rbegin(); it != sext_insert_points.rend(); ++it) {
+    //         size_t idx = it->first;
+    //         RVVirReg* reg = it->second;
+    //         auto *sext = RVSext_w::create(reg, reg);
+    //         insts.insert(insts.begin() + idx + 1, sext);
+    //         reg->add_graph_use(sext);
+    //     }
+    // }
 }
 
 void RVTranslator::translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVBasicBlock::Ptr rv_bb) {
