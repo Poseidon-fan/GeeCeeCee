@@ -6,7 +6,6 @@
 #include <memory>
 #include <string>
 #include <string_view>
-#include <unordered_set>
 #include <vector>
 template <typename... Args>
 struct overloaded : Args... {  // NOLINT
@@ -51,17 +50,6 @@ std::vector<std::shared_ptr<T>> to_shared_vector(const std::vector<std::weak_ptr
 template <typename Container, typename T>
 bool contains(const Container &container, const T &value) {
     return std::find(container.begin(), container.end(), value) != container.end();
-}
-
-template <typename T>
-std::unordered_set<T> set_difference(const std::unordered_set<T> &a, const std::unordered_set<T> &b) {
-    std::unordered_set<T> result;
-    for (const T &val : a) {
-        if (b.find(val) == b.end()) {
-            result.insert(val);
-        }
-    }
-    return result;
 }
 
 // generate ir name

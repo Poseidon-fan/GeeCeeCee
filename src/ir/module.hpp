@@ -15,10 +15,6 @@ public:
     void add_function(const std::shared_ptr<Function> &func) { functions.push_back(func); }
     std::vector<std::shared_ptr<Function>> &get_functions_ref() { return functions; }
     std::vector<std::shared_ptr<Function>> get_functions() { return functions; }
-    std::shared_ptr<Function> get_main() {
-        return *std::find_if(
-            functions.begin(), functions.end(), [](const std::shared_ptr<Function> &func) { return func->is_main(); });
-    }
     std::vector<std::shared_ptr<Function>> get_all_functions() const {
         std::vector<std::shared_ptr<Function>> all_funcs = functions;
         for (const auto &func : Function::get_lib_funcs()) {

@@ -161,7 +161,6 @@ void OptEngine::init() {
     USE_PASS(PointerBaseAnalyzation);
     USE_PASS(CommonSubexpressionElimination);
     USE_PASS(LocalValueNumbering);
-    USE_PASS(AggressiveDeadCodeElimination);
 
     // define groups rules
     // clang-format off
@@ -256,10 +255,6 @@ void OptEngine::init() {
         ->execute({{DeadCodeElimination, true}})
         ->require({SIDE_EFFECT});
 
-    DEFINE_GROUP(ADCE)
-        ->execute({{AnalyzeFunc, false}, {AggressiveDeadCodeElimination, true}})
-        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC});
-
     DEFINE_GROUP(CSE)
         ->require({CFG, CALL_GRAPH})
         // ->disable({SIDE_EFFECT})
@@ -285,9 +280,9 @@ void OptEngine::init() {
         ->expose({InlineFunc});
 
     DEFINE_GROUP(LVN)
-        ->execute({{PointerBaseAnalyzation, false},{LocalValueNumbering, false}})
-        ->require({DOM})
-        ->expose({SCCP});
+    ->execute({{PointerBaseAnalyzation, false},{LocalValueNumbering, false}})
+    ->require({DOM})
+    ->expose({SCCP});
 
     DEFINE_GROUP(GCMGVN)
         ->execute({{PureFunctionAnalysis, false},{AnalyzeFunc, false},{GlobalCodeMotion, false}, {GlobalValueNumbering, false}, {LVN, false}})
@@ -329,7 +324,6 @@ void OptEngine::init() {
     defer({});
     cycle({
         DCE,
-        // ADCE,
         RemovePhi,
         FoldConstant,
         SCCP,
