@@ -65,7 +65,6 @@ static bool is_branch_chain_block(std::shared_ptr<ir::BasicBlock> block, std::sh
     // Check if we have enough operands for a conditional branch
     auto &operands = br->get_operands_ref();
     if (operands.size() < 3) {
-        std::cout << "Branch instruction has insufficient operands: " << operands.size() << std::endl;
         return false;
     }
 
@@ -143,7 +142,6 @@ static void collect_branch_chain(std::shared_ptr<ir::BasicBlock> start_block, Br
 
         // Skip blocks with phi nodes to avoid breaking data flow
         if (has_phi_nodes(current)) {
-            std::cout << "Skipping block with phi nodes: " << current->get_name() << std::endl;
             break;
         }
 
@@ -208,12 +206,6 @@ static void collect(ir::Module *module) {
                             info.chain_blocks.insert(info.chain_blocks.begin(), info.entry_block);
                         }
 
-                        std::cout << "Found branch chain with " << info.chain_blocks.size() << " blocks:" << std::endl;
-                        for (const auto &block : info.chain_blocks) {
-                            std::cout << "  - " << block->get_name() << std::endl;
-                        }
-                        std::cout << "Exit block: " << (info.exit_block ? info.exit_block->get_name() : "null")
-                                  << std::endl;
                         worklist.push_back(std::move(info));
                         return;  // Found one chain per function
                     }
@@ -316,9 +308,6 @@ static void rewrite_chain(const BranchChainInfo &info) {
             }
         }
     }
-
-    std::cout << "Redirecting " << external_preds.size() << " external predecessors to new min_check block"
-              << std::endl;
 
     // Redirect all external predecessors to point to min_check_bb instead of entry_bb
     for (auto &pred : external_preds) {
