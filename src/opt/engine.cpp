@@ -329,7 +329,7 @@ void OptEngine::init() {
     defer({});
     cycle({
         DCE,
-        ADCE,
+        // ADCE,
         RemovePhi,
         FoldConstant,
         SCCP,
