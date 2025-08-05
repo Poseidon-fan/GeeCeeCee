@@ -14,6 +14,11 @@ namespace backend::riscv {
 PeepHole::PeepHole(RVModule *module) : riscv_module(module), current_function(nullptr) {}
 
 void PeepHole::after_ra_run() {
+    for (auto &[func_name, function] : riscv_module->get_functions()) {
+        if (function->is_external()) continue;
+        // 只是为了删除函数头部的多余指令
+        mv_sd_optimize(function->get_blocks().front());
+    }
     bool is_finished = false;
     while (!is_finished) {
         is_finished = peephole();
@@ -26,39 +31,6 @@ void PeepHole::before_ra_run() {
     delete_useless_def();
     delete_useless_label();
     branch_optimize();
-
-    // for (const auto& [name, function] : riscv_module->get_functions()) {
-    //     // 跳过外部函数（blocks为空的函数）
-    //     if (function->is_external()) continue;
-    //     current_function = function;
-    //
-    //     // 对每个基本块执行优化
-    //     for (auto* block : function->get_blocks()) {
-    //         // useless_ls_remove(block);
-    //         // li_0_to_mv_zero(block);
-    //         // pre_ra_const_value_reuse(block);
-    //         // pre_ra_const_imm_cal_reuse(block);
-    //         // pre_ra_const_pointer_reuse(block);
-    //         add_zero_to_mv(block);
-    //         // addi_ls_to_ls_offset(block);
-    //         one_to_zero_beq(block);
-    //         // seqz_branch_reverse(block);
-    //     }
-    // }
-    //
-    // // 第二轮：对每个函数的基本块执行额外的优化
-    // for (const auto& [name, function] : riscv_module->get_functions()) {
-    //     // 跳过外部函数
-    //     if (function->is_external()) continue;
-    //     current_function = function;
-    //
-    //     for (auto* block : function->get_blocks()) {
-    //         // icmp_branch_to_branch(block);
-    //         sra_sll_to_and(block);
-    //         // lsw_to_lsd(block);
-    //         li_to_lui(block);
-    //     }
-    // }
 }
 
 bool PeepHole::peephole() {
@@ -77,7 +49,6 @@ bool PeepHole::peephole() {
 
         // 正序遍历blocks
         for (auto *block : function->get_blocks()) {
-            mv_sd_optimize(block);
             auto &instructions = block->get_insts();
 
             for (auto inst_iter = instructions.begin(); inst_iter != instructions.end();) {
@@ -1350,7 +1321,6 @@ bool PeepHole::ok2_move(RVBasicBlock::InstIterator cmp_iter,
 }
 
 bool PeepHole::mv_sd_optimize(backend::riscv::RVBasicBlock *block) {
-    // logger::INFO("mv_sd_optimize: ", block->get_name());
     bool is_finished = true;
     // 遍历基本块中的所有指令
     auto &instructions = block->get_insts();
