@@ -66,19 +66,71 @@ static bool move_on_loop(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
     }
 
     for (const auto &store : stores) {
+        // Skip if store address is computed inside the loop
         if (auto i = std::dynamic_pointer_cast<ir::Instruction>(store->addr());
             i && all_blocks.count(i->get_parent_block().lock()))
             continue;
-        if (loop->defined(store->val())) return false;
-        bool no_conflict = !may_conflict(store->addr(), used_pointers);
+
+        // Skip if stored value is computed inside the loop
+        if (loop->defined(store->val())) continue;
+
+        // For stores with loop-invariant addresses and values, check if they can be safely hoisted
+        bool can_hoist = true;
+
+        // Check if this store conflicts with other stores to different addresses
         for (const auto &other : stores) {
             if (store == other) continue;
+
+            // If two stores write to provably distinct addresses, they don't conflict
             if (alias_info->is_distinct(store->addr(), other->addr())) {
-                no_conflict = false;
+                continue;
+            }
+
+            // If we can't prove they're distinct, be conservative and don't hoist
+            can_hoist = false;
+            break;
+        }
+
+        // Even if there are potential address conflicts, we can still hoist if:
+        // 1. The store writes to a loop-invariant location
+        // 2. The stored value is loop-invariant
+        // 3. No loads in the loop read from potentially conflicting addresses before this store
+        if (!can_hoist) {
+            // Try a more aggressive approach for constant array stores
+            bool all_stores_to_distinct_constants = true;
+            for (const auto &other : stores) {
+                if (store == other) continue;
+
+                // Check if both addresses are GEP instructions with constant indices
+                auto store_gep = std::dynamic_pointer_cast<ir::Getelementptr>(store->addr());
+                auto other_gep = std::dynamic_pointer_cast<ir::Getelementptr>(other->addr());
+
+                if (store_gep && other_gep) {
+                    // Check if they access the same base array
+                    if (store_gep->get_operands_ref()[0] == other_gep->get_operands_ref()[0]) {
+                        // Check if indices are different constants
+                        auto store_idx =
+                            std::dynamic_pointer_cast<ir::ConstantInt>(store_gep->get_operands_ref().back());
+                        auto other_idx =
+                            std::dynamic_pointer_cast<ir::ConstantInt>(other_gep->get_operands_ref().back());
+
+                        if (store_idx && other_idx && store_idx->get_val() != other_idx->get_val()) {
+                            // Different constant indices, no conflict
+                            continue;
+                        }
+                    }
+                }
+
+                all_stores_to_distinct_constants = false;
                 break;
             }
+
+            can_hoist = all_stores_to_distinct_constants;
         }
-        if (no_conflict) before.insert(store);
+
+        if (can_hoist) {
+            before.insert(store);
+        }
     }
 
     for (const auto &load : loads) {

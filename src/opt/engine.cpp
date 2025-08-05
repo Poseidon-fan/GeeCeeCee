@@ -162,6 +162,7 @@ void OptEngine::init() {
     USE_PASS(CommonSubexpressionElimination);
     USE_PASS(LocalValueNumbering);
     USE_PASS(AggressiveDeadCodeElimination);
+    USE_PASS(BranchChainOptimization);
 
     // define groups rules
     // clang-format off
@@ -273,6 +274,11 @@ void OptEngine::init() {
     DEFINE_GROUP(FoldConstant)
         ->execute({{ConstFold, false}, {ConstArrayFold, false}});
 
+    DEFINE_GROUP(BranchChainOptimizationGrp)
+        ->execute({{BranchChainOptimization, false}, {BlockMerge, false}})
+        ->require({CFG})
+        ->disable({CFG, DOM});
+
     DEFINE_GROUP(InlineFunc)
         ->execute({{FunctionInlining, false}})
         ->require({CALL_GRAPH})
@@ -332,6 +338,7 @@ void OptEngine::init() {
         ADCE,
         RemovePhi,
         FoldConstant,
+        // BranchChainOptimizationGrp,
         SCCP,
         MergeBlock,
         GCMGVN,
