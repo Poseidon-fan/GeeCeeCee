@@ -1117,14 +1117,14 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
         if (offset < 2048 && offset >= -2048) {
             if (content_ty->is_float_ty()) {
                 if (is_8byte) {
-                    // assert(false);
+                    assert(false);
                     bb->add_inst(RVFsd::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
                 } else {
                     bb->add_inst(RVFsw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
                 }
             } else {
                 if (is_8byte) {
-                    // assert(offset % 8 == 0);
+                    assert(offset % 8 == 0);
                     bb->add_inst(RVSd::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
                 } else {
                     bb->add_inst(RVSw::create(reg_info::get_sp(), value_op, RVImmediate::create(offset)));
@@ -1137,14 +1137,14 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
             bb->add_inst(RVAdd::create(assist_reg1, reg_info::get_sp(), assist_reg));
             if (content_ty->is_float_ty()) {
                 if (is_8byte) {
-                    // assert(false);
+                    assert(false);
                     bb->add_inst(RVFsd::create(assist_reg1, value_op, RVImmediate::create(0)));
                 } else {
                     bb->add_inst(RVFsw::create(assist_reg1, value_op, RVImmediate::create(0)));
                 }
             } else {
                 if (is_8byte) {
-                    // assert(offset % 8 == 0);
+                    assert(offset % 8 == 0);
                     bb->add_inst(RVSd::create(assist_reg1, value_op, RVImmediate::create(0)));
                 } else {
                     bb->add_inst(RVSw::create(assist_reg1, value_op, RVImmediate::create(0)));
@@ -1158,7 +1158,7 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
         auto *assist_reg = get_operand(bb, ptr);
         if (content_ty->is_float_ty()) {
             if (is_8byte) {
-                // assert(false);
+                assert(false);
                 bb->add_inst(RVFsd::create(assist_reg, value_op, RVImmediate::create(0)));
             } else {
                 bb->add_inst(RVFsw::create(assist_reg, value_op, RVImmediate::create(0)));
@@ -1334,11 +1334,7 @@ RVOperand *RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
         int offset = -current_function->get_alloca_inst_offset(alloca.get());
         RVVirReg *res_reg = allocate_register();
         if (offset >= -2048 && offset < 2048) {
-            if (offset == 0) {
-                bb->add_inst(RVMv::create(res_reg, reg_info::get_sp()));
-            } else {
-                bb->add_inst(RVAddi::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
-            }
+            bb->add_inst(RVAddi::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
         } else {
             auto *tmp_reg = allocate_register();
             bb->add_inst(RVLi::create(tmp_reg, RVImmediate::create(offset)));
@@ -2262,24 +2258,13 @@ void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicB
     // a0: 起始地址
     bb->add_inst(RVMv::create(reg_info::get_arg_reg(0), base));
     // a1: 值
-    // auto *tmp_reg1 = allocate_register();
-    // if (val == 0) {
-    //     bb->add_inst(RVMv::create(tmp_reg1, reg_info::get_zero()));
-    // } else {
-    //     bb->add_inst(RVLi::create(tmp_reg1, RVImmediate::create(val)));
-    //     bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), tmp_reg1));
-    // }
-    if (val == 0) {
-        bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), reg_info::get_zero()));
-    } else {
-        bb->add_inst(RVLi::create(reg_info::get_arg_reg(1), RVImmediate::create(val)));
-    }
-
+    auto *tmp_reg1 = allocate_register();
+    bb->add_inst(RVLi::create(tmp_reg1, RVImmediate::create(val)));
+    bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), tmp_reg1));
     // a2: 长度
-    // auto *tmp_reg2 = allocate_register();
-    // bb->add_inst(RVLi::create(tmp_reg2, RVImmediate::create(size)));
-    // bb->add_inst(RVMv::create(reg_info::get_arg_reg(2), tmp_reg2));
-    bb->add_inst(RVLi::create(reg_info::get_arg_reg(2), RVImmediate::create(size)));
+    auto *tmp_reg2 = allocate_register();
+    bb->add_inst(RVLi::create(tmp_reg2, RVImmediate::create(size)));
+    bb->add_inst(RVMv::create(reg_info::get_arg_reg(2), tmp_reg2));
 
     // 使用RVStackFixer动态适配当前函数的栈帧
     auto *reg_up = reg_info::get_cpu_reg(9);  // x9

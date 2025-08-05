@@ -301,9 +301,6 @@ RVReg *RVInstruction::get_def() const {
         case RVInstType::FMV_S:
         case RVInstType::FCVT_S_W:
         case RVInstType::FCVT_W_S:
-        case RVInstType::SH1ADD:
-        case RVInstType::SH2ADD:
-        case RVInstType::SH3ADD:
             if (!operands.empty() && operands[0]) {
                 if (auto *rv_reg = dynamic_cast<RVReg *>(operands[0])) {
                     return rv_reg;

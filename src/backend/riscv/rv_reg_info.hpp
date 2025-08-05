@@ -39,14 +39,6 @@ std::vector<RVPhyReg *> get_all_fpu_regs();
 // 新增：释放所有静态分配的寄存器
 void free_all_regs();
 
-// 新增：获取函数调用可能更改的物理寄存器集合
-std::vector<RVPhyReg*> get_caller_saved_cpu_regs();
-std::vector<RVPhyReg*> get_caller_saved_fpu_regs();
-std::vector<RVPhyReg*> get_all_caller_saved_regs();
-
-// 新增：判断寄存器是否属于被调用者保存的寄存器
-bool is_callee_saved_reg(RVReg* reg);
-
 }  // namespace backend::riscv::reg_info
 
 #endif  // GEECEECEE_RV_REG_INFO_HPP
