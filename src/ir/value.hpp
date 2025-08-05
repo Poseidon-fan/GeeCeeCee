@@ -74,6 +74,7 @@ class User : public Value {
 public:
     void add_operand(std::shared_ptr<Value> operand) { operands.push_back(operand); }
     std::vector<std::shared_ptr<Value>> &get_operands_ref() { return operands; }
+    std::vector<std::shared_ptr<Value>> get_operands() { return operands; }
 
 public:
     explicit User(const std::shared_ptr<Type> &type, std::string name = "") : Value(type, std::move(name)) {}
