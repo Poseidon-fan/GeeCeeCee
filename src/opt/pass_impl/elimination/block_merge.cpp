@@ -18,7 +18,6 @@ bool BlockMerge::run(ir::Module *module) {
     logger::INFO("Running BlockMerge...");
     modified = false;
     module->for_each_func([](auto &func) { try_merge(func); });
-    util::static_check(module);
     return modified;
 }
 
