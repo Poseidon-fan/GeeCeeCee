@@ -24,6 +24,10 @@ private:
 
     RVModule *run();
     void translate_function(std::shared_ptr<ir::Function> ir_func);
+    void dfs(std::shared_ptr<ir::BasicBlock> root,
+             std::unordered_set<std::shared_ptr<ir::BasicBlock>> visited,
+             std::unordered_map<ir::BasicBlock *, RVBasicBlock::Ptr> bb_to_rvbb);
+    void bfs(std::shared_ptr<ir::BasicBlock> root, std::unordered_map<ir::BasicBlock *, RVBasicBlock::Ptr> bb_to_rvbb);
     void translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVBasicBlock::Ptr rv_bb);
     void translate_instruction(std::shared_ptr<ir::Instruction> ir_inst, RVBasicBlock::Ptr rv_bb);
 

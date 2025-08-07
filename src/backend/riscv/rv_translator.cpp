@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <map>
+#include <queue>
 
 #include "../../config.hpp"
 #include "../../ir/instruction.hpp"
@@ -120,72 +121,79 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
         }
     }
 
-    // 新建真正的entry block，插入到所有block的前面
-    std::string entry_block_name = func_name + "_entry";
-    auto *real_entry_bb = current_function->new_block(entry_block_name);
-    // 将entry block插入到blocks的最前面
-    auto &blocks = const_cast<std::list<RVBasicBlock *> &>(current_function->get_blocks());
-    blocks.pop_back();  // new_block默认push_back，这里移除末尾的entry block
-    blocks.push_front(real_entry_bb);
-
-    // 更新前驱后继关系：新entry block -> 原IR entry block 及其所有后继
+    // // 新建真正的entry block，插入到所有block的前面
+    // std::string entry_block_name = func_name + "_entry";
+    // auto *real_entry_bb = current_function->new_block(entry_block_name);
+    // // 将entry block插入到blocks的最前面
+    // auto &blocks = const_cast<std::list<RVBasicBlock *> &>(current_function->get_blocks());
+    // blocks.pop_back();  // new_block默认push_back，这里移除末尾的entry block
+    // blocks.push_front(real_entry_bb);
+    //
+    // // 更新前驱后继关系：新entry block -> 原IR entry block 及其所有后继
     auto ir_entry_bb = ir_func->get_basic_blocks().front();
     auto rv_entry_bb = bb_to_rvbb[ir_entry_bb.get()];
-    // 新entry block的后继包括rv_entry_bb及其所有后继
-    real_entry_bb->add_succ(rv_entry_bb);
-    for (auto succ : rv_entry_bb->get_succs()) {
-        real_entry_bb->add_succ(succ);
-        succ->add_pred(real_entry_bb);
-    }
-    rv_entry_bb->add_pred(real_entry_bb);
+    // // 新entry block的后继包括rv_entry_bb及其所有后继
+    // real_entry_bb->add_succ(rv_entry_bb);
+    // for (auto succ : rv_entry_bb->get_succs()) {
+    //     real_entry_bb->add_succ(succ);
+    //     succ->add_pred(real_entry_bb);
+    // }
+    // rv_entry_bb->add_pred(real_entry_bb);
 
     // 处理函数参数
-    current_function->translate_args(ir_func->get_arguments_ref(), value_to_operand, real_entry_bb);
-    real_entry_bb->add_inst(RVJ::create(RVLabel::create(bb_to_label[ir_entry_bb.get()])));
+    current_function->translate_args(ir_func->get_arguments_ref(), value_to_operand, rv_entry_bb);
+    // real_entry_bb->add_inst(RVJ::create(RVLabel::create(bb_to_label[ir_entry_bb.get()])));
 
     // 翻译所有基本块
-    for (auto &ir_bb : ir_func->get_basic_blocks()) {
-        auto *rv_bb = bb_to_rvbb[ir_bb.get()];
-        translate_basic_block(ir_bb, rv_bb);
-    }
-
-    // --- 插入 sext.w 符号扩展指令 ---
     // for (auto &ir_bb : ir_func->get_basic_blocks()) {
-    //     auto rv_bb = bb_to_rvbb[ir_bb.get()];
-    //     auto &insts = rv_bb->get_insts();
-    //     // 注意：遍历时不能直接插入，需先收集要插入的位置
-    //     std::vector<std::pair<size_t, RVVirReg*>> sext_insert_points;
-    //     for (size_t i = 0; i < insts.size(); ++i) {
-    //         auto *ins = insts[i];
-    //         if (ins->get_type() != RVInstType::LW) continue;
-    //         auto *def_reg = ins->get_def();
-    //         if (!def_reg) continue;
-    //         // 只处理虚拟寄存器
-    //         auto *vreg = dynamic_cast<RVVirReg*>(def_reg);
-    //         if (!vreg) continue;
-    //         bool need_sext = false;
-    //         for (auto *user : def_reg->get_graph_uses()) {
-    //             // 只考虑 RVInstruction 类型
-    //             if (!user) continue;
-    //             if ((user->is64Ins() || user->isBranchIns())
-    //                 && user->get_def() && user->get_def() != def_reg) {
-    //                 need_sext = true;
-    //                 break;
-    //             }
-    //         }
-    //         if (need_sext) {
-    //             sext_insert_points.emplace_back(i, vreg);
-    //         }
-    //     }
-    //     // 倒序插入，避免下标混乱
-    //     for (auto it = sext_insert_points.rbegin(); it != sext_insert_points.rend(); ++it) {
-    //         size_t idx = it->first;
-    //         RVVirReg* reg = it->second;
-    //         auto *sext = RVSext_w::create(reg, reg);
-    //         insts.insert(insts.begin() + idx + 1, sext);
-    //         reg->add_graph_use(sext);
-    //     }
+    //     auto *rv_bb = bb_to_rvbb[ir_bb.get()];
+    //     translate_basic_block(ir_bb, rv_bb);
     // }
+    bfs(ir_entry_bb, bb_to_rvbb);
+}
+
+void RVTranslator::dfs(std::shared_ptr<ir::BasicBlock> root,
+                       std::unordered_set<std::shared_ptr<ir::BasicBlock>> visited,
+                       std::unordered_map<ir::BasicBlock *, RVBasicBlock::Ptr> bb_to_rvbb) {
+    if (visited.find(root) != visited.end()) {
+        return;
+    }
+    visited.insert(root);
+    auto *rv_bb = bb_to_rvbb[root.get()];
+    translate_basic_block(root, rv_bb);
+    for (auto &weak_immediate_dominated : root->opt_info.immediate_dominated) {
+        auto immediate_dominated = weak_immediate_dominated.lock();
+        dfs(immediate_dominated, visited, bb_to_rvbb);
+    }
+}
+
+void RVTranslator::bfs(std::shared_ptr<ir::BasicBlock> root,
+                       std::unordered_map<ir::BasicBlock *, RVBasicBlock::Ptr> bb_to_rvbb) {
+    std::queue<std::shared_ptr<ir::BasicBlock>> queue;
+    std::unordered_set<std::shared_ptr<ir::BasicBlock>> visited;
+
+    // 将根节点加入队列
+    queue.push(root);
+    visited.insert(root);
+
+    while (!queue.empty()) {
+        auto current = queue.front();
+        queue.pop();
+
+        // 翻译当前基本块
+        auto *rv_bb = bb_to_rvbb[current.get()];
+        translate_basic_block(current, rv_bb);
+
+        // 将所有直接支配的基本块加入队列
+        for (auto &weak_immediate_dominated : current->opt_info.immediate_dominated) {
+            auto immediate_dominated = weak_immediate_dominated.lock();
+            // logger::INFO(current->get_name(), " ",immediate_dominated->get_name());
+            if (immediate_dominated && visited.find(immediate_dominated) == visited.end()) {
+                queue.push(immediate_dominated);
+                visited.insert(immediate_dominated);
+            }
+        }
+    }
 }
 
 void RVTranslator::translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, RVBasicBlock::Ptr rv_bb) {
@@ -2342,15 +2350,6 @@ void RVTranslator::translate_lib_functions() {
         current_function->set_return_vir_reg(allocate_register());
         current_function->translate_args(func->get_arguments_ref(), value_to_operand, nullptr);
     }
-}
-
-// 获取指针指向的内容类型（非指针直接返回自身）
-static std::shared_ptr<ir::Type> get_pointed_content_type(const std::shared_ptr<ir::Value> &ptr) {
-    auto ty = ptr->get_type();
-    if (ty && ty->is_pointer_ty()) {
-        return std::dynamic_pointer_cast<ir::PointerType>(ty)->get_reference_type();
-    }
-    return ty;
 }
 
 }  // namespace backend::riscv

@@ -25,7 +25,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
             useless_ls_remove(block);
             // li_0_to_mv_zero(block);
             pre_ra_const_value_reuse(block);
-            pre_ra_const_imm_cal_reuse(block);
+            // pre_ra_const_imm_cal_reuse(block);
             // pre_ra_const_pointer_reuse(block);
             add_zero_to_mv(block);
             // addi_ls_to_ls_offset(block);
