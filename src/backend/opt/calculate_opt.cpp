@@ -24,7 +24,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
         for (auto *block : function->get_blocks()) {
             useless_ls_remove(block);
             // li_0_to_mv_zero(block);
-            // pre_ra_const_value_reuse(block);
+            pre_ra_const_value_reuse(block);
             // pre_ra_const_imm_cal_reuse(block);
             // pre_ra_const_pointer_reuse(block);
             add_zero_to_mv(block);
@@ -397,15 +397,26 @@ void CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block)
 
         // 检查指令是否有定义操作数，如果有且不是Li指令，则删除所有重定义的寄存器
         if (instr->get_type() != backend::riscv::RVInstType::LI) {
-            auto *def_reg = instr->get_def();
-            if (def_reg) {
-                // logger::INFO("remove: ", instr->to_string());
+            if (instr->get_type() == backend::riscv::RVInstType::CALL) {
                 for (auto map_it = map.begin(); map_it != map.end();) {
-                    if (map_it->second.first == def_reg) {
-                        // logger::INFO("ok");
+                    if (riscv::reg_info::is_callee_saved_reg(map_it->second.first)) {
                         map_it = map.erase(map_it);
                     } else {
                         ++map_it;
+                    }
+                }
+
+            } else {
+                auto *def_reg = instr->get_def();
+                if (def_reg) {
+                    // logger::INFO("remove: ", instr->to_string());
+                    for (auto map_it = map.begin(); map_it != map.end();) {
+                        if (map_it->second.first == def_reg) {
+                            // logger::INFO("ok");
+                            map_it = map.erase(map_it);
+                        } else {
+                            ++map_it;
+                        }
                     }
                 }
             }
@@ -517,7 +528,6 @@ void CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
             if (auto *imm = dynamic_cast<backend::riscv::RVImmediate *>(imm_operand)) {
                 long long imm_val = imm->value();
                 auto *def_reg = instr->get_def();
-                bool modify = false;
                 backend::riscv::RVInstruction *new_instr = nullptr;
                 std::queue<std::pair<backend::riscv::RVReg *, long long>> temp_queue = std::queue(queue);
 
@@ -530,39 +540,32 @@ void CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
                     if (imm_val == existing_val) {
                         // mv rd, existing_reg
                         new_instr = backend::riscv::RVMv::create(def_reg, existing_reg);
-                        modify = true;
                         break;
                     } else if (imm_val - existing_val <= 2047 && imm_val - existing_val >= -2048) {
                         // addiw rd, existing_reg, imm_val - existing_val
                         auto *new_imm = backend::riscv::RVImmediate::create(imm_val - existing_val);
                         new_instr = backend::riscv::RVAddiw::create(def_reg, existing_reg, new_imm);
-                        modify = true;
                         break;
                     } else if (-imm_val == existing_val) {
                         // sub rd, zero, existing_reg
                         new_instr = backend::riscv::RVSub::create(def_reg, riscv::reg_info::get_zero(), existing_reg);
-                        modify = true;
                         break;
                     } else if (~imm_val == existing_val) {
                         // xori rd, existing_reg, -1
                         auto *new_imm = backend::riscv::RVImmediate::create(-1);
                         new_instr = backend::riscv::RVXori::create(def_reg, existing_reg, new_imm);
-                        modify = true;
                         break;
                     } else if (imm_val == 3 * existing_val) {
                         // sh1add rd, existing_reg, existing_reg
                         new_instr = backend::riscv::RVSh1add::create(def_reg, existing_reg, existing_reg);
-                        modify = true;
                         break;
                     } else if (imm_val == 5 * existing_val) {
                         // sh2add rd, existing_reg, existing_reg
                         new_instr = backend::riscv::RVSh2add::create(def_reg, existing_reg, existing_reg);
-                        modify = true;
                         break;
                     } else if (imm_val == 9 * existing_val) {
                         // sh3add rd, existing_reg, existing_reg
                         new_instr = backend::riscv::RVSh3add::create(def_reg, existing_reg, existing_reg);
-                        modify = true;
                         break;
                     } else {
                         int max_k = 8;
@@ -571,20 +574,18 @@ void CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
                                 // slliw rd, existing_reg, k
                                 auto *new_imm = backend::riscv::RVImmediate::create(k);
                                 new_instr = backend::riscv::RVSlliw::create(def_reg, existing_reg, new_imm);
-                                modify = true;
                                 break;
                             } else if (imm_val == existing_val >> k) {
                                 // srliw rd, existing_reg, k
                                 auto *new_imm = backend::riscv::RVImmediate::create(k);
                                 new_instr = backend::riscv::RVSrliw::create(def_reg, existing_reg, new_imm);
-                                modify = true;
                                 break;
                             }
                         }
                     }
                 }
 
-                if (modify) {
+                if (new_instr) {
                     // logger::INFO("inst: ", (*it)->to_string());
                     // logger::INFO("new_instr: ", new_instr->to_string());
                     // 统一替换操作
