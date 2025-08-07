@@ -25,7 +25,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
             useless_ls_remove(block);
             // li_0_to_mv_zero(block);
             pre_ra_const_value_reuse(block);
-            // pre_ra_const_imm_cal_reuse(block);
+            pre_ra_const_imm_cal_reuse(block);
             // pre_ra_const_pointer_reuse(block);
             add_zero_to_mv(block);
             // addi_ls_to_ls_offset(block);
@@ -578,7 +578,7 @@ void CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
                             } else if (imm_val == existing_val >> k) {
                                 // srliw rd, existing_reg, k
                                 auto *new_imm = backend::riscv::RVImmediate::create(k);
-                                new_instr = backend::riscv::RVSrliw::create(def_reg, existing_reg, new_imm);
+                                new_instr = backend::riscv::RVSraiw::create(def_reg, existing_reg, new_imm);
                                 break;
                             }
                         }
