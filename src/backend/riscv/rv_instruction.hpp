@@ -332,6 +332,9 @@ public:
             case RVInstType::MULH:
             case RVInstType::SRLI:
             case RVInstType::REM:
+            case RVInstType::SH1ADD:
+            case RVInstType::SH2ADD:
+            case RVInstType::SH3ADD:
                 return true;
             default:
                 return false;
