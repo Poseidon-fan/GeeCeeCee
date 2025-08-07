@@ -25,7 +25,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
             useless_ls_remove(block);
             // li_0_to_mv_zero(block);
             pre_ra_const_value_reuse(block);
-            // pre_ra_const_imm_cal_reuse(block);
+            pre_ra_const_imm_cal_reuse(block);
             // pre_ra_const_pointer_reuse(block);
             add_zero_to_mv(block);
             // addi_ls_to_ls_offset(block);
@@ -44,6 +44,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
             sra_sll_to_and(block);
             // lsw_to_lsd(block);
             li_to_lui(block);
+            // slliw_add_to_shadd(block);
         }
     }
 }
@@ -619,16 +620,28 @@ void CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
             continue;
         }
 
-        // 检查指令是否重定义了寄存器，如果是则删除相关映射
-        if (instr->get_type() != backend::riscv::RVInstType::LA) {
-            auto *def_reg = instr->get_def();
-            if (def_reg) {
-                // 删除所有重定义的寄存器映射
+        // 检查指令是否有定义操作数，如果有且不是Li指令，则删除所有重定义的寄存器
+        if (instr->get_type() != backend::riscv::RVInstType::LI) {
+            if (instr->get_type() == backend::riscv::RVInstType::CALL) {
                 for (auto map_it = map.begin(); map_it != map.end();) {
-                    if (map_it->second.first == def_reg) {
+                    if (riscv::reg_info::is_callee_saved_reg(map_it->second.first)) {
                         map_it = map.erase(map_it);
                     } else {
                         ++map_it;
+                    }
+                }
+
+            } else {
+                auto *def_reg = instr->get_def();
+                if (def_reg) {
+                    // logger::INFO("remove: ", instr->to_string());
+                    for (auto map_it = map.begin(); map_it != map.end();) {
+                        if (map_it->second.first == def_reg) {
+                            // logger::INFO("ok");
+                            map_it = map.erase(map_it);
+                        } else {
+                            ++map_it;
+                        }
                     }
                 }
             }
@@ -749,6 +762,105 @@ void CalculateOpt::li_0_to_mv_zero(backend::riscv::RVBasicBlock *block) {
         }
 
         ++it;
+    }
+}
+
+void CalculateOpt::slliw_add_to_shadd(backend::riscv::RVBasicBlock *block) {
+    // 遍历基本块中的所有指令
+    auto &instructions = block->get_insts();
+
+    // 如果指令列表为空或只有一个指令，直接返回
+    if (instructions.size() < 2) {
+        return;
+    }
+
+    // 遍历所有指令，寻找SLLIW指令
+    for (auto iter = instructions.begin(); iter != instructions.end();) {
+        backend::riscv::RVInstruction *instr = *iter;
+
+        // 检查是否为SLLIW指令
+        if (instr->get_type() == backend::riscv::RVInstType::SLLIW) {
+            const auto &operands = instr->get_operands();
+
+            // 获取SLLIW的操作数
+            auto *rd = dynamic_cast<backend::riscv::RVReg *>(operands[0]);
+            auto *rs1 = dynamic_cast<backend::riscv::RVReg *>(operands[1]);
+            auto *imm = dynamic_cast<backend::riscv::RVImmediate *>(operands[2]);
+
+            int shift_amount = static_cast<int>(imm->value());
+
+            // 只处理偏移量小于等于3的SLLIW指令
+            if (shift_amount >= 1 && shift_amount <= 3) {
+                // 获取def_reg的所有使用者
+                const auto &users = rd->get_graph_uses();
+
+                // 检查所有使用者是否都是ADD指令
+                bool all_users_are_add = true;
+                std::vector<backend::riscv::RVInstruction *> add_users;
+
+                for (auto *user : users) {
+                    if (user == instr) continue;
+                    if (user->get_type() == backend::riscv::RVInstType::ADD && user->get_def() != rd) {
+                        add_users.push_back(user);
+                    } else {
+                        all_users_are_add = false;
+                        break;
+                    }
+                }
+
+                // 如果所有使用者都是ADD指令，则进行替换
+                if (all_users_are_add && !add_users.empty()) {
+                    // 替换所有ADD指令
+                    for (auto *add_instr : add_users) {
+                        const auto &add_operands = add_instr->get_operands();
+                        auto *add_rd = dynamic_cast<backend::riscv::RVReg *>(add_operands[0]);
+                        auto *add_rs1 = dynamic_cast<backend::riscv::RVReg *>(add_operands[1]);
+                        auto *add_rs2 = dynamic_cast<backend::riscv::RVReg *>(add_operands[2]);
+
+                        backend::riscv::RVReg *shadd_rs1 = nullptr;
+                        backend::riscv::RVReg *shadd_rs2 = nullptr;
+
+                        // 确定SHADD指令的操作数
+                        if (add_rs1 == rd) {
+                            // ADD rd, slliw_rd, rs2 -> SHADD rd, slliw_rs1, rs2
+                            shadd_rs1 = rs1;
+                            shadd_rs2 = add_rs2;
+                        } else {
+                            // ADD rd, rs1, slliw_rd -> SHADD rd, slliw_rs1, rs1
+                            shadd_rs1 = rs1;
+                            shadd_rs2 = add_rs1;
+                        }
+
+                        // 根据移位量创建相应的SHADD指令
+                        backend::riscv::RVInstruction *new_shadd = nullptr;
+                        switch (shift_amount) {
+                            case 1:
+                                new_shadd = backend::riscv::RVSh1add::create(add_rd, shadd_rs1, shadd_rs2);
+                                break;
+                            case 2:
+                                new_shadd = backend::riscv::RVSh2add::create(add_rd, shadd_rs1, shadd_rs2);
+                                break;
+                            case 3:
+                                new_shadd = backend::riscv::RVSh3add::create(add_rd, shadd_rs1, shadd_rs2);
+                                break;
+                            default:
+                                break;
+                        }
+
+                        if (new_shadd) {
+                            // 替换ADD指令为SHADD指令
+                            add_instr->replace_self(new_shadd);
+                        }
+                    }
+
+                    // 删除SLLIW指令
+                    iter = instr->delete_self();
+                    continue;  // 继续处理下一个指令
+                }
+            }
+        }
+
+        ++iter;
     }
 }
 
