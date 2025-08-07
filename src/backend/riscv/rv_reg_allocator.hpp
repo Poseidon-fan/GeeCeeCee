@@ -5,8 +5,8 @@
 #include <stack>
 #include <vector>
 
-#include "rv_module.hpp"
 #include "rv_basic_block.hpp"
+#include "rv_module.hpp"
 
 namespace backend::riscv {
 
@@ -17,8 +17,8 @@ public:
     ~RVRegAllocator();
 
     // 关键数据结构
-    using OperandSet = std::unordered_set<RVReg*>;
-    using OperandMap = std::unordered_map<RVReg*, OperandSet>;
+    using OperandSet = std::unordered_set<RVReg *>;
+    using OperandMap = std::unordered_map<RVReg *, OperandSet>;
 
 private:
     // 单个函数的分配主流程
@@ -28,7 +28,9 @@ private:
     void initialize(RVFunction *func);
 
     // 生成保护移动指令
-    void gen_protection_move(RVInstruction* head_inst, const std::vector<RVInstruction*> &tail_nodes, RVFunction* func);
+    void gen_protection_move(RVInstruction *head_inst,
+                             const std::vector<RVInstruction *> &tail_nodes,
+                             RVFunction *func);
 
     // 图构建和工作表初始化
     void add_edge(RVReg *u, RVReg *v);
@@ -53,11 +55,11 @@ private:
     // 辅助函数声明
     void decrement_degree(RVReg *m);
     bool move_related(RVReg *n);
-    std::unordered_set<RVInstruction*> node_moves(RVReg *n);
+    std::unordered_set<RVInstruction *> node_moves(RVReg *n);
     OperandSet adjacent(RVReg *n);
 
     // 新增辅助函数声明
-    RVReg* get_alias(RVReg *n);
+    RVReg *get_alias(RVReg *n);
     void add_worklist(RVReg *u);
     bool ok(RVReg *t, RVReg *r);
     bool conservative(const OperandSet &nodes);
@@ -66,7 +68,7 @@ private:
     double get_prio_for_spill(RVReg *r);
     std::list<int> init_ok_colors() const;
     void enable_moves(const OperandSet &nodes);
-    std::vector<RVPhyReg*> get_call_defs() const;
+    std::vector<RVPhyReg *> get_call_defs() const;
 
     OperandSet simplify_worklist = OperandSet();
     OperandSet freeze_worklist = OperandSet();
@@ -74,17 +76,17 @@ private:
     OperandSet spilled_nodes = OperandSet();
     OperandSet coalesced_nodes = OperandSet();
     OperandSet colored_nodes = OperandSet();
-    std::stack<RVReg*> select_stack = std::stack<RVReg*>();
+    std::stack<RVReg *> select_stack = std::stack<RVReg *>();
 
-    std::unordered_set<RVInstruction*> coalesced_moves = std::unordered_set<RVInstruction*>();
-    std::unordered_set<RVInstruction*> constrained_moves = std::unordered_set<RVInstruction*>();
-    std::unordered_set<RVInstruction*> frozen_moves = std::unordered_set<RVInstruction*>();
-    std::unordered_set<RVInstruction*> worklist_moves = std::unordered_set<RVInstruction*>();
-    std::unordered_set<RVInstruction*> active_moves = std::unordered_set<RVInstruction*>();
-    std::unordered_set<std::pair<RVReg*, RVReg*>> adj_set = std::unordered_set<std::pair<RVReg*, RVReg*>>();
+    std::unordered_set<RVInstruction *> coalesced_moves = std::unordered_set<RVInstruction *>();
+    std::unordered_set<RVInstruction *> constrained_moves = std::unordered_set<RVInstruction *>();
+    std::unordered_set<RVInstruction *> frozen_moves = std::unordered_set<RVInstruction *>();
+    std::unordered_set<RVInstruction *> worklist_moves = std::unordered_set<RVInstruction *>();
+    std::unordered_set<RVInstruction *> active_moves = std::unordered_set<RVInstruction *>();
+    std::unordered_set<std::pair<RVReg *, RVReg *>> adj_set = std::unordered_set<std::pair<RVReg *, RVReg *>>();
     OperandMap adj_list = OperandMap();
-    std::unordered_map<RVOperand*, int> degree = std::unordered_map<RVOperand*, int>();
-    std::unordered_map<RVOperand*, int> color = std::unordered_map<RVOperand*, int>();
+    std::unordered_map<RVOperand *, int> degree = std::unordered_map<RVOperand *, int>();
+    std::unordered_map<RVOperand *, int> color = std::unordered_map<RVOperand *, int>();
 
     // 当前处理的寄存器类型
     enum class Phase { NONE, FLOAT, INT };
@@ -94,16 +96,18 @@ private:
     static constexpr int K = 27;  // 可用寄存器数量（跳过zero,ra,sp,gp,tp）
 
     // 修正 move_list 类型定义
-    std::unordered_map<RVReg*, std::unordered_set<RVInstruction*>> move_list = std::unordered_map<RVReg*, std::unordered_set<RVInstruction*>>();
+    std::unordered_map<RVReg *, std::unordered_set<RVInstruction *>> move_list =
+        std::unordered_map<RVReg *, std::unordered_set<RVInstruction *>>();
 
     // 别名映射
-    std::unordered_map<RVReg*, RVReg*> alias = std::unordered_map<RVReg*, RVReg*>();
+    std::unordered_map<RVReg *, RVReg *> alias = std::unordered_map<RVReg *, RVReg *>();
 
     // 活跃信息映射
-    std::unordered_map<RVBasicBlock*, BlockLiveInfo*> live_info_map = std::unordered_map<RVBasicBlock*, BlockLiveInfo*>();
-    
+    std::unordered_map<RVBasicBlock *, BlockLiveInfo *> live_info_map =
+        std::unordered_map<RVBasicBlock *, BlockLiveInfo *>();
+
     // 当前处理的函数
-    RVFunction* current_function = nullptr;
+    RVFunction *current_function = nullptr;
 };
 
 }  // namespace backend::riscv

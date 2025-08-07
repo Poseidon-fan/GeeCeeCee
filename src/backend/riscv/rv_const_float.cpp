@@ -5,9 +5,7 @@
 
 namespace backend::riscv {
 
-RVConstFloat* RVConstFloat::create(float val, std::string name) {
-    return new RVConstFloat(val, std::move(name));
-}
+RVConstFloat *RVConstFloat::create(float val, std::string name) { return new RVConstFloat(val, std::move(name)); }
 
 RVConstFloat::RVConstFloat(float val, std::string name) : val(val), name(std::move(name)) {}
 

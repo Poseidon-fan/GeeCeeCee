@@ -4,15 +4,15 @@
 #pragma once
 #include <list>
 #include <string>
-#include <unordered_set>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "ir/instruction.hpp"
 #include "ir/value.hpp"
 #include "rv_basic_block.hpp"
-#include "rv_reg_info.hpp"
 #include "rv_instruction.hpp"
 #include "rv_operand.hpp"
+#include "rv_reg_info.hpp"
 
 namespace backend::riscv {
 
@@ -20,22 +20,22 @@ class RVVirReg;  // Forward declaration
 
 class RVFunction {
 public:
-    using Ptr = RVFunction*;
+    using Ptr = RVFunction *;
 
     static Ptr create(std::string name);
     std::string to_string() const;
 
-    RVBasicBlock* new_block(const std::string &name);
-    void remove_block(RVBasicBlock* block);
+    RVBasicBlock *new_block(const std::string &name);
+    void remove_block(RVBasicBlock *block);
     const std::string &get_name() const { return name; }
-    const std::list<RVBasicBlock*> &get_blocks() const { return blocks; }
+    const std::list<RVBasicBlock *> &get_blocks() const { return blocks; }
 
     // 判断是否为外部函数（blocks为空）
     bool is_external() const { return blocks.empty(); }
 
-    void alloc_stack(ir::Alloca* alloca);
-    int get_alloca_inst_offset(ir::Alloca* alloca);
-    bool has_alloca_inst_offset(ir::Alloca* alloca);
+    void alloc_stack(ir::Alloca *alloca);
+    int get_alloca_inst_offset(ir::Alloca *alloca);
+    bool has_alloca_inst_offset(ir::Alloca *alloca);
     int get_stack_size() const { return stack_size; }
     void set_stack_size(int size) { stack_size = size; }
 
@@ -51,23 +51,22 @@ public:
 
     // Virtual register remapping
     void remap_virtual_register(RVVirReg *new_reg, RVVirReg *old_reg);
-    void replace_virtual_register(RVVirReg *new_reg,
-                                  RVVirReg *old_reg);
+    void replace_virtual_register(RVVirReg *new_reg, RVVirReg *old_reg);
 
     // 活跃信息分析
     void liveness_analysis();
 
     // 新增：参数分配与栈空间映射
-    template<typename ArgList, typename ValueToOperandMap>
-    void translate_args(const ArgList& args, ValueToOperandMap& value_to_operand, RVBasicBlock* entry_bb) {
+    template <typename ArgList, typename ValueToOperandMap>
+    void translate_args(const ArgList &args, ValueToOperandMap &value_to_operand, RVBasicBlock *entry_bb) {
         // entry_bb 为空表示解析的是库函数的参数
         int int_arg_idx = 0;
         int float_arg_idx = 0;
-        for (auto& arg : args) {
+        for (auto &arg : args) {
             if (arg->get_type()->is_float_ty()) {
                 if (float_arg_idx < 8) {
-                    auto* freg = RVVirReg::create(get_next_vreg_index(), RVVirReg::RegType::FLOAT_TYPE, this);
-                    auto* arg_reg = reg_info::get_float_arg_reg(float_arg_idx);
+                    auto *freg = RVVirReg::create(get_next_vreg_index(), RVVirReg::RegType::FLOAT_TYPE, this);
+                    auto *arg_reg = reg_info::get_float_arg_reg(float_arg_idx);
                     if (entry_bb) entry_bb->add_inst(RVFmv_s::create(freg, arg_reg));
                     value_to_operand[arg.get()] = freg;
                 } else {
@@ -82,8 +81,8 @@ public:
                 float_arg_idx++;
             } else {
                 if (int_arg_idx < 8) {
-                    auto* reg = RVVirReg::create(get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, this);
-                    auto* arg_reg = reg_info::get_arg_reg(int_arg_idx);
+                    auto *reg = RVVirReg::create(get_next_vreg_index(), RVVirReg::RegType::INT_TYPE, this);
+                    auto *arg_reg = reg_info::get_arg_reg(int_arg_idx);
                     if (entry_bb) entry_bb->add_inst(RVMv::create(reg, arg_reg));
                     value_to_operand[arg.get()] = reg;
                 } else {
@@ -103,40 +102,34 @@ public:
     }
 
     // 参数偏移相关接口
-    bool has_arg_offset(ir::Argument * arg) const {
-        return arg_offset_map.find(arg) != arg_offset_map.end();
-    }
-    void set_arg_offset(ir::Argument* arg, int offset) {
-        arg_offset_map[arg] = offset;
-    }
-    int get_arg_offset(ir::Argument* arg) const {
+    bool has_arg_offset(ir::Argument *arg) const { return arg_offset_map.find(arg) != arg_offset_map.end(); }
+    void set_arg_offset(ir::Argument *arg, int offset) { arg_offset_map[arg] = offset; }
+    int get_arg_offset(ir::Argument *arg) const {
         auto it = arg_offset_map.find(arg);
         if (it == arg_offset_map.end()) return 0;
         return it->second;
     }
 
-    void set_return_vir_reg(RVVirReg *vir_reg) {
-        return_vir_reg = vir_reg;
-    }
+    void set_return_vir_reg(RVVirReg *vir_reg) { return_vir_reg = vir_reg; }
 
-    RVVirReg* get_return_vir_reg() {
-        return return_vir_reg;
-    }
+    RVVirReg *get_return_vir_reg() { return return_vir_reg; }
 
-    ~RVFunction(); // Destructor
+    ~RVFunction();  // Destructor
 
 private:
     explicit RVFunction(std::string name);
 
     std::string name;
-    std::list<RVBasicBlock*> blocks = std::list<RVBasicBlock*>();
+    std::list<RVBasicBlock *> blocks = std::list<RVBasicBlock *>();
     int stack_size = 0;
-    std::unordered_set<RVVirReg *> all_vir_reg_used = std::unordered_set<RVVirReg *>(); // 新增
+    std::unordered_set<RVVirReg *> all_vir_reg_used = std::unordered_set<RVVirReg *>();  // 新增
     int next_vreg_index = 0;
-    std::unordered_map<RVVirReg *, int> vir_reg2stack_offset = std::unordered_map<RVVirReg *, int>(); // 虚拟寄存器到栈偏移的映射
-    std::unordered_map<ir::Argument*, int> arg_offset_map = std::unordered_map<ir::Argument*, int>();
-    std::unordered_map<ir::Alloca*, int> alloca_inst_offset_map = std::unordered_map<ir::Alloca*, int>();
-    RVVirReg* return_vir_reg = nullptr;; // 存储函数返回地址
+    std::unordered_map<RVVirReg *, int> vir_reg2stack_offset =
+        std::unordered_map<RVVirReg *, int>();  // 虚拟寄存器到栈偏移的映射
+    std::unordered_map<ir::Argument *, int> arg_offset_map = std::unordered_map<ir::Argument *, int>();
+    std::unordered_map<ir::Alloca *, int> alloca_inst_offset_map = std::unordered_map<ir::Alloca *, int>();
+    RVVirReg *return_vir_reg = nullptr;
+    ;  // 存储函数返回地址
 };
 
 }  // namespace backend::riscv

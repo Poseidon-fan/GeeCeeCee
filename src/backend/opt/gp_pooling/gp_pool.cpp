@@ -2,10 +2,9 @@
 
 namespace backend::opt::gp_pooling {
 
-GPpool::GPpool() : size(0), name("pool"), type(GlobType::FLOAT) {
-}
+GPpool::GPpool() : size(0), name("pool"), type(GlobType::FLOAT) {}
 
-void GPpool::add(backend::riscv::RVGlobalVar* global_var) {
+void GPpool::add(backend::riscv::RVGlobalVar *global_var) {
     // TODO: 添加全局变量
 }
 
@@ -13,7 +12,7 @@ void GPpool::init() {
     // TODO: 初始化
 }
 
-int GPpool::query_offset(backend::riscv::RVGlobalVar* global_var) {
+int GPpool::query_offset(backend::riscv::RVGlobalVar *global_var) {
     // TODO: 查询偏移
     return -1;
 }
@@ -23,4 +22,4 @@ std::string GPpool::to_string() const {
     return "";
 }
 
-} // namespace backend::opt::gp_pooling 
+}  // namespace backend::opt::gp_pooling

@@ -84,8 +84,6 @@ std::string RVGlobalVar::to_string() const {
     return ret;
 }
 
-bool RVGlobalVar::is_zero_initialized() const {
-    return is_zero_init;
-}
+bool RVGlobalVar::is_zero_initialized() const { return is_zero_init; }
 
 }  // namespace backend::riscv

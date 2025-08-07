@@ -16,20 +16,14 @@ const char *const REGISTER_NAMES[] = {"zero", "ra", "sp", "gp", "tp",  "t0",  "t
 /* -------- Base RVOperand Def-Use Management -------- */
 void RVOperand::add_graph_use(RVInstruction *inst) { graph_uses.insert(inst); }
 
-void RVOperand::remove_graph_use(RVInstruction *inst) {
-    graph_uses.erase(inst);
-}
+void RVOperand::remove_graph_use(RVInstruction *inst) { graph_uses.erase(inst); }
 
 const std::unordered_set<RVInstruction *> &RVOperand::get_graph_uses() const { return graph_uses; }
 
-RVOperand::~RVOperand() {
-    graph_uses.clear();
-}
+RVOperand::~RVOperand() { graph_uses.clear(); }
 
 /* -------- Register -------- */
-RVPhyReg *RVPhyReg::create(int phys_id, const std::string &name) {
-    return new RVPhyReg(phys_id, name);
-}
+RVPhyReg *RVPhyReg::create(int phys_id, const std::string &name) { return new RVPhyReg(phys_id, name); }
 
 RVPhyReg *RVPhyReg::create(int phys_id, const std::string &name, RVPhyReg::Type type) {
     return new RVPhyReg(phys_id, name, type);
@@ -77,10 +71,9 @@ RVStackFixer *RVStackFixer::create(RVFunction *function, int extra_offset) {
     return new RVStackFixer(function, extra_offset);
 }
 
-RVStackFixer::RVStackFixer(RVFunction *function, int extra_offset)
-    : _function(function), _extra_offset(extra_offset) {}
+RVStackFixer::RVStackFixer(RVFunction *function, int extra_offset) : _function(function), _extra_offset(extra_offset) {}
 
-int RVStackFixer::get_aligned_offset() const{
+int RVStackFixer::get_aligned_offset() const {
     auto function = _function;
     if (!function) {
         // Fallback if function is no longer available
@@ -95,9 +88,7 @@ int RVStackFixer::get_aligned_offset() const{
     return stack_position - 1 - (stack_position - 1) % 16 + 16 + _extra_offset;
 }
 
-std::string RVStackFixer::to_string() const {
-    return std::to_string(get_aligned_offset());
-}
+std::string RVStackFixer::to_string() const { return std::to_string(get_aligned_offset()); }
 
 RVStackFixer::~RVStackFixer() {}
 
@@ -123,9 +114,7 @@ RVLabel *RVLo::get_label() const { return _label; }
 RVLo::~RVLo() {}
 
 /* -------- Virtual Register -------- */
-RVVirReg *RVVirReg::create(int index,
-                                                 RVVirReg::RegType reg_type,
-                                                 RVFunction *function) {
+RVVirReg *RVVirReg::create(int index, RVVirReg::RegType reg_type, RVFunction *function) {
     auto *const vir_reg = new RVVirReg(index, reg_type, function);
 
     // Register the virtual register with the function after construction

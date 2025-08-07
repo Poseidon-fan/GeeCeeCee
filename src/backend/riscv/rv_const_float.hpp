@@ -9,7 +9,7 @@ namespace backend::riscv {
 
 class RVConstFloat {
 public:
-    static RVConstFloat* create(float val, std::string name);
+    static RVConstFloat *create(float val, std::string name);
 
     std::string getName() const;
     std::string printAsm() const;

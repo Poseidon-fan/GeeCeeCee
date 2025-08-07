@@ -1,12 +1,12 @@
 #include "rv_function.hpp"
 
-#include <utility>
 #include <iostream>
+#include <utility>
 
+#include "log.hpp"
 #include "rv_basic_block.hpp"
 #include "rv_instruction.hpp"
 #include "rv_operand.hpp"
-#include "log.hpp"
 
 namespace backend::riscv {
 
@@ -14,14 +14,14 @@ RVFunction::Ptr RVFunction::create(std::string name) { return new RVFunction(std
 
 RVFunction::RVFunction(std::string name) : name(std::move(name)) {}
 
-RVBasicBlock* RVFunction::new_block(const std::string &name) {
-    auto* block = new RVBasicBlock(name);
+RVBasicBlock *RVFunction::new_block(const std::string &name) {
+    auto *block = new RVBasicBlock(name);
     block->set_function(this);
     blocks.push_back(block);
     return block;
 }
 
-void RVFunction::remove_block(RVBasicBlock* block) {
+void RVFunction::remove_block(RVBasicBlock *block) {
     auto it = std::find(blocks.begin(), blocks.end(), block);
     if (it != blocks.end()) {
         blocks.erase(it);
@@ -32,7 +32,7 @@ std::string RVFunction::to_string() const {
     // 避免输出空的库函数导致错误
     if (blocks.empty()) return "";
     std::string ret;
-    
+
     // Remove @ symbol from function name for assembly output
     std::string asm_name = name;
     if (!asm_name.empty() && asm_name[0] == '@') {
@@ -48,13 +48,13 @@ std::string RVFunction::to_string() const {
     return ret;
 }
 
-void RVFunction::alloc_stack(ir::Alloca* alloca) {
+void RVFunction::alloc_stack(ir::Alloca *alloca) {
     if (has_alloca_inst_offset(alloca)) {
         return;
     }
     auto content_ty = alloca->get_content_type();
     int size = 0;
-    
+
     // 根据内容类型计算大小
     if (content_ty->is_array_ty()) {
         auto arr_ty = std::dynamic_pointer_cast<ir::ArrayType>(content_ty);
@@ -65,12 +65,12 @@ void RVFunction::alloc_stack(ir::Alloca* alloca) {
         size = 4;
     }
 
-    size = size - 1 - (size - 1) % 8 + 8; // 8字节对齐
+    size = size - 1 - (size - 1) % 8 + 8;  // 8字节对齐
     stack_size += size;
     alloca_inst_offset_map[alloca] = stack_size;
 }
 
-int RVFunction::get_alloca_inst_offset(ir::Alloca* alloca) {
+int RVFunction::get_alloca_inst_offset(ir::Alloca *alloca) {
     auto it = alloca_inst_offset_map.find(alloca);
     if (it == alloca_inst_offset_map.end()) {
         assert(false);
@@ -78,13 +78,11 @@ int RVFunction::get_alloca_inst_offset(ir::Alloca* alloca) {
     return it->second;
 }
 
-bool RVFunction::has_alloca_inst_offset(ir::Alloca* alloca) {
+bool RVFunction::has_alloca_inst_offset(ir::Alloca *alloca) {
     return alloca_inst_offset_map.find(alloca) != alloca_inst_offset_map.end();
 }
 
-void RVFunction::add_virtual_register(RVVirReg *vir_reg) {
-    all_vir_reg_used.insert(vir_reg);
-}
+void RVFunction::add_virtual_register(RVVirReg *vir_reg) { all_vir_reg_used.insert(vir_reg); }
 
 void RVFunction::liveness_analysis() {
     // logger::INFO(name + "::Liveness analysis");
@@ -117,7 +115,7 @@ void RVFunction::liveness_analysis() {
             auto &block = *it;
             // logger::INFO(block->get_name() + "::++it");
             auto &old_info = block->get_live_info();
-            std::unordered_set<RVReg*> new_live_out;
+            std::unordered_set<RVReg *> new_live_out;
             for (const auto &succ : block->get_succs()) {
                 // logger::INFO(succ->get_name() + "::block->get_succs()");
                 for (const auto &reg : succ->get_live_info().live_in) {
@@ -125,7 +123,7 @@ void RVFunction::liveness_analysis() {
                 }
             }
 
-            std::unordered_set<RVReg*> new_live_in;
+            std::unordered_set<RVReg *> new_live_in;
             for (auto *reg : new_live_out) {
                 new_live_in.insert(reg);
             }
@@ -161,7 +159,7 @@ void RVFunction::liveness_analysis() {
 
 void RVFunction::allocate_stack_space(RVVirReg *vir_reg) {
     // 为每个虚拟寄存器分配唯一的栈空间
-    stack_size += 8; // 每个寄存器占用8字节
+    stack_size += 8;  // 每个寄存器占用8字节
     vir_reg2stack_offset[vir_reg] = stack_size;
 }
 
