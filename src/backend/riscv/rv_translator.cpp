@@ -2288,13 +2288,24 @@ void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicB
     // a0: 起始地址
     bb->add_inst(RVMv::create(reg_info::get_arg_reg(0), base));
     // a1: 值
-    auto *tmp_reg1 = allocate_register();
-    bb->add_inst(RVLi::create(tmp_reg1, RVImmediate::create(val)));
-    bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), tmp_reg1));
+    // auto *tmp_reg1 = allocate_register();
+    // if (val == 0) {
+    //     bb->add_inst(RVMv::create(tmp_reg1, reg_info::get_zero()));
+    // } else {
+    //     bb->add_inst(RVLi::create(tmp_reg1, RVImmediate::create(val)));
+    //     bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), tmp_reg1));
+    // }
+    if (val == 0) {
+        bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), reg_info::get_zero()));
+    } else {
+        bb->add_inst(RVLi::create(reg_info::get_arg_reg(1), RVImmediate::create(val)));
+    }
+
     // a2: 长度
-    auto *tmp_reg2 = allocate_register();
-    bb->add_inst(RVLi::create(tmp_reg2, RVImmediate::create(size)));
-    bb->add_inst(RVMv::create(reg_info::get_arg_reg(2), tmp_reg2));
+    // auto *tmp_reg2 = allocate_register();
+    // bb->add_inst(RVLi::create(tmp_reg2, RVImmediate::create(size)));
+    // bb->add_inst(RVMv::create(reg_info::get_arg_reg(2), tmp_reg2));
+    bb->add_inst(RVLi::create(reg_info::get_arg_reg(2), RVImmediate::create(size)));
 
     // 使用RVStackFixer动态适配当前函数的栈帧
     auto *reg_up = reg_info::get_cpu_reg(9);  // x9
