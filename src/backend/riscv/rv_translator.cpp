@@ -1258,7 +1258,7 @@ RVOperand *RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
     if (auto constant = std::dynamic_pointer_cast<ir::ConstantInt>(ir_value)) {
         auto *reg = allocate_register();
         auto *imm = RVImmediate::create(constant->get_val());
-        // 生成 li 指令加载常量
+        // 生成 li 指令加载常量，注意这里不能来自零寄存器，即不能简化
         bb->add_inst(RVLi::create(reg, imm));
         value_to_operand[ir_value.get()] = reg;
         return reg;
@@ -1360,7 +1360,11 @@ RVOperand *RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
         int offset = -current_function->get_alloca_inst_offset(alloca.get());
         RVVirReg *res_reg = allocate_register();
         if (offset >= -2048 && offset < 2048) {
-            bb->add_inst(RVAddi::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
+            if (offset == 0) {
+                bb->add_inst(RVMv::create(res_reg, reg_info::get_sp()));
+            } else {
+                bb->add_inst(RVAddi::create(res_reg, reg_info::get_sp(), RVImmediate::create(offset)));
+            }
         } else {
             auto *tmp_reg = allocate_register();
             bb->add_inst(RVLi::create(tmp_reg, RVImmediate::create(offset)));
