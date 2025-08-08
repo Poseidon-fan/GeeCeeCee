@@ -15,36 +15,44 @@
 namespace backend::opt {
 
 void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
-    // 第一轮：对每个函数进行活跃性分析和基本优化
-    for (const auto &[name, function] : module->get_functions()) {
-        // 跳过外部函数（blocks为空的函数）
-        if (function->is_external()) continue;
+    bool is_finished = false;
+    while (!is_finished) {
+        is_finished = true;
+        // 第一轮：对每个函数进行活跃性分析和基本优化
+        for (const auto &[name, function] : module->get_functions()) {
+            // 跳过外部函数（blocks为空的函数）
+            if (function->is_external()) continue;
 
-        // 对每个基本块执行优化
-        for (auto *block : function->get_blocks()) {
-            useless_ls_remove(block);
-            // li_0_to_mv_zero(block);
-            pre_ra_const_value_reuse(block);
-            pre_ra_const_imm_cal_reuse(block);
-            pre_ra_const_pointer_reuse(block);
-            add_zero_to_mv(block);
-            // addi_ls_to_ls_offset(block);
-            one_to_zero_beq(block);
-            // seqz_branch_reverse(block);
+            // 对每个基本块执行优化
+            for (auto *block : function->get_blocks()) {
+                is_finished &= useless_ls_remove(block);
+                // li_0_to_mv_zero(block);
+                is_finished &= pre_ra_const_value_reuse(block);
+                is_finished &= pre_ra_const_imm_cal_reuse(block);
+                is_finished &= pre_ra_const_pointer_reuse(block);
+                is_finished &= add_zero_to_mv(block);
+                // addi_ls_to_ls_offset(block);
+                is_finished &= one_to_zero_beq(block);
+                // seqz_branch_reverse(block);
+            }
         }
     }
 
-    // 第二轮：对每个函数的基本块执行额外的优化
-    for (const auto &[name, function] : module->get_functions()) {
-        // 跳过外部函数
-        if (function->is_external()) continue;
+    is_finished = false;
+    while (!is_finished) {
+        is_finished = true;
+        // 第二轮：对每个函数的基本块执行额外的优化
+        for (const auto &[name, function] : module->get_functions()) {
+            // 跳过外部函数
+            if (function->is_external()) continue;
 
-        for (auto *block : function->get_blocks()) {
-            // icmp_branch_to_branch(block);
-            sra_sll_to_and(block);
-            // lsw_to_lsd(block);
-            li_to_lui(block);
-            // slliw_add_to_shadd(block);
+            for (auto *block : function->get_blocks()) {
+                // icmp_branch_to_branch(block);
+                is_finished &= sra_sll_to_and(block);
+                // lsw_to_lsd(block);
+                is_finished &= li_to_lui(block);
+                // slliw_add_to_shadd(block);
+            }
         }
     }
 }
@@ -57,7 +65,8 @@ void CalculateOpt::seqz_branch_reverse(backend::riscv::RVBasicBlock *block) {
     // TODO: seqz分支反转
 }
 
-void CalculateOpt::sra_sll_to_and(backend::riscv::RVBasicBlock *block) {
+bool CalculateOpt::sra_sll_to_and(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
     // 将连续的sraiw和slliw指令优化为andi指令
     auto &instructions = block->get_insts();
 
@@ -108,10 +117,12 @@ void CalculateOpt::sra_sll_to_and(backend::riscv::RVBasicBlock *block) {
         if (new_andi) {
             iter = (*iter)->delete_self();
             iter = (*iter)->replace_self(new_andi);
+            is_finished = false;
         } else {
             ++iter;
         }
     }
+    return is_finished;
 }
 
 void CalculateOpt::addi_ls_to_ls_offset(backend::riscv::RVBasicBlock *block) {
@@ -197,13 +208,14 @@ void CalculateOpt::addi_ls_to_ls_offset(backend::riscv::RVBasicBlock *block) {
     }
 }
 
-void CalculateOpt::useless_ls_remove(backend::riscv::RVBasicBlock *block) {
+bool CalculateOpt::useless_ls_remove(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
     // 遍历基本块中的所有指令
     auto &instructions = block->get_insts();
 
     // 如果指令列表为空或只有一个指令，直接返回
     if (instructions.size() < 2) {
-        return;
+        return is_finished;
     }
 
     for (auto iter = std::next(instructions.begin()); iter != instructions.end();) {
@@ -239,15 +251,18 @@ void CalculateOpt::useless_ls_remove(backend::riscv::RVBasicBlock *block) {
             if (offset_match && before_val == current_val && before_base == current_base) {
                 // 从指令列表中移除并更新迭代器
                 iter = (*iter)->delete_self();
+                is_finished = false;
                 continue;  // 跳过++iter，因为erase已经更新了迭代器
             }
         }
 
         ++iter;
     }
+    return is_finished;
 }
 
-void CalculateOpt::one_to_zero_beq(backend::riscv::RVBasicBlock *block) {
+bool CalculateOpt::one_to_zero_beq(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
     // 遍历指令列表，检查相邻的指令对
     auto &instructions = block->get_insts();
     for (auto it = instructions.begin(); it != std::prev(instructions.end());) {
@@ -292,6 +307,7 @@ void CalculateOpt::one_to_zero_beq(backend::riscv::RVBasicBlock *block) {
             }
         }
         if (new_branch) {
+            is_finished = false;
             // logger::INFO("one_to_zero_beq", block->get_name());
             // logger::INFO(current_instr->to_string());
             // logger::INFO(next_instr->to_string());
@@ -301,16 +317,18 @@ void CalculateOpt::one_to_zero_beq(backend::riscv::RVBasicBlock *block) {
             ++it;
         }
     }
+    return is_finished;
 }
 
-void CalculateOpt::add_zero_to_mv(backend::riscv::RVBasicBlock *block) {
+bool CalculateOpt::add_zero_to_mv(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
     // logger::INFO("add_zero_to_mv");
     // 遍历基本块中的所有指令
     auto &instructions = block->get_insts();
 
     // 如果指令列表为空，直接返回
     if (instructions.empty()) {
-        return;
+        return is_finished;
     }
 
     for (auto it = instructions.begin(); it != instructions.end();) {
@@ -330,6 +348,7 @@ void CalculateOpt::add_zero_to_mv(backend::riscv::RVBasicBlock *block) {
                 // 创建mv指令：mv rd, rs1
                 auto *mv_inst = backend::riscv::RVMv::create(rd, rs1);
                 it = (*it)->replace_self(mv_inst);
+                is_finished = false;
                 continue;
             }
 
@@ -338,12 +357,14 @@ void CalculateOpt::add_zero_to_mv(backend::riscv::RVBasicBlock *block) {
                 // 创建mv指令：mv rd, rs2
                 auto *mv_inst = backend::riscv::RVMv::create(rd, rs2);
                 it = (*it)->replace_self(mv_inst);
+                is_finished = false;
                 continue;
             }
         }
 
         ++it;
     }
+    return is_finished;
 }
 
 bool CalculateOpt::match_eq(backend::riscv::RVInstruction *now,
@@ -383,7 +404,8 @@ void CalculateOpt::icmp_branch_to_branch(backend::riscv::RVBasicBlock *block) {
     // TODO: 将icmp和branch合并
 }
 
-void CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block) {
+bool CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
     // logger::INFO("pre_ra_const_value_reuse: ", block->get_name());
     const int range = 16;                                                   // 生存周期范围
     std::unordered_map<long, std::pair<backend::riscv::RVReg *, int>> map;  // 值 -> (寄存器, 生存周期)
@@ -449,6 +471,7 @@ void CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block)
                     // logger::INFO(instr->to_string());
 
                     it = (*it)->delete_self();
+                    is_finished = false;
                     continue;  // 跳过++it，因为erase已经更新了迭代器
                 } else {
                     // 删除所有使用def_reg的记录
@@ -478,9 +501,11 @@ void CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block)
 
         ++it;
     }
+    return is_finished;
 }
 
-void CalculateOpt::li_to_lui(backend::riscv::RVBasicBlock *block) {
+bool CalculateOpt::li_to_lui(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
     auto &instructions = block->get_insts();
 
     for (auto it = instructions.begin(); it != instructions.end();) {
@@ -503,14 +528,17 @@ void CalculateOpt::li_to_lui(backend::riscv::RVBasicBlock *block) {
             }
         }
         if (lui_inst) {
+            is_finished = false;
             it = (*it)->replace_self(lui_inst);
         } else {
             ++it;
         }
     }
+    return is_finished;
 }
 
-void CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *block) {
+bool CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
     // logger::INFO("pre_ra_const_imm_cal_reuse: ", block->get_name());
     std::queue<std::pair<backend::riscv::RVReg *, long long>> queue;
     const int window_size = 4;
@@ -591,6 +619,7 @@ void CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
                     // logger::INFO("new_instr: ", new_instr->to_string());
                     // 统一替换操作
                     it = (*it)->replace_self(new_instr);
+                    is_finished = false;
                 } else {
                     queue.push(std::make_pair(def_reg, imm_val));
                     while (queue.size() > window_size) {
@@ -605,9 +634,11 @@ void CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
             ++it;
         }
     }
+    return is_finished;
 }
 
-void CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *block) {
+bool CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
     // logger::INFO("pre_ra_const_pointer_reuse");
     const int range = 16;
     std::unordered_map<backend::riscv::RVLabel *, std::pair<backend::riscv::RVReg *, int>> map;
@@ -671,6 +702,7 @@ void CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
                 // 删除重复的La指令
                 // logger::INFO("deleted instr: ", instr->to_string());
                 it = (*it)->delete_self();
+                is_finished = false;
                 continue;  // 跳过++it，因为erase已经更新了迭代器
             } else {
                 // 删除所有使用rd_reg的映射
@@ -698,6 +730,7 @@ void CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
 
         ++it;
     }
+    return is_finished;
 }
 
 void CalculateOpt::aft_bin_const_value_reuse(backend::riscv::RVBasicBlock *block) {

@@ -17,11 +17,11 @@ public:
 
 private:
     static void seqz_branch_reverse(backend::riscv::RVBasicBlock *block);
-    static void sra_sll_to_and(backend::riscv::RVBasicBlock *block);
+    static bool sra_sll_to_and(backend::riscv::RVBasicBlock *block);
     static void addi_ls_to_ls_offset(backend::riscv::RVBasicBlock *block);
-    static void useless_ls_remove(backend::riscv::RVBasicBlock *block);
-    static void one_to_zero_beq(backend::riscv::RVBasicBlock *block);
-    static void add_zero_to_mv(backend::riscv::RVBasicBlock *block);
+    static bool useless_ls_remove(backend::riscv::RVBasicBlock *block);
+    static bool one_to_zero_beq(backend::riscv::RVBasicBlock *block);
+    static bool add_zero_to_mv(backend::riscv::RVBasicBlock *block);
     static bool match_eq(backend::riscv::RVInstruction *now,
                          backend::riscv::RVInstruction *next,
                          backend::riscv::RVInstruction *far_next);
@@ -36,10 +36,10 @@ private:
                                backend::riscv::RVInstruction *next,
                                backend::riscv::RVInstruction *far_next);
     static void icmp_branch_to_branch(backend::riscv::RVBasicBlock *block);
-    static void pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block);
-    static void li_to_lui(backend::riscv::RVBasicBlock *block);
-    static void pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *block);
-    static void pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *block);
+    static bool pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block);
+    static bool li_to_lui(backend::riscv::RVBasicBlock *block);
+    static bool pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *block);
+    static bool pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *block);
     static void aft_bin_const_value_reuse(backend::riscv::RVBasicBlock *block);
     static void remove_same_mv(backend::riscv::RVBasicBlock *block);
     static void sub_zero_remove(backend::riscv::RVBasicBlock *block);
