@@ -15,30 +15,26 @@
 namespace backend::opt {
 
 void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
-    bool is_finished = false;
-    while (!is_finished) {
-        is_finished = true;
-        // 第一轮：对每个函数进行活跃性分析和基本优化
-        for (const auto &[name, function] : module->get_functions()) {
-            // 跳过外部函数（blocks为空的函数）
-            if (function->is_external()) continue;
+    // 第一轮的局部值复用只能跑一遍
+    for (const auto &[name, function] : module->get_functions()) {
+        // 跳过外部函数（blocks为空的函数）
+        if (function->is_external()) continue;
 
-            // 对每个基本块执行优化
-            for (auto *block : function->get_blocks()) {
-                is_finished &= useless_ls_remove(block);
-                // li_0_to_mv_zero(block);
-                is_finished &= pre_ra_const_value_reuse(block);
-                is_finished &= pre_ra_const_imm_cal_reuse(block);
-                is_finished &= pre_ra_const_pointer_reuse(block);
-                is_finished &= add_zero_to_mv(block);
-                // addi_ls_to_ls_offset(block);
-                is_finished &= one_to_zero_beq(block);
-                // seqz_branch_reverse(block);
-            }
+        // 对每个基本块执行优化
+        for (auto *block : function->get_blocks()) {
+            add_zero_to_mv(block);
+            useless_ls_remove(block);
+            // li_0_to_mv_zero(block);
+            pre_ra_const_value_reuse(block);
+            pre_ra_const_imm_cal_reuse(block);
+            pre_ra_const_pointer_reuse(block);
+            // addi_ls_to_ls_offset(block);
+            one_to_zero_beq(block);
+            // seqz_branch_reverse(block);
         }
     }
 
-    is_finished = false;
+    bool is_finished = false;
     while (!is_finished) {
         is_finished = true;
         // 第二轮：对每个函数的基本块执行额外的优化
