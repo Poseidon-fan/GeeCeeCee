@@ -60,7 +60,6 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
             if (function->is_external()) continue;
 
             for (auto *block : function->get_blocks()) {
-                is_finished &= remove_zero_sp_offset(block);
                 is_finished &= li_mv_to_li(block);
             }
         }
@@ -81,9 +80,15 @@ bool CalculateOpt::sra_sll_to_and(backend::riscv::RVBasicBlock *block) {
     auto &instructions = block->get_insts();
 
     // 遍历指令列表，检查相邻的指令对
-    for (auto iter = instructions.begin(); iter != std::prev(instructions.end());) {
+    for (auto iter = instructions.begin(); iter != instructions.end();) {
+        // 检查是否有下一条指令
+        auto next_iter = std::next(iter);
+        if (next_iter == instructions.end()) {
+            break;
+        }
+
         backend::riscv::RVInstruction *current_instr = *iter;
-        backend::riscv::RVInstruction *next_instr = *std::next(iter);
+        backend::riscv::RVInstruction *next_instr = *next_iter;
         backend::riscv::RVInstruction *new_andi = nullptr;
 
         // 检查当前指令是否为SRAIW
@@ -275,9 +280,15 @@ bool CalculateOpt::one_to_zero_beq(backend::riscv::RVBasicBlock *block) {
     bool is_finished = true;
     // 遍历指令列表，检查相邻的指令对
     auto &instructions = block->get_insts();
-    for (auto it = instructions.begin(); it != std::prev(instructions.end());) {
-        auto *current_instr = *it;
-        auto *next_instr = *std::next(it);
+    for (auto it = instructions.begin(); it != instructions.end();) {
+        // 检查是否有下一条指令
+        auto next_it = std::next(it);
+        if (next_it == instructions.end()) {
+            break;
+        }
+
+        backend::riscv::RVInstruction *current_instr = *it;
+        backend::riscv::RVInstruction *next_instr = *next_it;
         backend::riscv::RVInstruction *new_branch = nullptr;
 
         // 检查当前指令是否为LI指令
@@ -342,7 +353,7 @@ bool CalculateOpt::add_zero_to_mv(backend::riscv::RVBasicBlock *block) {
     }
 
     for (auto it = instructions.begin(); it != instructions.end();) {
-        auto *inst = *it;
+        backend::riscv::RVInstruction *inst = *it;
 
         // 检查是否是ADD或ADDW指令
         if (inst->get_type() == backend::riscv::RVInstType::ADD ||
@@ -422,7 +433,7 @@ bool CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block)
     auto &instructions = block->get_insts();
 
     for (auto it = instructions.begin(); it != instructions.end();) {
-        auto *instr = *it;
+        backend::riscv::RVInstruction *instr = *it;
         if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
             ++it;
             continue;
@@ -519,7 +530,7 @@ bool CalculateOpt::li_to_lui(backend::riscv::RVBasicBlock *block) {
     auto &instructions = block->get_insts();
 
     for (auto it = instructions.begin(); it != instructions.end();) {
-        auto *inst = *it;
+        backend::riscv::RVInstruction *inst = *it;
         backend::riscv::RVInstruction *lui_inst = nullptr;
         // 检查是否是Li指令
         if (inst->get_type() == backend::riscv::RVInstType::LI) {
@@ -555,7 +566,7 @@ bool CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
     auto &instructions = block->get_insts();
 
     for (auto it = instructions.begin(); it != instructions.end();) {
-        auto *instr = *it;
+        backend::riscv::RVInstruction *instr = *it;
         if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
             ++it;
             continue;
@@ -655,7 +666,7 @@ bool CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
     auto &instructions = block->get_insts();
 
     for (auto it = instructions.begin(); it != instructions.end();) {
-        auto *instr = *it;
+        backend::riscv::RVInstruction *instr = *it;
         if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
             ++it;
             continue;
@@ -785,7 +796,7 @@ void CalculateOpt::li_0_to_mv_zero(backend::riscv::RVBasicBlock *block) {
     }
 
     for (auto it = instructions.begin(); it != instructions.end();) {
-        auto *inst = *it;
+        backend::riscv::RVInstruction *inst = *it;
 
         // 检查是否是LI指令
         if (inst->get_type() == backend::riscv::RVInstType::LI) {
@@ -817,9 +828,15 @@ void CalculateOpt::slliw_add_to_shadd(backend::riscv::RVBasicBlock *block) {
         return;
     }
 
-    for (auto iter = instructions.begin(); iter != std::prev(instructions.end());) {
+    for (auto iter = instructions.begin(); iter != instructions.end();) {
+        // 检查是否有下一条指令
+        auto next_iter = std::next(iter);
+        if (next_iter == instructions.end()) {
+            break;
+        }
+
         backend::riscv::RVInstruction *current_instr = *iter;
-        backend::riscv::RVInstruction *next_instr = *std::next(iter);
+        backend::riscv::RVInstruction *next_instr = *next_iter;
         backend::riscv::RVInstruction *new_shadd = nullptr;
 
         // 检查当前指令是否为SLLIW指令
@@ -895,77 +912,6 @@ void CalculateOpt::slliw_add_to_shadd(backend::riscv::RVBasicBlock *block) {
     }
 }
 
-bool CalculateOpt::remove_zero_sp_offset(backend::riscv::RVBasicBlock *block) {
-    bool is_finished = true;
-    auto &instructions = block->get_insts();
-
-    // 如果指令数量少于4，无法匹配模式
-    if (instructions.size() < 4) {
-        return is_finished;
-    }
-
-    // 遍历指令，寻找匹配的模式
-    for (auto it = instructions.begin(); it != std::prev(instructions.end(), 3);) {
-        auto *li_instr = *it;
-        auto *sub_instr = *std::next(it);
-        auto *jal_instr = *std::next(it, 2);
-        auto *add_instr = *std::next(it, 3);
-
-        // 检查是否为加载StackFixer的LI指令，加载0到s1
-        if (li_instr->get_type() == backend::riscv::RVInstType::LI) {
-            const auto &li_operands = li_instr->get_operands();
-            auto *li_rd = dynamic_cast<backend::riscv::RVReg *>(li_operands[0]);
-            auto *li_stk = dynamic_cast<backend::riscv::RVStackFixer *>(li_operands[1]);
-
-            // 检查是否为SUB指令，sp = sp - s1
-            if (sub_instr->get_type() == backend::riscv::RVInstType::SUB) {
-                const auto &sub_operands = sub_instr->get_operands();
-                auto *sub_rd = dynamic_cast<backend::riscv::RVReg *>(sub_operands[0]);
-                auto *sub_rs1 = dynamic_cast<backend::riscv::RVReg *>(sub_operands[1]);
-                auto *sub_rs2 = dynamic_cast<backend::riscv::RVReg *>(sub_operands[2]);
-
-                // 检查是否为JAL指令
-                if (jal_instr->get_type() == backend::riscv::RVInstType::CALL) {
-                    // 检查是否为ADD指令，sp = sp + s1
-                    if (add_instr->get_type() == backend::riscv::RVInstType::ADD) {
-                        const auto &add_operands = add_instr->get_operands();
-                        auto *add_rd = dynamic_cast<backend::riscv::RVReg *>(add_operands[0]);
-                        auto *add_rs1 = dynamic_cast<backend::riscv::RVReg *>(add_operands[1]);
-                        auto *add_rs2 = dynamic_cast<backend::riscv::RVReg *>(add_operands[2]);
-
-                        // 获取sp和s1寄存器
-                        auto *sp_reg = backend::riscv::reg_info::get_sp();
-                        auto *s1_reg = backend::riscv::reg_info::get_cpu_reg(9);
-
-                        // 检查模式匹配条件：
-                        // 1. li s1, 0
-                        // 2. sub sp, sp, s1
-                        // 3. jal getint (或其他函数调用)
-                        // 4. add sp, sp, s1
-                        if (li_stk && li_stk->get_aligned_offset() == 0 && li_rd == s1_reg && sub_rd == sp_reg &&
-                            sub_rs1 == sp_reg && sub_rs2 == s1_reg && add_rd == sp_reg && add_rs1 == sp_reg &&
-                            add_rs2 == s1_reg) {
-                            // 删除LI指令
-                            li_instr->delete_self();
-                            // 删除SUB指令
-                            sub_instr->delete_self();
-                            // 删除ADD指令
-                            it = add_instr->delete_self();
-
-                            is_finished = false;
-                            continue;  // 跳过++it，因为删除操作已经更新了迭代器
-                        }
-                    }
-                }
-            }
-        }
-
-        ++it;
-    }
-
-    return is_finished;
-}
-
 bool CalculateOpt::li_mv_to_li(backend::riscv::RVBasicBlock *block) {
     bool is_finished = true;
     // logger::INFO("li_mv_to_li");
@@ -977,9 +923,15 @@ bool CalculateOpt::li_mv_to_li(backend::riscv::RVBasicBlock *block) {
         return is_finished;
     }
 
-    for (auto it = instructions.begin(); it != std::prev(instructions.end());) {
-        auto *current_instr = *it;
-        auto *next_instr = *std::next(it);
+    for (auto it = instructions.begin(); it != instructions.end();) {
+        // 检查是否有下一条指令
+        auto next_it = std::next(it);
+        if (next_it == instructions.end()) {
+            break;
+        }
+
+        backend::riscv::RVInstruction *current_instr = *it;
+        backend::riscv::RVInstruction *next_instr = *next_it;
 
         // 检查当前指令是否为LI指令
         if (current_instr->get_type() == backend::riscv::RVInstType::LI) {
