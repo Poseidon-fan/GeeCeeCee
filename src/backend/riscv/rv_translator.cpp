@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <map>
 #include <queue>
+#include <unordered_set>
 
 #include "../../config.hpp"
 #include "../../ir/instruction.hpp"
@@ -2131,18 +2132,18 @@ void RVTranslator::translate_call(std::shared_ptr<ir::Call> call, RVBasicBlock::
         }
     }
 
-    // 3. 调用前栈指针调整
-    if (current_function->is_external()) {
-        // bb->add_inst(call_inst);
-    } else {
-        auto *reg_up = reg_info::get_cpu_reg(9);  // x9
-        bb->add_inst(RVLi::create(reg_up, RVStackFixer::create(current_function, 0)));
-        bb->add_inst(RVSub::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
-        // 4. 插入CALL
-        bb->add_inst(call_inst);
-        // 5. 恢复栈指针
-        bb->add_inst(RVAdd::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
-    }
+    // 3. 调用前栈指针调整，注意库函数是需要隔离的
+    // if (is_no_stack_frame_lib_function(func_name)) {
+    //     bb->add_inst(call_inst);
+    // } else {
+    auto *reg_up = reg_info::get_cpu_reg(9);  // x9
+    bb->add_inst(RVLi::create(reg_up, RVStackFixer::create(current_function, 0)));
+    bb->add_inst(RVSub::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
+    // 4. 插入CALL
+    bb->add_inst(call_inst);
+    // 5. 恢复栈指针
+    bb->add_inst(RVAdd::create(reg_info::get_sp(), reg_info::get_sp(), reg_up));
+    // }
 
     // 6. 处理返回值
     if (callee->get_return_type()->is_float_ty()) {
@@ -2350,6 +2351,25 @@ void RVTranslator::translate_lib_functions() {
         current_function->set_return_vir_reg(allocate_register());
         current_function->translate_args(func->get_arguments_ref(), value_to_operand, nullptr);
     }
+}
+
+bool RVTranslator::is_no_stack_frame_lib_function(const std::string &func_name) {
+    // 定义无需分配栈帧的库函数列表
+    static const std::unordered_set<std::string> no_stack_frame_lib_functions = {"getint",
+                                                                                 "getch",
+                                                                                 "getfloat",
+                                                                                 "getarray",
+                                                                                 "getfarray",
+                                                                                 "putint",
+                                                                                 "putch",
+                                                                                 "putfloat",
+                                                                                 "putarray",
+                                                                                 "putfarray",
+                                                                                 "starttime",
+                                                                                 "stoptime"};
+
+    // 检查函数名是否在无需栈帧的库函数列表中
+    return no_stack_frame_lib_functions.find(func_name) != no_stack_frame_lib_functions.end();
 }
 
 }  // namespace backend::riscv

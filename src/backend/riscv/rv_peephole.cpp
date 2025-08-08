@@ -26,39 +26,6 @@ void PeepHole::before_ra_run() {
     delete_useless_def();
     delete_useless_label();
     branch_optimize();
-
-    // for (const auto& [name, function] : riscv_module->get_functions()) {
-    //     // 跳过外部函数（blocks为空的函数）
-    //     if (function->is_external()) continue;
-    //     current_function = function;
-    //
-    //     // 对每个基本块执行优化
-    //     for (auto* block : function->get_blocks()) {
-    //         // useless_ls_remove(block);
-    //         // li_0_to_mv_zero(block);
-    //         // pre_ra_const_value_reuse(block);
-    //         // pre_ra_const_imm_cal_reuse(block);
-    //         // pre_ra_const_pointer_reuse(block);
-    //         add_zero_to_mv(block);
-    //         // addi_ls_to_ls_offset(block);
-    //         one_to_zero_beq(block);
-    //         // seqz_branch_reverse(block);
-    //     }
-    // }
-    //
-    // // 第二轮：对每个函数的基本块执行额外的优化
-    // for (const auto& [name, function] : riscv_module->get_functions()) {
-    //     // 跳过外部函数
-    //     if (function->is_external()) continue;
-    //     current_function = function;
-    //
-    //     for (auto* block : function->get_blocks()) {
-    //         // icmp_branch_to_branch(block);
-    //         sra_sll_to_and(block);
-    //         // lsw_to_lsd(block);
-    //         li_to_lui(block);
-    //     }
-    // }
 }
 
 bool PeepHole::peephole() {
@@ -77,7 +44,7 @@ bool PeepHole::peephole() {
 
         // 正序遍历blocks
         for (auto *block : function->get_blocks()) {
-            mv_sd_optimize(block);
+            // mv_sd_optimize(block);
             auto &instructions = block->get_insts();
 
             for (auto inst_iter = instructions.begin(); inst_iter != instructions.end();) {
@@ -1406,7 +1373,9 @@ bool PeepHole::mv_sd_optimize(backend::riscv::RVBasicBlock *block) {
 
                     if (new_store) {
                         is_finished = false;
-                        before_instr->delete_self();
+                        if (before_instr->get_def()->get_graph_uses().size() == 2) {
+                            before_instr->delete_self();
+                        }
                         iter = (*iter)->replace_self(new_store);
                         // 无论是否替换都要++iter
                     }

@@ -78,6 +78,9 @@ private:
     std::vector<int> can_optimize(long long num);
     int get_shift(int temp);
 
+    // 库函数判断辅助函数
+    static bool is_no_stack_frame_lib_function(const std::string &func_name);
+
 private:
     ir::Module *ir_module = nullptr;
     RVModule *rv_module = nullptr;

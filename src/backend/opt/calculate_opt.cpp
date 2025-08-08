@@ -26,7 +26,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
             // li_0_to_mv_zero(block);
             pre_ra_const_value_reuse(block);
             pre_ra_const_imm_cal_reuse(block);
-            // pre_ra_const_pointer_reuse(block);
+            pre_ra_const_pointer_reuse(block);
             add_zero_to_mv(block);
             // addi_ls_to_ls_offset(block);
             one_to_zero_beq(block);
@@ -44,7 +44,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
             sra_sll_to_and(block);
             // lsw_to_lsd(block);
             li_to_lui(block);
-            slliw_add_to_shadd(block);
+            // slliw_add_to_shadd(block);
         }
     }
 }
@@ -844,8 +844,8 @@ void CalculateOpt::slliw_add_to_shadd(backend::riscv::RVBasicBlock *block) {
             if (current_instr->get_def()->get_graph_uses().size() == 2) {
                 // logger::INFO("deleted: ", current_instr->to_string());
                 current_instr->delete_self();
+                iter = next_instr->replace_self(new_shadd);
             }
-            iter = next_instr->replace_self(new_shadd);
         } else {
             ++iter;
         }
