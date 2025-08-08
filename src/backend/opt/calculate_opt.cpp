@@ -51,6 +51,20 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
             }
         }
     }
+
+    bool is_finished = false;
+    while (!is_finished) {
+        is_finished = true;
+        for (const auto &[name, function] : module->get_functions()) {
+            // 跳过外部函数
+            if (function->is_external()) continue;
+
+            for (auto *block : function->get_blocks()) {
+                is_finished &= remove_zero_sp_offset(block);
+                is_finished &= li_mv_to_li(block);
+            }
+        }
+    }
 }
 
 void CalculateOpt::run_aft_bin(backend::riscv::RVModule *module) {
@@ -879,6 +893,137 @@ void CalculateOpt::slliw_add_to_shadd(backend::riscv::RVBasicBlock *block) {
             ++iter;
         }
     }
+}
+
+bool CalculateOpt::remove_zero_sp_offset(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
+    auto &instructions = block->get_insts();
+
+    // 如果指令数量少于4，无法匹配模式
+    if (instructions.size() < 4) {
+        return is_finished;
+    }
+
+    // 遍历指令，寻找匹配的模式
+    for (auto it = instructions.begin(); it != std::prev(instructions.end(), 3);) {
+        auto *li_instr = *it;
+        auto *sub_instr = *std::next(it);
+        auto *jal_instr = *std::next(it, 2);
+        auto *add_instr = *std::next(it, 3);
+
+        // 检查是否为加载StackFixer的LI指令，加载0到s1
+        if (li_instr->get_type() == backend::riscv::RVInstType::LI) {
+            const auto &li_operands = li_instr->get_operands();
+            auto *li_rd = dynamic_cast<backend::riscv::RVReg *>(li_operands[0]);
+            auto *li_stk = dynamic_cast<backend::riscv::RVStackFixer *>(li_operands[1]);
+
+            // 检查是否为SUB指令，sp = sp - s1
+            if (sub_instr->get_type() == backend::riscv::RVInstType::SUB) {
+                const auto &sub_operands = sub_instr->get_operands();
+                auto *sub_rd = dynamic_cast<backend::riscv::RVReg *>(sub_operands[0]);
+                auto *sub_rs1 = dynamic_cast<backend::riscv::RVReg *>(sub_operands[1]);
+                auto *sub_rs2 = dynamic_cast<backend::riscv::RVReg *>(sub_operands[2]);
+
+                // 检查是否为JAL指令
+                if (jal_instr->get_type() == backend::riscv::RVInstType::CALL) {
+                    // 检查是否为ADD指令，sp = sp + s1
+                    if (add_instr->get_type() == backend::riscv::RVInstType::ADD) {
+                        const auto &add_operands = add_instr->get_operands();
+                        auto *add_rd = dynamic_cast<backend::riscv::RVReg *>(add_operands[0]);
+                        auto *add_rs1 = dynamic_cast<backend::riscv::RVReg *>(add_operands[1]);
+                        auto *add_rs2 = dynamic_cast<backend::riscv::RVReg *>(add_operands[2]);
+
+                        // 获取sp和s1寄存器
+                        auto *sp_reg = backend::riscv::reg_info::get_sp();
+                        auto *s1_reg = backend::riscv::reg_info::get_cpu_reg(9);
+
+                        // 检查模式匹配条件：
+                        // 1. li s1, 0
+                        // 2. sub sp, sp, s1
+                        // 3. jal getint (或其他函数调用)
+                        // 4. add sp, sp, s1
+                        if (li_stk && li_stk->get_aligned_offset() == 0 && li_rd == s1_reg && sub_rd == sp_reg &&
+                            sub_rs1 == sp_reg && sub_rs2 == s1_reg && add_rd == sp_reg && add_rs1 == sp_reg &&
+                            add_rs2 == s1_reg) {
+                            // 删除LI指令
+                            li_instr->delete_self();
+                            // 删除SUB指令
+                            sub_instr->delete_self();
+                            // 删除ADD指令
+                            it = add_instr->delete_self();
+
+                            is_finished = false;
+                            continue;  // 跳过++it，因为删除操作已经更新了迭代器
+                        }
+                    }
+                }
+            }
+        }
+
+        ++it;
+    }
+
+    return is_finished;
+}
+
+bool CalculateOpt::li_mv_to_li(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
+    // logger::INFO("li_mv_to_li");
+    // 遍历基本块中的所有指令
+    auto &instructions = block->get_insts();
+
+    // 如果指令列表为空或只有一个指令，直接返回
+    if (instructions.size() < 2) {
+        return is_finished;
+    }
+
+    for (auto it = instructions.begin(); it != std::prev(instructions.end());) {
+        auto *current_instr = *it;
+        auto *next_instr = *std::next(it);
+
+        // 检查当前指令是否为LI指令
+        if (current_instr->get_type() == backend::riscv::RVInstType::LI) {
+            const auto &li_operands = current_instr->get_operands();
+            auto *li_rd = dynamic_cast<backend::riscv::RVReg *>(li_operands[0]);
+            auto *li_imm = dynamic_cast<backend::riscv::RVImmediate *>(li_operands[1]);
+
+            // 检查下一条指令是否为MV指令
+            if (next_instr->get_type() == backend::riscv::RVInstType::MV) {
+                const auto &mv_operands = next_instr->get_operands();
+                auto *mv_rd = dynamic_cast<backend::riscv::RVReg *>(mv_operands[0]);
+                auto *mv_rs1 = dynamic_cast<backend::riscv::RVReg *>(mv_operands[1]);
+
+                // 检查LI指令的立即数是否为0
+                if (li_imm && li_imm->value() == 0) {
+                    // 检查LI指令的目标寄存器是否与MV指令的源寄存器相同
+                    if (li_rd && mv_rs1 && li_rd == mv_rs1) {
+                        // 检查两个寄存器都是虚拟寄存器
+                        if (dynamic_cast<backend::riscv::RVVirReg *>(li_rd) &&
+                            dynamic_cast<backend::riscv::RVVirReg *>(mv_rd)) {
+                            // 检查LI指令的目标寄存器只在这两条指令中出现
+                            const auto &li_rd_uses = li_rd->get_graph_uses();
+                            if (li_rd_uses.size() == 2) {
+                                // 创建新的LI指令：li mv_rd, 0
+                                auto *new_li_inst =
+                                    backend::riscv::RVLi::create(mv_rd, backend::riscv::RVImmediate::create(0));
+
+                                // 删除LI指令
+                                current_instr->delete_self();
+                                // 替换MV指令
+                                it = next_instr->replace_self(new_li_inst);
+                                is_finished = false;
+                                continue;  // 跳过++it，因为删除操作已经更新了迭代器
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        ++it;
+    }
+
+    return is_finished;
 }
 
 }  // namespace backend::opt
