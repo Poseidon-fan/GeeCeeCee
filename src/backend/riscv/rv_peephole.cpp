@@ -44,7 +44,7 @@ bool PeepHole::peephole() {
 
         // 正序遍历blocks
         for (auto *block : function->get_blocks()) {
-            // mv_sd_optimize(block);
+            is_finished &= mv_sd_optimize(block);
             auto &instructions = block->get_insts();
 
             for (auto inst_iter = instructions.begin(); inst_iter != instructions.end();) {
