@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <cassert>
 #include <functional>
+#include <map>
 #include <stack>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -103,7 +103,7 @@ void RVRegAllocator::allocate_function(RVFunction *func) {
             auto &insts = block->get_insts();
             for (auto *inst : insts) {
                 // logger::INFO(inst->to_string());
-                std::unordered_map<RVReg *, RVReg *> replace_map;
+                std::map<RVReg *, RVReg *> replace_map;
                 for (auto *operand : inst->get_operands()) {
                     auto *vir_op = dynamic_cast<RVVirReg *>(operand);
                     if (vir_op && color.find(vir_op) != color.end()) {
@@ -255,10 +255,10 @@ void RVRegAllocator::build_graph(RVFunction *func) {
                     live_out.erase(src);
 
                     if (move_list.find(src) == move_list.end()) {
-                        move_list[src] = std::unordered_set<RVInstruction *>();
+                        move_list[src] = std::set<RVInstruction *>();
                     }
                     if (move_list.find(dst) == move_list.end()) {
-                        move_list[dst] = std::unordered_set<RVInstruction *>();
+                        move_list[dst] = std::set<RVInstruction *>();
                     }
 
                     move_list[src].insert(inst);
@@ -639,21 +639,21 @@ void RVRegAllocator::decrement_degree(RVReg *m) {
 
 bool RVRegAllocator::move_related(RVReg *n) { return !node_moves(n).empty(); }
 
-std::unordered_set<RVInstruction *> RVRegAllocator::node_moves(RVReg *n) {
-    std::unordered_set<RVInstruction *> result;
+std::set<RVInstruction *> RVRegAllocator::node_moves(RVReg *n) {
+    std::set<RVInstruction *> result;
     if (move_list.find(n) != move_list.end()) {
         for (auto *x : move_list[n]) {
             result.insert(x);
         }
     }
 
-    std::unordered_set<RVInstruction *> tmp_set;
+    std::set<RVInstruction *> tmp_set;
     for (auto *x : active_moves) {
         tmp_set.insert(x);
     }
     for (auto &worklist_move : worklist_moves) tmp_set.insert(worklist_move);
 
-    std::unordered_set<RVInstruction *> intersection;
+    std::set<RVInstruction *> intersection;
     for (auto *m : result) {
         if (tmp_set.find(m) != tmp_set.end()) {
             intersection.insert(m);

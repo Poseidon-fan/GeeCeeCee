@@ -15,36 +15,40 @@
 namespace backend::opt {
 
 void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
-    // 第一轮的局部值复用只能跑一遍
-    for (const auto &[name, function] : module->get_functions()) {
-        // 跳过外部函数（blocks为空的函数）
-        if (function->is_external()) continue;
+    for (int i = 0; i < 1; i++) {
+        // 第一轮：局部值复用只能跑一遍，影响if-combine2
+        for (const auto &[name, function] : module->get_functions()) {
+            // 跳过外部函数（blocks为空的函数）
+            if (function->is_external()) continue;
 
-        // 对每个基本块执行优化
-        for (auto *block : function->get_blocks()) {
-            useless_ls_remove(block);
-            // li_0_to_mv_zero(block);
-            pre_ra_const_value_reuse(block);
-            pre_ra_const_imm_cal_reuse(block);
-            pre_ra_const_pointer_reuse(block);
-            add_zero_to_mv(block);
-            // addi_ls_to_ls_offset(block);
-            one_to_zero_beq(block);
-            // seqz_branch_reverse(block);
+            // 对每个基本块执行优化
+            for (auto *block : function->get_blocks()) {
+                useless_ls_remove(block);
+                // li_0_to_mv_zero(block);
+                pre_ra_const_value_reuse(block);
+                pre_ra_const_imm_cal_reuse(block);
+                pre_ra_const_pointer_reuse(block);
+                add_zero_to_mv(block);
+                // addi_ls_to_ls_offset(block);
+                one_to_zero_beq(block);
+                // seqz_branch_reverse(block);
+            }
         }
     }
 
-    // 第二轮：对每个函数的基本块执行额外的优化
-    for (const auto &[name, function] : module->get_functions()) {
-        // 跳过外部函数
-        if (function->is_external()) continue;
+    for (int i = 0; i < 1; i++) {
+        // 第二轮：额外的优化只能跑一遍，影响if-combine3
+        for (const auto &[name, function] : module->get_functions()) {
+            // 跳过外部函数
+            if (function->is_external()) continue;
 
-        for (auto *block : function->get_blocks()) {
-            // icmp_branch_to_branch(block);
-            sra_sll_to_and(block);
-            // lsw_to_lsd(block);
-            li_to_lui(block);
-            // slliw_add_to_shadd(block);
+            for (auto *block : function->get_blocks()) {
+                // icmp_branch_to_branch(block);
+                sra_sll_to_and(block);
+                // lsw_to_lsd(block);
+                li_to_lui(block);
+                // slliw_add_to_shadd(block);
+            }
         }
     }
 }
