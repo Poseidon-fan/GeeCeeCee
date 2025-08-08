@@ -22,33 +22,29 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
 
         // 对每个基本块执行优化
         for (auto *block : function->get_blocks()) {
-            add_zero_to_mv(block);
             useless_ls_remove(block);
             // li_0_to_mv_zero(block);
             pre_ra_const_value_reuse(block);
             pre_ra_const_imm_cal_reuse(block);
             pre_ra_const_pointer_reuse(block);
+            add_zero_to_mv(block);
             // addi_ls_to_ls_offset(block);
             one_to_zero_beq(block);
             // seqz_branch_reverse(block);
         }
     }
 
-    bool is_finished = false;
-    while (!is_finished) {
-        is_finished = true;
-        // 第二轮：对每个函数的基本块执行额外的优化
-        for (const auto &[name, function] : module->get_functions()) {
-            // 跳过外部函数
-            if (function->is_external()) continue;
+    // 第二轮：对每个函数的基本块执行额外的优化
+    for (const auto &[name, function] : module->get_functions()) {
+        // 跳过外部函数
+        if (function->is_external()) continue;
 
-            for (auto *block : function->get_blocks()) {
-                // icmp_branch_to_branch(block);
-                is_finished &= sra_sll_to_and(block);
-                // lsw_to_lsd(block);
-                is_finished &= li_to_lui(block);
-                // slliw_add_to_shadd(block);
-            }
+        for (auto *block : function->get_blocks()) {
+            // icmp_branch_to_branch(block);
+            sra_sll_to_and(block);
+            // lsw_to_lsd(block);
+            li_to_lui(block);
+            // slliw_add_to_shadd(block);
         }
     }
 }
