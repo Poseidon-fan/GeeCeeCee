@@ -1623,7 +1623,7 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
                     break;
                 case CmpType::NE:
                     bb->add_inst(RVSubw::create(result, rhs, lhs));
-                    bb->add_inst(RVSltu::create(result, result, reg_info::get_zero()));
+                    bb->add_inst(RVSltu::create(result, reg_info::get_zero(), result));
                     break;
                 case CmpType::SLT:
                     bb->add_inst(RVSlt::create(result, lhs, rhs));

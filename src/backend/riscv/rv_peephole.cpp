@@ -163,142 +163,6 @@ void PeepHole::useless_ls_remove(backend::riscv::RVBasicBlock *block) {
     }
 }
 
-void PeepHole::li_0_to_mv_zero(backend::riscv::RVBasicBlock *block) {
-    // logger::INFO("li_0_to_mv_zero");
-    // 遍历基本块中的所有指令
-    auto &instructions = block->get_insts();
-
-    // 如果指令列表为空，直接返回
-    if (instructions.empty()) {
-        return;
-    }
-
-    for (auto it = instructions.begin(); it != instructions.end();) {
-        auto *inst = *it;
-
-        // 检查是否是LI指令
-        if (inst->get_type() == backend::riscv::RVInstType::LI) {
-            const auto &operands = inst->get_operands();
-            auto *rd = operands[0];
-            auto *imm = operands[1];
-
-            // 检查立即数是否为0
-            if (auto *immediate = dynamic_cast<backend::riscv::RVImmediate *>(imm)) {
-                if (immediate->value() == 0) {
-                    // 创建mv指令：mv rd, zero
-                    auto *mv_inst = backend::riscv::RVMv::create(rd, backend::riscv::reg_info::get_zero());
-                    // logger::INFO("li_0_to_mv_zero");
-                    // logger::INFO((*it)->to_string());
-                    // logger::INFO(mv_inst->to_string());
-                    it = (*it)->replace_self(mv_inst);
-                    continue;
-                }
-            }
-        }
-
-        ++it;
-    }
-}
-
-void PeepHole::add_zero_to_mv(backend::riscv::RVBasicBlock *block) {
-    // logger::INFO("add_zero_to_mv");
-    // 遍历基本块中的所有指令
-    auto &instructions = block->get_insts();
-
-    // 如果指令列表为空，直接返回
-    if (instructions.empty()) {
-        return;
-    }
-
-    for (auto it = instructions.begin(); it != instructions.end();) {
-        auto *inst = *it;
-
-        // 检查是否是ADD或ADDW指令
-        if (inst->get_type() == backend::riscv::RVInstType::ADD ||
-            inst->get_type() == backend::riscv::RVInstType::ADDW) {
-            const auto &operands = inst->get_operands();
-            auto *rd = operands[0];
-            auto *rs1 = operands[1];
-            auto *rs2 = operands[2];
-
-            // 检查rs2是否是零寄存器
-            if (rs2 == backend::riscv::reg_info::get_zero()) {
-                // logger::INFO(inst->to_string());
-                // 创建mv指令：mv rd, rs1
-                auto *mv_inst = backend::riscv::RVMv::create(rd, rs1);
-                it = (*it)->replace_self(mv_inst);
-                continue;
-            }
-
-            // 检查rs1是否是零寄存器
-            if (rs1 == backend::riscv::reg_info::get_zero()) {
-                // 创建mv指令：mv rd, rs2
-                auto *mv_inst = backend::riscv::RVMv::create(rd, rs2);
-                it = (*it)->replace_self(mv_inst);
-                continue;
-            }
-        }
-
-        ++it;
-    }
-}
-
-void PeepHole::one_to_zero_beq(backend::riscv::RVBasicBlock *block) {
-    // 遍历指令列表，检查相邻的指令对
-    auto &instructions = block->get_insts();
-    for (auto it = instructions.begin(); it != std::prev(instructions.end());) {
-        auto *current_instr = *it;
-        auto *next_instr = *std::next(it);
-        backend::riscv::RVInstruction *new_branch = nullptr;
-
-        // 检查当前指令是否为LI指令
-        if (current_instr->get_type() == backend::riscv::RVInstType::LI) {
-            const auto &li_operands = current_instr->get_operands();
-            auto *rd = dynamic_cast<backend::riscv::RVReg *>(li_operands[0]);
-            auto *imm = dynamic_cast<backend::riscv::RVImmediate *>(li_operands[1]);
-
-            // 检查下一个指令是否为分支指令
-            if (next_instr->is_b_type_ins()) {
-                const auto &branch_operands = next_instr->get_operands();
-                auto *rs1 = dynamic_cast<backend::riscv::RVReg *>(branch_operands[0]);
-                auto *rs2 = dynamic_cast<backend::riscv::RVReg *>(branch_operands[1]);
-                auto *target = dynamic_cast<backend::riscv::RVLabel *>(branch_operands[2]);
-
-                // 获取zero寄存器
-                auto *zero = backend::riscv::reg_info::get_zero();
-
-                // 检查各种优化条件并直接替换
-                if (imm->value() == 1) {
-                    if (rs1 == rd && next_instr->get_type() == backend::riscv::RVInstType::BGT) {
-                        // li rd, 1; bgt rd, rs2, target -> bge zero, rs2, target
-                        new_branch = backend::riscv::RVBge::create(zero, rs2, target);
-                    } else if (rs2 == rd && next_instr->get_type() == backend::riscv::RVInstType::BLT) {
-                        // li rd, 1; blt rs1, rd, target -> ble rs1, zero, target
-                        new_branch = backend::riscv::RVBle::create(rs1, zero, target);
-                    }
-                } else if (imm->value() == -1) {
-                    if (rs2 == rd && next_instr->get_type() == backend::riscv::RVInstType::BGT) {
-                        // li rd, -1; bgt rs1, rd, target -> bge rs1, zero, target
-                        new_branch = backend::riscv::RVBge::create(rs1, zero, target);
-                    } else if (rs1 == rd && next_instr->get_type() == backend::riscv::RVInstType::BLT) {
-                        // li rd, -1; blt rd, rs2, target -> ble zero, rs2, target
-                        new_branch = backend::riscv::RVBle::create(zero, rs2, target);
-                    }
-                }
-            }
-        }
-        if (new_branch) {
-            // logger::INFO("one_to_zero_beq", block->get_name());
-            // logger::INFO(current_instr->to_string());
-            // logger::INFO(next_instr->to_string());
-            it = (*it)->delete_self();
-            it = (*it)->replace_self(new_branch);
-        } else {
-            ++it;
-        }
-    }
-}
-
 bool PeepHole::move_same_reg_optimize(RVBasicBlock::InstIterator &inst_iter, RVBasicBlock::InstList &instructions) {
     bool finished = true;
     if (inst_iter != instructions.end() && (*inst_iter)->is_move_ins()) {
@@ -576,93 +440,6 @@ bool PeepHole::move_useless_mv(RVBasicBlock::InstIterator &inst_iter, RVBasicBlo
     return finished;
 }
 
-void PeepHole::sra_sll_to_and(backend::riscv::RVBasicBlock *block) {
-    // 将连续的sraiw和slliw指令优化为andi指令
-    auto &instructions = block->get_insts();
-
-    // 遍历指令列表，检查相邻的指令对
-    for (auto iter = instructions.begin(); iter != std::prev(instructions.end());) {
-        backend::riscv::RVInstruction *current_instr = *iter;
-        backend::riscv::RVInstruction *next_instr = *std::next(iter);
-        backend::riscv::RVInstruction *new_andi = nullptr;
-
-        // 检查当前指令是否为SRAIW
-        if (current_instr->get_type() == backend::riscv::RVInstType::SRAIW) {
-            // 检查下一条指令是否为SLLIW
-            if (next_instr->get_type() == backend::riscv::RVInstType::SLLIW) {
-                const auto &sraiw_operands = current_instr->get_operands();
-                const auto &slliw_operands = next_instr->get_operands();
-
-                // 获取SRAIW的操作数
-                auto *sraiw_rd = dynamic_cast<backend::riscv::RVReg *>(sraiw_operands[0]);
-                auto *sraiw_rs1 = dynamic_cast<backend::riscv::RVReg *>(sraiw_operands[1]);
-                auto *sraiw_imm = dynamic_cast<backend::riscv::RVImmediate *>(sraiw_operands[2]);
-
-                // 获取SLLIW的操作数
-                auto *slliw_rd = dynamic_cast<backend::riscv::RVReg *>(slliw_operands[0]);
-                auto *slliw_rs1 = dynamic_cast<backend::riscv::RVReg *>(slliw_operands[1]);
-                auto *slliw_imm = dynamic_cast<backend::riscv::RVImmediate *>(slliw_operands[2]);
-
-                // 检查立即数值是否相同
-                if (sraiw_imm && slliw_imm && sraiw_imm->value() == slliw_imm->value()) {
-                    // 检查SRAIW的目标寄存器是否与SLLIW的源寄存器相同
-                    if (sraiw_rd && slliw_rs1 && sraiw_rd == slliw_rs1) {
-                        // 计算ANDI的立即数值：-(1 << shift_amount)
-                        int shift_amount = static_cast<int>(slliw_imm->value());
-                        int andi_value = -(1 << shift_amount);
-
-                        // 检查立即数是否在有效范围内（-2047到2047）
-                        if (andi_value >= -2048) {
-                            // 创建新的ANDI指令
-                            new_andi = backend::riscv::RVAndi::create(
-                                slliw_rd,                                        // 目标寄存器
-                                sraiw_rs1,                                       // 源寄存器
-                                backend::riscv::RVImmediate::create(andi_value)  // 立即数
-                            );
-                        }
-                    }
-                }
-            }
-        }
-        if (new_andi) {
-            iter = (*iter)->delete_self();
-            iter = (*iter)->replace_self(new_andi);
-        } else {
-            ++iter;
-        }
-    }
-}
-
-void PeepHole::li_to_lui(backend::riscv::RVBasicBlock *block) {
-    auto &instructions = block->get_insts();
-
-    for (auto it = instructions.begin(); it != instructions.end();) {
-        auto *inst = *it;
-        backend::riscv::RVInstruction *lui_inst = nullptr;
-        // 检查是否是Li指令
-        if (inst->get_type() == backend::riscv::RVInstType::LI) {
-            const auto &operands = inst->get_operands();
-            // Li指令格式：li rd, imm，操作数为[rd, imm]
-            auto *imm_operand = operands[1];
-            if (auto *imm = dynamic_cast<backend::riscv::RVImmediate *>(imm_operand)) {
-                long long value = imm->value();
-
-                if (value >= 0 && value <= 0x7fffffff && ((value >> 12) << 12) == value) {
-                    // 创建新的Lui指令：lui rd, (value >> 12)
-                    auto *def_reg = inst->get_def();
-                    auto *new_imm = backend::riscv::RVImmediate::create(value >> 12);
-                    lui_inst = backend::riscv::RVLui::create(def_reg, new_imm);
-                }
-            }
-        }
-        if (lui_inst) {
-            it = (*it)->replace_self(lui_inst);
-        } else {
-            ++it;
-        }
-    }
-}
-
 // 合并block
 bool PeepHole::jump_optimize(RVFunction *function, RVBasicBlock *block) {
     bool finished = true;
@@ -913,7 +690,7 @@ void PeepHole::delete_useless_label() {
     // TODO: 实现无用标签的删除
 }
 
-// 刚好原来的Br指令都是与zero进行比较
+// 刚好原来的Br指令都是与zero进行比较，而且都对应bne
 void PeepHole::branch_optimize() {
     // logger::INFO("Branching optimization...");
     // 遍历所有函数
@@ -941,11 +718,11 @@ void PeepHole::branch_optimize() {
 
                         // 如果不是分支指令或者不能移动，则不能优化
                         if (!user_inst->is_branch_ins() ||
-                            !ok2_move(inst_iter,
-                                      std::find(instructions.begin(), instructions.end(), user_inst),
-                                      instr->get_operands()[0],
-                                      instr->get_operands()[1],
-                                      instructions)) {
+                            !check_between_icmp_and_br(inst_iter,
+                                                       std::find(instructions.begin(), instructions.end(), user_inst),
+                                                       instr->get_operands()[0],
+                                                       instr->get_operands()[1],
+                                                       instructions)) {
                             can_optimize = false;
                             break;
                         }
@@ -994,7 +771,7 @@ void PeepHole::branch_optimize() {
                     auto prev_iter = std::prev(inst_iter);
                     auto *prev_instr = *prev_iter;
 
-                    if (prev_instr->get_type() == RVInstType::SUB) {
+                    if (prev_instr->get_type() == RVInstType::SUBW) {
                         auto *op1 = prev_instr->get_operands()[1];
                         auto *op2 = prev_instr->get_operands()[2];
 
@@ -1006,11 +783,12 @@ void PeepHole::branch_optimize() {
                             if (user_inst == instr || user_inst == prev_instr) continue;
 
                             if (!user_inst->is_branch_ins() ||
-                                !ok2_move(inst_iter,
-                                          std::find(instructions.begin(), instructions.end(), user_inst),
-                                          op1,
-                                          op2,
-                                          instructions)) {
+                                !check_between_icmp_and_br(
+                                    inst_iter,
+                                    std::find(instructions.begin(), instructions.end(), user_inst),
+                                    op1,
+                                    op2,
+                                    instructions)) {
                                 can_optimize = false;
                                 break;
                             }
@@ -1031,9 +809,9 @@ void PeepHole::branch_optimize() {
                                 RVInstruction *new_branch = nullptr;
 
                                 if (branch_inst->get_type() == RVInstType::BNE) {
-                                    new_branch = RVBge::create(op2, op1, label);
+                                    new_branch = RVBle::create(op1, op2, label);
                                 } else if (branch_inst->get_type() == RVInstType::BEQ) {
-                                    new_branch = RVBlt::create(op2, op1, label);
+                                    new_branch = RVBgt::create(op1, op2, label);
                                 }
 
                                 if (new_branch) {
@@ -1060,7 +838,7 @@ void PeepHole::branch_optimize() {
                     auto prev_iter = std::prev(inst_iter);
                     auto *prev_instr = *prev_iter;
 
-                    if (prev_instr->get_type() == RVInstType::SUB) {
+                    if (prev_instr->get_type() == RVInstType::SUBW) {
                         auto *op1 = prev_instr->get_operands()[1];
                         auto *op2 = prev_instr->get_operands()[2];
 
@@ -1072,11 +850,12 @@ void PeepHole::branch_optimize() {
                             if (user_inst == instr || user_inst == prev_instr) continue;
 
                             if (!user_inst->is_branch_ins() ||
-                                !ok2_move(inst_iter,
-                                          std::find(instructions.begin(), instructions.end(), user_inst),
-                                          op1,
-                                          op2,
-                                          instructions)) {
+                                !check_between_icmp_and_br(
+                                    inst_iter,
+                                    std::find(instructions.begin(), instructions.end(), user_inst),
+                                    op1,
+                                    op2,
+                                    instructions)) {
                                 can_optimize = false;
                                 break;
                             }
@@ -1097,9 +876,9 @@ void PeepHole::branch_optimize() {
                                 RVInstruction *new_branch = nullptr;
 
                                 if (branch_inst->get_type() == RVInstType::BNE) {
-                                    new_branch = RVBne::create(op2, op1, label);
+                                    new_branch = RVBeq::create(op1, op2, label);
                                 } else if (branch_inst->get_type() == RVInstType::BEQ) {
-                                    new_branch = RVBeq::create(op2, op1, label);
+                                    new_branch = RVBne::create(op1, op2, label);
                                 }
 
                                 if (new_branch) {
@@ -1126,7 +905,7 @@ void PeepHole::branch_optimize() {
                     auto prev_iter = std::prev(inst_iter);
                     auto *prev_instr = *prev_iter;
 
-                    if (prev_instr->get_type() == RVInstType::SUB) {
+                    if (prev_instr->get_type() == RVInstType::SUBW) {
                         auto *op1 = prev_instr->get_operands()[1];
                         auto *op2 = prev_instr->get_operands()[2];
 
@@ -1138,11 +917,12 @@ void PeepHole::branch_optimize() {
                             if (user_inst == instr || user_inst == prev_instr) continue;
 
                             if (!user_inst->is_branch_ins() ||
-                                !ok2_move(inst_iter,
-                                          std::find(instructions.begin(), instructions.end(), user_inst),
-                                          op1,
-                                          op2,
-                                          instructions)) {
+                                !check_between_icmp_and_br(
+                                    inst_iter,
+                                    std::find(instructions.begin(), instructions.end(), user_inst),
+                                    op1,
+                                    op2,
+                                    instructions)) {
                                 can_optimize = false;
                                 break;
                             }
@@ -1163,9 +943,9 @@ void PeepHole::branch_optimize() {
                                 RVInstruction *new_branch = nullptr;
 
                                 if (branch_inst->get_type() == RVInstType::BNE) {
-                                    new_branch = RVBne::create(op2, op1, label);
+                                    new_branch = RVBne::create(op1, op2, label);
                                 } else if (branch_inst->get_type() == RVInstType::BEQ) {
-                                    new_branch = RVBeq::create(op2, op1, label);
+                                    new_branch = RVBeq::create(op1, op2, label);
                                 }
 
                                 if (new_branch) {
@@ -1294,11 +1074,11 @@ std::unordered_set<RVPhyReg *> PeepHole::get_def_phi_reg(RVInstruction *inst) {
     return ret;
 }
 
-bool PeepHole::ok2_move(RVBasicBlock::InstIterator cmp_iter,
-                        RVBasicBlock::InstIterator br_iter,
-                        RVOperand *op1,
-                        RVOperand *op2,
-                        RVBasicBlock::InstList &instructions) {
+bool PeepHole::check_between_icmp_and_br(RVBasicBlock::InstIterator cmp_iter,
+                                         RVBasicBlock::InstIterator br_iter,
+                                         RVOperand *op1,
+                                         RVOperand *op2,
+                                         RVBasicBlock::InstList &instructions) {
     // 在同一个块内，且中间无其他节点 defReg 为cmp_iter的Op
     auto ins_iter = cmp_iter;
     while (ins_iter != instructions.end()) {
