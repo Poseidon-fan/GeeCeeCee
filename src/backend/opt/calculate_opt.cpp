@@ -61,6 +61,8 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
 
             for (auto *block : function->get_blocks()) {
                 is_finished &= li_mv_to_li(block);
+                is_finished &= sw_lw_to_sw_mv(block);
+                is_finished &= remove_redundant_sw(block);
             }
         }
     }
@@ -975,6 +977,161 @@ bool CalculateOpt::li_mv_to_li(backend::riscv::RVBasicBlock *block) {
         }
 
         ++it;
+    }
+
+    return is_finished;
+}
+
+bool CalculateOpt::sw_lw_to_sw_mv(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
+    // 遍历基本块中的所有指令，检查相邻的sw和lw指令对
+    auto &instructions = block->get_insts();
+
+    // 如果指令列表为空或只有一个指令，直接返回
+    if (instructions.size() < 2) {
+        return is_finished;
+    }
+
+    for (auto it = instructions.begin(); it != instructions.end();) {
+        // 检查是否有下一条指令
+        auto next_it = std::next(it);
+        if (next_it == instructions.end()) {
+            break;
+        }
+
+        backend::riscv::RVInstruction *current_instr = *it;
+        backend::riscv::RVInstruction *next_instr = *next_it;
+
+        // 检查当前指令是否为SW指令
+        if (current_instr->get_type() == backend::riscv::RVInstType::SW) {
+            // 检查下一条指令是否为LW指令
+            if (next_instr->get_type() == backend::riscv::RVInstType::LW) {
+                const auto &sw_operands = current_instr->get_operands();
+                const auto &lw_operands = next_instr->get_operands();
+
+                // 获取SW指令的操作数：sw rs2, offset(rs1)
+                auto *sw_rs2 = dynamic_cast<backend::riscv::RVReg *>(sw_operands[1]);  // 存储的值
+                auto *sw_rs1 = dynamic_cast<backend::riscv::RVReg *>(sw_operands[0]);  // 基址寄存器
+                auto *sw_offset = sw_operands[2];                                      // 偏移量
+
+                // 获取LW指令的操作数：lw rd, offset(rs1)
+                auto *lw_rd = dynamic_cast<backend::riscv::RVReg *>(lw_operands[0]);   // 目标寄存器
+                auto *lw_rs1 = dynamic_cast<backend::riscv::RVReg *>(lw_operands[1]);  // 基址寄存器
+                auto *lw_offset = lw_operands[2];                                      // 偏移量
+
+                // 检查基址寄存器是否相同
+                if (sw_rs1 && lw_rs1 && sw_rs1 == lw_rs1) {
+                    // 检查偏移量是否相同
+                    bool offset_match = false;
+                    if (sw_offset->get_kind() == backend::riscv::RVOperand::Kind::IMM &&
+                        lw_offset->get_kind() == backend::riscv::RVOperand::Kind::IMM) {
+                        // 立即数偏移量比较
+                        auto *sw_imm = dynamic_cast<backend::riscv::RVImmediate *>(sw_offset);
+                        auto *lw_imm = dynamic_cast<backend::riscv::RVImmediate *>(lw_offset);
+                        offset_match = (sw_imm && lw_imm && sw_imm->value() == lw_imm->value());
+                    } else {
+                        // 其他类型的偏移量，比较字符串表示
+                        offset_match = (sw_offset->to_string() == lw_offset->to_string());
+                    }
+
+                    if (offset_match && sw_rs2 && lw_rd) {
+                        // 地址完全匹配，可以优化
+                        // 创建mv指令：mv lw_rd, sw_rs2
+                        auto *mv_inst = backend::riscv::RVMv::create(lw_rd, sw_rs2);
+
+                        // 替换LW指令为MV指令
+                        it = next_instr->replace_self(mv_inst);
+                        is_finished = false;
+                        continue;
+                    }
+                }
+            }
+        }
+
+        ++it;
+    }
+
+    return is_finished;
+}
+
+bool CalculateOpt::remove_redundant_sw(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
+    // 删除多余的SW语句：对同一地址的多次写入只保留最后一次
+    auto &instructions = block->get_insts();
+
+    // 如果指令列表为空，直接返回
+    if (instructions.empty()) {
+        return is_finished;
+    }
+
+    // 用于存储每个内存地址的最后一次写入指令
+    std::unordered_map<std::string, std::vector<backend::riscv::RVInstruction *>> address_to_stores;
+
+    // 第一遍：收集所有SW指令按地址分组
+    for (auto *inst : instructions) {
+        if (inst->is_store_ins()) {
+            const auto &operands = inst->get_operands();
+            auto *base_reg = dynamic_cast<backend::riscv::RVReg *>(operands[0]);  // 基址寄存器
+            auto *offset = operands[2];                                           // 偏移量
+
+            if (base_reg && offset) {
+                // 构建地址标识符：基址寄存器名 + 偏移量
+                std::string address_key = base_reg->to_string() + "+" + offset->to_string();
+                address_to_stores[address_key].push_back(inst);
+            }
+        }
+    }
+
+    // 第二遍：对每个地址，检查是否存在Load操作阻止优化
+    for (auto &[address_key, store_list] : address_to_stores) {
+        if (store_list.size() <= 1) {
+            continue;  // 只有一次写入，无需优化
+        }
+
+        // 解析地址键
+        size_t plus_pos = address_key.find('+');
+        if (plus_pos == std::string::npos) continue;
+
+        std::string base_name = address_key.substr(0, plus_pos);
+        std::string offset_str = address_key.substr(plus_pos + 1);
+
+        // 从第一个SW到最后一个SW之间，检查是否有对该地址的Load
+        auto first_store_it = std::find(instructions.begin(), instructions.end(), store_list.front());
+        auto last_store_it = std::find(instructions.begin(), instructions.end(), store_list.back());
+
+        bool has_interfering_load = false;
+
+        // 在范围内查找Load指令
+        for (auto it = first_store_it; it != last_store_it && it != instructions.end(); ++it) {
+            backend::riscv::RVInstruction *inst = *it;
+
+            // 检查是否为Load指令
+            if (inst->is_load_ins()) {
+                const auto &load_operands = inst->get_operands();
+                auto *load_base = dynamic_cast<backend::riscv::RVReg *>(load_operands[1]);  // Load的基址寄存器
+                auto *load_offset = load_operands[2];                                       // Load的偏移量
+
+                if (load_base && load_offset) {
+                    // 检查Load地址是否与SW地址相同
+                    if (load_base->to_string() == base_name && load_offset->to_string() == offset_str) {
+                        has_interfering_load = true;
+                        break;
+                    }
+                }
+            } else if (inst->get_type() == backend::riscv::RVInstType::CALL) {
+                has_interfering_load = true;
+                break;
+            }
+        }
+
+        // 如果没有干扰的Load，删除除最后一个SW外的所有SW
+        if (!has_interfering_load) {
+            for (size_t i = 0; i < store_list.size() - 1; ++i) {
+                // logger::INFO("删除多余的SW指令: ", store_list[i]->to_string());
+                store_list[i]->delete_self();
+                is_finished = false;
+            }
+        }
     }
 
     return is_finished;

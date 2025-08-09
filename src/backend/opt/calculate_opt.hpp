@@ -52,6 +52,8 @@ private:
     static backend::riscv::RVReg *li_find(backend::riscv::RVReg *best_reg, long value);
     static void slliw_add_to_shadd(backend::riscv::RVBasicBlock *block);
     static bool li_mv_to_li(backend::riscv::RVBasicBlock *block);
+    static bool sw_lw_to_sw_mv(backend::riscv::RVBasicBlock *block);
+    static bool remove_redundant_sw(backend::riscv::RVBasicBlock *block);
 };
 
 }  // namespace backend::opt
