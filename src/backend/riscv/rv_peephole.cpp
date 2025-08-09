@@ -25,7 +25,7 @@ void PeepHole::before_ra_run() {
     loop_peephole();
     delete_useless_def();
     delete_useless_label();
-    // branch_optimize();
+    branch_optimize();
 }
 
 bool PeepHole::peephole() {

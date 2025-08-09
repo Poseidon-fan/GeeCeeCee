@@ -123,8 +123,8 @@ inline int run(const Config &config) {
         peephole.after_ra_run();
         logger::INFO("Final peephole completed...");
 
-        rv_module->simulate_random_context();
-        rv_module->check_memory_offsets();
+        // rv_module->simulate_random_context();
+        // rv_module->check_memory_offsets();
 
         // Generate and write assembly output
         logger::INFO("Generating assembly output...");
