@@ -673,7 +673,7 @@ bool CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
         }
 
         // 检查指令是否有定义操作数，如果有且不是Li指令，则删除所有重定义的寄存器
-        if (instr->get_type() != backend::riscv::RVInstType::LI) {
+        if (instr->get_type() != backend::riscv::RVInstType::LA) {
             if (instr->get_type() == backend::riscv::RVInstType::CALL) {
                 for (auto map_it = map.begin(); map_it != map.end();) {
                     if (riscv::reg_info::is_callee_saved_reg(map_it->second.first)) {
