@@ -52,6 +52,9 @@ public:
     // 检查load和store指令的偏移量是否正确
     void check_memory_offsets() const;
 
+    // 模拟随机情况：在main函数的第一个基本块开头插入li指令给寄存器赋随机值
+    void simulate_random_context();
+
 private:
     std::vector<RVGlobalVar *> data_variables = std::vector<RVGlobalVar *>();
     std::vector<RVGlobalVar *> bss_variables = std::vector<RVGlobalVar *>();

@@ -2,6 +2,10 @@
 
 #include <cassert>
 #include <cstring>
+#include <random>
+
+#include "rv_instruction.hpp"
+#include "rv_reg_info.hpp"
 
 namespace backend::riscv {
 
@@ -160,6 +164,52 @@ void RVModule::check_memory_offsets() const {
                 // byte类型指令（lb, lbu, sb）的偏移量可以是任意值，不需要检查
             }
         }
+    }
+}
+
+void RVModule::simulate_random_context() {
+    // 查找main函数
+    auto main_func = get_function("@main");
+    if (!main_func) {
+        return;  // 没有main函数则不做处理
+    }
+
+    // 获取第一个基本块
+    const auto &blocks = main_func->get_blocks();
+    if (blocks.empty()) {
+        return;  // 没有基本块则不做处理
+    }
+
+    auto *first_block = blocks.front();
+    auto &instructions = first_block->get_insts();
+
+    // 获取所有CPU寄存器
+    auto all_cpu_regs = reg_info::get_all_cpu_regs();
+
+    // 排除前5个寄存器 (x0-x4: zero, ra, sp, gp, tp)
+    std::vector<RVPhyReg *> target_regs;
+    for (auto *reg : all_cpu_regs) {
+        int reg_id = reg->get_phys_id();
+        if (reg_id >= 5) {  // 只考虑x5及以后的寄存器
+            target_regs.push_back(reg);
+        }
+    }
+
+    // 初始化随机数生成器
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_int_distribution<int> dis(-1000, 1000);  // 随机值范围
+
+    // 在第一个基本块开头插入li指令
+    auto insert_pos = instructions.begin();
+    for (auto *reg : target_regs) {
+        int random_value = dis(gen);
+        auto *imm = RVImmediate::create(random_value);
+        auto *li_inst = RVLi::create(reg, imm);
+
+        // 插入指令到基本块开头
+        insert_pos = first_block->insert_inst(insert_pos, li_inst);
+        ++insert_pos;  // 移动到下一个位置
     }
 }
 
