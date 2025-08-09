@@ -662,7 +662,7 @@ bool CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
     bool is_finished = true;
     // logger::INFO("pre_ra_const_pointer_reuse");
     const int range = 16;
-    std::unordered_map<backend::riscv::RVLabel *, std::pair<backend::riscv::RVReg *, int>> map;
+    std::unordered_map<std::string, std::pair<backend::riscv::RVReg *, int>> map;
     auto &instructions = block->get_insts();
 
     for (auto it = instructions.begin(); it != instructions.end();) {
@@ -701,13 +701,14 @@ bool CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
 
         // 检查是否为La指令
         if (instr->get_type() == backend::riscv::RVInstType::LA) {
+            // logger::INFO(instr->to_string());
             // 获取La指令的操作数：rd和label
             auto &operands = instr->get_operands();
             auto *rd_reg = dynamic_cast<backend::riscv::RVReg *>(operands[0]);
             auto *label = dynamic_cast<backend::riscv::RVLabel *>(operands[1]);
 
             // 检查是否已有相同标签的映射
-            auto map_it = map.find(label);
+            auto map_it = map.find(label->name());
             if (map_it != map.end()) {
                 // 如果前面有记录这个值，那么就将这个la给删掉，然后将后面的所有使用这个的寄存器都换掉
                 auto *now_reg = map_it->second.first;
@@ -720,6 +721,7 @@ bool CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
                 }
                 map_it->second.second = range;  // 刷新生存周期
 
+                // assert(false);
                 // 删除重复的La指令
                 // logger::INFO("deleted instr: ", instr->to_string());
                 it = (*it)->delete_self();
@@ -735,7 +737,7 @@ bool CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
                     }
                 }
                 // 添加新的映射
-                map[label] = std::make_pair(rd_reg, range);
+                map[label->name()] = std::make_pair(rd_reg, range);
             }
         }
 

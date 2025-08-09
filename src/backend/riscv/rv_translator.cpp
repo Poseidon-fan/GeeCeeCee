@@ -122,34 +122,12 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
         }
     }
 
-    // // 新建真正的entry block，插入到所有block的前面
-    // std::string entry_block_name = func_name + "_entry";
-    // auto *real_entry_bb = current_function->new_block(entry_block_name);
-    // // 将entry block插入到blocks的最前面
-    // auto &blocks = const_cast<std::list<RVBasicBlock *> &>(current_function->get_blocks());
-    // blocks.pop_back();  // new_block默认push_back，这里移除末尾的entry block
-    // blocks.push_front(real_entry_bb);
-    //
-    // // 更新前驱后继关系：新entry block -> 原IR entry block 及其所有后继
     auto ir_entry_bb = ir_func->get_basic_blocks().front();
     auto rv_entry_bb = bb_to_rvbb[ir_entry_bb.get()];
-    // // 新entry block的后继包括rv_entry_bb及其所有后继
-    // real_entry_bb->add_succ(rv_entry_bb);
-    // for (auto succ : rv_entry_bb->get_succs()) {
-    //     real_entry_bb->add_succ(succ);
-    //     succ->add_pred(real_entry_bb);
-    // }
-    // rv_entry_bb->add_pred(real_entry_bb);
 
     // 处理函数参数
     current_function->translate_args(ir_func->get_arguments_ref(), value_to_operand, rv_entry_bb);
-    // real_entry_bb->add_inst(RVJ::create(RVLabel::create(bb_to_label[ir_entry_bb.get()])));
 
-    // 翻译所有基本块
-    // for (auto &ir_bb : ir_func->get_basic_blocks()) {
-    //     auto *rv_bb = bb_to_rvbb[ir_bb.get()];
-    //     translate_basic_block(ir_bb, rv_bb);
-    // }
     bfs(ir_entry_bb, bb_to_rvbb);
 }
 
