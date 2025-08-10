@@ -37,7 +37,7 @@ private:
                                backend::riscv::RVInstruction *far_next);
     static void icmp_branch_to_branch(backend::riscv::RVBasicBlock *block);
     static bool pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block);
-    static bool li_to_lui(backend::riscv::RVBasicBlock *block);
+    static bool li_to_lui_or_addiw(backend::riscv::RVBasicBlock *block);
     static bool pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *block);
     static bool pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *block);
     static bool pre_ra_addi_sp_reuse(backend::riscv::RVBasicBlock *block);

@@ -28,7 +28,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
                 pre_ra_const_value_reuse(block);
                 pre_ra_const_imm_cal_reuse(block);
                 pre_ra_const_pointer_reuse(block);
-                // pre_ra_addi_sp_reuse(block);
+                pre_ra_addi_sp_reuse(block);
                 add_zero_to_mv(block);
                 // addi_ls_to_ls_offset(block);
                 one_to_zero_beq(block);
@@ -47,7 +47,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
                 // icmp_branch_to_branch(block);
                 sra_sll_to_and(block);
                 // lsw_to_lsd(block);
-                li_to_lui(block);
+                li_to_lui_or_addiw(block);
                 // slliw_add_to_shadd(block);
             }
         }
@@ -529,13 +529,13 @@ bool CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block)
     return is_finished;
 }
 
-bool CalculateOpt::li_to_lui(backend::riscv::RVBasicBlock *block) {
+bool CalculateOpt::li_to_lui_or_addiw(backend::riscv::RVBasicBlock *block) {
     bool is_finished = true;
     auto &instructions = block->get_insts();
 
     for (auto it = instructions.begin(); it != instructions.end();) {
         backend::riscv::RVInstruction *inst = *it;
-        backend::riscv::RVInstruction *lui_inst = nullptr;
+        backend::riscv::RVInstruction *new_inst = nullptr;
         // 检查是否是Li指令
         if (inst->get_type() == backend::riscv::RVInstType::LI) {
             const auto &operands = inst->get_operands();
@@ -548,13 +548,17 @@ bool CalculateOpt::li_to_lui(backend::riscv::RVBasicBlock *block) {
                     // 创建新的Lui指令：lui rd, (value >> 12)
                     auto *def_reg = inst->get_def();
                     auto *new_imm = backend::riscv::RVImmediate::create(value >> 12);
-                    lui_inst = backend::riscv::RVLui::create(def_reg, new_imm);
+                    new_inst = backend::riscv::RVLui::create(def_reg, new_imm);
+                } else if (value < 2048 && value >= -2048) {
+                    // addiw 比 li 快？
+                    auto *def_reg = inst->get_def();
+                    new_inst = backend::riscv::RVAddiw::create(def_reg, riscv::reg_info::get_zero(), imm);
                 }
             }
         }
-        if (lui_inst) {
+        if (new_inst) {
             is_finished = false;
-            it = (*it)->replace_self(lui_inst);
+            it = (*it)->replace_self(new_inst);
         } else {
             ++it;
         }
@@ -581,12 +585,7 @@ bool CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
             auto *imm_operand = operands[1];
             if (auto *imm = dynamic_cast<backend::riscv::RVImmediate *>(imm_operand)) {
                 long long imm_val = imm->value();
-
-                // 能一条指令加载的不用优化，减少寄存器冲突
-                if (imm_val < 2048 && imm_val >= -2048) {
-                    ++it;
-                    continue;
-                }
+                bool flag = imm_val >= 2048 || imm_val < -2048;
 
                 auto *def_reg = instr->get_def();
                 backend::riscv::RVInstruction *new_instr = nullptr;
@@ -602,12 +601,12 @@ bool CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
                         // mv rd, existing_reg
                         new_instr = backend::riscv::RVMv::create(def_reg, existing_reg);
                         break;
-                    } else if (imm_val - existing_val <= 2047 && imm_val - existing_val >= -2048) {
+                    } else if (flag && imm_val - existing_val <= 2047 && imm_val - existing_val >= -2048) {
                         // addiw rd, existing_reg, imm_val - existing_val
                         auto *new_imm = backend::riscv::RVImmediate::create(imm_val - existing_val);
                         new_instr = backend::riscv::RVAddiw::create(def_reg, existing_reg, new_imm);
                         break;
-                    } else if (-imm_val == existing_val) {
+                    } else if (flag && -imm_val == existing_val) {
                         // sub rd, zero, existing_reg
                         new_instr = backend::riscv::RVSub::create(def_reg, riscv::reg_info::get_zero(), existing_reg);
                         break;
