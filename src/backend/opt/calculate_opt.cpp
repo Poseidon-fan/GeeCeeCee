@@ -615,22 +615,24 @@ bool CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
                         auto *new_imm = backend::riscv::RVImmediate::create(-1);
                         new_instr = backend::riscv::RVXori::create(def_reg, existing_reg, new_imm);
                         break;
-                    } else if (imm_val == 3 * existing_val) {
-                        assert(false);
-                        // sh1add rd, existing_reg, existing_reg
-                        new_instr = backend::riscv::RVSh1add::create(def_reg, existing_reg, existing_reg);
-                        break;
-                    } else if (imm_val == 5 * existing_val) {
-                        assert(false);
-                        // sh2add rd, existing_reg, existing_reg
-                        new_instr = backend::riscv::RVSh2add::create(def_reg, existing_reg, existing_reg);
-                        break;
-                    } else if (imm_val == 9 * existing_val) {
-                        assert(false);
-                        // sh3add rd, existing_reg, existing_reg
-                        new_instr = backend::riscv::RVSh3add::create(def_reg, existing_reg, existing_reg);
-                        break;
-                    } else {
+                    }
+                    // else if (imm_val == 3 * existing_val) {
+                    //     assert(false);
+                    //     // sh1add rd, existing_reg, existing_reg
+                    //     new_instr = backend::riscv::RVSh1add::create(def_reg, existing_reg, existing_reg);
+                    //     break;
+                    // } else if (imm_val == 5 * existing_val) {
+                    //     assert(false);
+                    //     // sh2add rd, existing_reg, existing_reg
+                    //     new_instr = backend::riscv::RVSh2add::create(def_reg, existing_reg, existing_reg);
+                    //     break;
+                    // } else if (imm_val == 9 * existing_val) {
+                    //     assert(false);
+                    //     // sh3add rd, existing_reg, existing_reg
+                    //     new_instr = backend::riscv::RVSh3add::create(def_reg, existing_reg, existing_reg);
+                    //     break;
+                    // }
+                    else if (flag) {
                         int max_k = 8;
                         for (int k = 1; k <= max_k; k++) {
                             if (imm_val == existing_val << k) {
