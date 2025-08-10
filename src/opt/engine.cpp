@@ -162,6 +162,7 @@ void OptEngine::init() {
     USE_PASS(CommonSubexpressionElimination);
     USE_PASS(LocalValueNumbering);
     USE_PASS(AggressiveDeadCodeElimination);
+    USE_PASS(IntegerRangeAnalyzation);
 
     // define groups rules
     // clang-format off
@@ -312,6 +313,9 @@ void OptEngine::init() {
     DEFINE_GROUP(ReduceLoopStrength)
         ->execute({{LoopStrengthReduction, false}})
         ->require({LOOP, SIMPLE_LOOP, LCSSA, IND_VAR});
+
+    DEFINE_GROUP(AnalyzeIntRange)
+        ->execute({{BuildCFG, false}, {BuildDominance, false}, {AnalyzeSCEV, false}, {AnalyzePointerBase, false}, {IntegerRangeAnalyzation, false}});
 
     pre_lauch({
         LocalizeGlobalScalar,

@@ -62,6 +62,8 @@ COMMON_PASS(BlockMerge);
 COMMON_PASS(PointerBaseAnalyzation);
 COMMON_PASS(PhiElimination);
 COMMON_PASS(CommonSubexpressionElimination);
+COMMON_PASS(IntegerRangeAnalyzation);
+COMMON_PASS(ConstraintReduction);
 
 }  // namespace opt::pass
 
