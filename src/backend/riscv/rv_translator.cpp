@@ -984,13 +984,13 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
                 }
             }
         } else {
-            // auto assist_reg = allocate_register();
-            // bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
-            // auto assist_reg1 = allocate_register();
-            // bb->add_inst(RVAdd::create(assist_reg1, reg_info::get_sp(), assist_reg));
+            auto assist_reg = allocate_register();
+            bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
+            auto assist_reg1 = allocate_register();
+            bb->add_inst(RVAdd::create(assist_reg1, reg_info::get_sp(), assist_reg));
 
             // dangerous
-            auto assist_reg1 = value_to_operand[ptr.get()];
+            // auto assist_reg1 = value_to_operand[ptr.get()];
 
             if (content_ty->is_float_ty()) {
                 res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
@@ -1148,13 +1148,13 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
                 }
             }
         } else {
-            // auto *assist_reg = allocate_register();
-            // bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
-            // auto *assist_reg1 = allocate_register();
-            // bb->add_inst(RVAdd::create(assist_reg1, reg_info::get_sp(), assist_reg));
+            auto *assist_reg = allocate_register();
+            bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
+            auto *assist_reg1 = allocate_register();
+            bb->add_inst(RVAdd::create(assist_reg1, reg_info::get_sp(), assist_reg));
 
             // dangerous
-            auto assist_reg1 = value_to_operand[ptr.get()];
+            // auto assist_reg1 = value_to_operand[ptr.get()];
 
             if (content_ty->is_float_ty()) {
                 if (is_8byte) {
@@ -1352,9 +1352,9 @@ RVOperand *RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
     // alloca
     if (auto alloca = std::dynamic_pointer_cast<ir::Alloca>(ir_value)) {
         // dangerous
-        if (value_to_operand.find(ir_value.get()) != value_to_operand.end()) {
-            return value_to_operand[ir_value.get()];
-        }
+        // if (value_to_operand.find(ir_value.get()) != value_to_operand.end()) {
+        //     return value_to_operand[ir_value.get()];
+        // }
         translate_alloca(alloca, bb);
         int offset = -current_function->get_alloca_inst_offset(alloca.get());
         RVVirReg *res_reg = allocate_register();
@@ -2183,6 +2183,46 @@ void RVTranslator::translate_gep(std::shared_ptr<ir::Getelementptr> gep, RVBasic
     for (int i = dim_sizes.size() - 1; i >= 0; --i) {
         strides[i] = strides[i + 1] * dim_sizes[i];
     }
+
+    // 检查是否所有indexes都是常数
+    bool all_constants = true;
+    std::vector<int> const_indexes;
+    for (int i = 0; i < indexes.size(); ++i) {
+        auto idx_const = std::dynamic_pointer_cast<ir::ConstantInt>(indexes[i]);
+        if (idx_const) {
+            const_indexes.push_back(idx_const->get_val());
+        } else {
+            all_constants = false;
+            break;
+        }
+    }
+
+    // 如果所有indexes都是常数，直接计算偏移
+    if (all_constants) {
+        int total_offset = 0;
+        for (int i = 0; i < const_indexes.size(); ++i) {
+            if (const_indexes[i] != 0) {  // 跳过为0的索引
+                total_offset += const_indexes[i] * strides[i];
+            }
+        }
+        total_offset *= elem_bytes;  // 转换为字节偏移
+
+        if (total_offset == 0) {
+            // 偏移为0，直接复制基址
+            bb->add_inst(RVMv::create(result, base));
+        } else if (total_offset >= -2048 && total_offset <= 2047) {
+            // 偏移在addi范围内，使用立即数加法
+            bb->add_inst(RVAddi::create(result, base, RVImmediate::create(total_offset)));
+        } else {
+            // 偏移超出addi范围，使用add指令
+            auto offset_reg = allocate_register();
+            bb->add_inst(RVLi::create(offset_reg, RVImmediate::create(total_offset)));
+            bb->add_inst(RVAdd::create(result, base, offset_reg));
+        }
+        return;
+    }
+
+    // 原有的动态计算逻辑
     // 计算偏移
     RVVirReg *offset = nullptr;
     for (int i = 0; i < indexes.size(); ++i) {
