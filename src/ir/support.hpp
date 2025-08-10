@@ -9,6 +9,7 @@
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -38,7 +39,56 @@ namespace ir {
 class Value;
 class Function;
 class BasicBlock;
+class Instruction;
+class ConstantInt;
 }  // namespace ir
+
+namespace ir::opt_support {
+class IntegerRange {
+    int64_t max_val, min_val;
+    uint32_t zeros, ones;
+
+public:
+    explicit IntegerRange();
+    explicit IntegerRange(int val);
+    explicit IntegerRange(std::shared_ptr<ir::ConstantInt> cint);
+    [[nodiscard]] static IntegerRange get_non_negative();
+
+    void set_range(int64_t min_val, int64_t max_val);
+    void set_known_bits(uint32_t zeros, uint32_t ones);
+    [[nodiscard]] uint32_t known_zeros() const { return zeros; }
+    [[nodiscard]] uint32_t known_ones() const { return ones; }
+    [[nodiscard]] int64_t max() const { return max_val; }
+    [[nodiscard]] int64_t min() const { return min_val; }
+    [[nodiscard]] bool is_any() const { return *this == IntegerRange(); }
+
+    void sync();
+    [[nodiscard]] IntegerRange intersect_set(const IntegerRange &rhs) const;
+    [[nodiscard]] IntegerRange union_set(const IntegerRange &rhs) const;
+    [[nodiscard]] std::pair<uint32_t, uint32_t> infer_suffix() const;
+    [[nodiscard]] bool is_non_negative() const;
+
+    [[nodiscard]] bool operator==(const IntegerRange &rhs) const;
+    [[nodiscard]] bool operator!=(const IntegerRange &rhs) const;
+    [[nodiscard]] IntegerRange operator+(const IntegerRange &rhs) const;
+    [[nodiscard]] IntegerRange operator-(const IntegerRange &rhs) const;
+    [[nodiscard]] IntegerRange operator*(const IntegerRange &rhs) const;
+    [[nodiscard]] IntegerRange operator/(const IntegerRange &rhs) const;
+    [[nodiscard]] IntegerRange operator%(const IntegerRange &rhs) const;
+
+    friend std::ostream &operator<<(std::ostream &os, const IntegerRange &range);
+};
+
+struct IntegerRangeInfo {
+    std::unordered_map<std::shared_ptr<ir::Value>, IntegerRange> ranges;
+    std::unordered_map<std::shared_ptr<ir::Value>, std::unordered_map<std::shared_ptr<ir::BasicBlock>, IntegerRange>>
+        block_ctx_ranges;
+    std::unordered_map<std::shared_ptr<ir::Value>, std::unordered_map<std::shared_ptr<ir::Instruction>, IntegerRange>>
+        inst_ctx_ranges;
+
+    IntegerRange query(std::shared_ptr<ir::Value> val, std::shared_ptr<ir::Instruction> ctx, uint32_t depth) const;
+};
+}  // namespace ir::opt_support
 
 namespace ir::opt_support {
 class AliasInfo {
@@ -266,6 +316,7 @@ struct ModuleOptInfo {
     AliasInfo alias_info;
     SCEVInfo scev_info;
     PointerBaseInfo pointer_base_info;
+    IntegerRangeInfo int_range_info;
 };
 
 }  // namespace ir::opt_support
