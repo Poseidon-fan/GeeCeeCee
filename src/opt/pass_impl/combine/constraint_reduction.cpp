@@ -12,6 +12,7 @@
 #include "ir/value.hpp"
 #include "opt/opt_util.hpp"
 #include "opt/pass.hpp"
+#include "util.hpp"
 
 namespace opt::pass {
 
@@ -256,10 +257,26 @@ static void spread_facts(std::shared_ptr<ir::Function> func) {
             }
 
             if (in_queue.insert(block).second) worklist.push(block);
+            update_block(block);
         }
     }
 
     // 2. combine and infer to conditions
+    while (!worklist.empty()) {
+        const auto u = worklist.front();
+        in_queue.erase(u);
+        worklist.pop();
+
+        auto preds = to_shared_vector(u->opt_info.predecessors);
+        auto &dst = conditions[u];
+        if (preds.size() == 1 && preds.front() != u) {
+            bool changed = false;
+            for (auto &[pair, rel] : edge_sets[u][preds.front()]) {
+                changed |= add_to_set(dst, pair.v1, pair.v2, rel);
+            }
+            // changed |=
+        }
+    }
 }
 
 }  // namespace opt::pass
