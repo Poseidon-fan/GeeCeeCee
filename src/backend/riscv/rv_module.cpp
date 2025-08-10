@@ -123,7 +123,7 @@ RVFunction *RVModule::get_function(const std::string &name) const {
     return nullptr;
 }
 
-const std::unordered_map<std::string, RVFunction *> &RVModule::get_functions() const { return functions; }
+const std::map<std::string, RVFunction *> &RVModule::get_functions() const { return functions; }
 
 void RVModule::add_data_variable(RVGlobalVar *var) { data_variables.push_back(var); }
 

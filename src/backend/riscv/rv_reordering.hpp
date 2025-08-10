@@ -2,7 +2,7 @@
 #define GEECEECEE_RV_REORDERING_HPP
 
 #pragma once
-#include <unordered_set>
+#include <set>
 
 #include "rv_basic_block.hpp"
 #include "rv_module.hpp"
@@ -25,12 +25,12 @@ private:
     std::vector<RVPhyReg *> get_call_defs();
 
     // 更新活跃信息并返回冲突边数量
-    int update_live_out_for_inst(RVInstruction *inst, std::unordered_set<RVReg *> &live_out);
+    int update_live_out_for_inst(RVInstruction *inst, std::set<RVReg *> &live_out);
 
     // 检查指令是否包含固定的物理寄存器
     bool has_fix_phy_reg(RVInstruction *inst);
 
-    int need_reorder(const std::unordered_set<RVReg *> &live_out,
+    int need_reorder(const std::set<RVReg *> &live_out,
                      RVBasicBlock::InstIterator inst_iter,
                      const RVBasicBlock::InstList &instructions);
 

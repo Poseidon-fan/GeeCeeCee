@@ -1,9 +1,9 @@
 #include "rv_reordering.hpp"
 
 #include <algorithm>
+#include <map>
 #include <queue>
-#include <unordered_map>
-#include <unordered_set>
+#include <set>
 
 #include "log.hpp"
 #include "rv_reg_info.hpp"
@@ -31,7 +31,7 @@ std::vector<RVPhyReg *> ReOrdering::get_call_defs() {
     return ret;
 }
 
-int ReOrdering::update_live_out_for_inst(RVInstruction *inst, std::unordered_set<RVReg *> &live_out) {
+int ReOrdering::update_live_out_for_inst(RVInstruction *inst, std::set<RVReg *> &live_out) {
     // 处理MV指令的特殊情况
     if (inst->is_move_ins()) {
         auto uses = inst->get_uses();
@@ -110,7 +110,7 @@ bool ReOrdering::has_fix_phy_reg(RVInstruction *inst) {
     return false;
 }
 
-int ReOrdering::need_reorder(const std::unordered_set<RVReg *> &live_out,
+int ReOrdering::need_reorder(const std::set<RVReg *> &live_out,
                              RVBasicBlock::InstIterator inst_iter,
                              const RVBasicBlock::InstList &instructions) {
     RVInstruction *inst = *inst_iter;
@@ -125,7 +125,7 @@ int ReOrdering::need_reorder(const std::unordered_set<RVReg *> &live_out,
         return 0;
     }
 
-    auto live_out_copy1 = std::unordered_set<RVReg *>();
+    auto live_out_copy1 = std::set<RVReg *>();
     for (auto *reg : live_out) {
         live_out_copy1.insert(reg);
     }
@@ -181,7 +181,7 @@ int ReOrdering::need_reorder(const std::unordered_set<RVReg *> &live_out,
         conflict1 += update_live_out_for_inst(cur_inst, live_out_copy1);
 
         // 计算重排序后的冲突
-        auto live_out_copy2 = std::unordered_set<RVReg *>();
+        auto live_out_copy2 = std::set<RVReg *>();
         for (auto *reg : live_out) {
             live_out_copy2.insert(reg);
         }
@@ -202,7 +202,7 @@ int ReOrdering::need_reorder(const std::unordered_set<RVReg *> &live_out,
 }
 
 bool ReOrdering::reorder_block(RVBasicBlock *bb, const BlockLiveInfo &live_info) {
-    auto live_out = std::unordered_set<RVReg *>();
+    auto live_out = std::set<RVReg *>();
     for (auto *reg : live_info.live_out) {
         live_out.insert(reg);
     }

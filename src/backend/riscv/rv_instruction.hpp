@@ -3,8 +3,8 @@
 
 #pragma once
 #include <list>
+#include <map>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "rv_basic_block.hpp"
@@ -113,7 +113,7 @@ enum class RVInstType {
     EPILOGUE,  // 栈帧恢复指令
 };
 
-extern const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR;
+extern const std::map<RVInstType, std::string> RV_INST_TO_STR;
 
 /* --- 指令基类 --- */
 class RVInstruction {

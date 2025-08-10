@@ -2,7 +2,7 @@
 #define GEECEECEE_RV_PEEPHOLE_HPP
 
 #pragma once
-#include <unordered_set>
+#include <set>
 
 #include "rv_basic_block.hpp"
 #include "rv_function.hpp"
@@ -34,11 +34,10 @@ private:
     RVFunction *current_function = nullptr;
 
     // 活跃信息映射
-    std::unordered_map<RVBasicBlock *, BlockLiveInfo> live_info_map =
-        std::unordered_map<RVBasicBlock *, BlockLiveInfo>();
+    std::map<RVBasicBlock *, BlockLiveInfo> live_info_map = std::map<RVBasicBlock *, BlockLiveInfo>();
 
     // 受影响的寄存器集合
-    std::unordered_set<RVReg *> influenced_reg = std::unordered_set<RVReg *>();
+    std::set<RVReg *> influenced_reg = std::set<RVReg *>();
 
     // 主要的窥孔优化函数
     bool peephole();
@@ -64,7 +63,7 @@ private:
 
     // 辅助函数
     bool can_delete_addi(RVBasicBlock *block, RVBasicBlock::InstIterator inst_iter, RVReg *reg);
-    std::unordered_set<RVPhyReg *> get_def_phi_reg(RVInstruction *inst);
+    std::set<RVPhyReg *> get_def_phi_reg(RVInstruction *inst);
     bool check_between_icmp_and_br(RVBasicBlock::InstIterator cmp_iter,
                                    RVBasicBlock::InstIterator br_iter,
                                    RVOperand *op1,

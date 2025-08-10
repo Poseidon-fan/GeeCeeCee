@@ -8,7 +8,7 @@
 
 namespace backend::riscv {
 
-const std::unordered_map<RVInstType, std::string> RV_INST_TO_STR = {
+const std::map<RVInstType, std::string> RV_INST_TO_STR = {
     {RVInstType::ADD, "add"},
     {RVInstType::SUB, "sub"},
     {RVInstType::SLL, "sll"},

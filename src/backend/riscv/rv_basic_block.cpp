@@ -1,6 +1,5 @@
 #include "rv_basic_block.hpp"
 
-#include <unordered_set>
 #include <utility>
 
 #include "rv_function.hpp"

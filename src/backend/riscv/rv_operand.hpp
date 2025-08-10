@@ -2,8 +2,8 @@
 #define GEECEECEE_RV_OPERAND_HPP
 
 #pragma once
+#include <set>
 #include <string>
-#include <unordered_set>
 #include <utility>
 
 namespace backend::riscv {
@@ -24,11 +24,11 @@ public:
     // Def-Use chain management
     virtual void add_graph_use(RVInstruction *inst);
     virtual void remove_graph_use(RVInstruction *inst);
-    virtual const std::unordered_set<RVInstruction *> &get_graph_uses() const;
+    virtual const std::set<RVInstruction *> &get_graph_uses() const;
     virtual void clear_uses() { graph_uses.clear(); }
 
 protected:
-    std::unordered_set<RVInstruction *> graph_uses = std::unordered_set<RVInstruction *>();
+    std::set<RVInstruction *> graph_uses = std::set<RVInstruction *>();
 };
 
 class RVReg : public RVOperand {

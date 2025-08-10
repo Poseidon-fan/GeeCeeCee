@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <fstream>
-#include <unordered_map>
-#include <unordered_set>
+#include <map>
+#include <set>
 
 #include "log.hpp"
 #include "rv_function.hpp"
@@ -1048,8 +1048,8 @@ bool PeepHole::can_delete_addi(RVBasicBlock *block, RVBasicBlock::InstIterator i
     return block->get_live_info().live_out.find(reg) == block->get_live_info().live_out.end();
 }
 
-std::unordered_set<RVPhyReg *> PeepHole::get_def_phi_reg(RVInstruction *inst) {
-    std::unordered_set<RVPhyReg *> ret;
+std::set<RVPhyReg *> PeepHole::get_def_phi_reg(RVInstruction *inst) {
+    std::set<RVPhyReg *> ret;
 
     if (inst->get_type() != RVInstType::CALL) {
         if (auto *def_reg = inst->get_def()) {

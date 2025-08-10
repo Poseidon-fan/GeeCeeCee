@@ -2,7 +2,6 @@
 #define GEECEECEE_RV_CONST_FLOAT_HPP
 
 #pragma once
-#include <memory>
 #include <string>
 
 namespace backend::riscv {

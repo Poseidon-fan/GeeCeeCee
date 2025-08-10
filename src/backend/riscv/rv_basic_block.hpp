@@ -3,8 +3,8 @@
 
 #pragma once
 #include <list>
+#include <set>
 #include <string>
-#include <unordered_set>
 
 #include "rv_operand.hpp"
 
@@ -15,10 +15,10 @@ class RVInstruction;  // Forward declaration
 
 // 活跃信息结构体
 struct BlockLiveInfo {
-    std::unordered_set<RVReg *> live_use = std::unordered_set<RVReg *>();
-    std::unordered_set<RVReg *> live_def = std::unordered_set<RVReg *>();
-    std::unordered_set<RVReg *> live_in = std::unordered_set<RVReg *>();
-    std::unordered_set<RVReg *> live_out = std::unordered_set<RVReg *>();
+    std::set<RVReg *> live_use = std::set<RVReg *>();
+    std::set<RVReg *> live_def = std::set<RVReg *>();
+    std::set<RVReg *> live_in = std::set<RVReg *>();
+    std::set<RVReg *> live_out = std::set<RVReg *>();
 };
 
 class RVBasicBlock {
@@ -54,8 +54,8 @@ public:
     void add_pred(RVBasicBlock *block);
     void add_succ(RVBasicBlock *block);
     void remove_succ(RVBasicBlock *block);
-    const std::unordered_set<RVBasicBlock *> &get_preds() const { return preds; }
-    const std::unordered_set<RVBasicBlock *> &get_succs() const { return succs; }
+    const std::set<RVBasicBlock *> &get_preds() const { return preds; }
+    const std::set<RVBasicBlock *> &get_succs() const { return succs; }
 
     // 获取基本块名称/标签
     const std::string &get_name() const { return name; }
@@ -79,8 +79,8 @@ public:
 private:
     std::string name;
     InstList instructions = InstList();
-    std::unordered_set<RVBasicBlock *> preds = std::unordered_set<RVBasicBlock *>();  // 前驱块列表
-    std::unordered_set<RVBasicBlock *> succs = std::unordered_set<RVBasicBlock *>();  // 后继块列表
+    std::set<RVBasicBlock *> preds = std::set<RVBasicBlock *>();  // 前驱块列表
+    std::set<RVBasicBlock *> succs = std::set<RVBasicBlock *>();  // 后继块列表
     BlockLiveInfo live_info;
     RVFunction *function = nullptr;  // 所属函数
 };

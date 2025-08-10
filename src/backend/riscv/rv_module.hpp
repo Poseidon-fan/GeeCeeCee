@@ -47,7 +47,7 @@ public:
     }
 
     RVFunction *get_function(const std::string &name) const;
-    const std::unordered_map<std::string, RVFunction *> &get_functions() const;
+    const std::map<std::string, RVFunction *> &get_functions() const;
 
     // 检查load和store指令的偏移量是否正确
     void check_memory_offsets() const;
@@ -58,8 +58,8 @@ public:
 private:
     std::vector<RVGlobalVar *> data_variables = std::vector<RVGlobalVar *>();
     std::vector<RVGlobalVar *> bss_variables = std::vector<RVGlobalVar *>();
-    std::unordered_map<std::string, RVFunction *> functions = std::unordered_map<std::string, RVFunction *>();
-    std::unordered_map<float, RVConstFloat *> float_constants = std::unordered_map<float, RVConstFloat *>();
+    std::map<std::string, RVFunction *> functions = std::map<std::string, RVFunction *>();
+    std::map<float, RVConstFloat *> float_constants = std::map<float, RVConstFloat *>();
 };
 
 }  // namespace backend::riscv
