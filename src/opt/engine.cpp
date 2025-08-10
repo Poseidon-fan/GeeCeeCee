@@ -162,6 +162,7 @@ void OptEngine::init() {
     USE_PASS(CommonSubexpressionElimination);
     USE_PASS(LocalValueNumbering);
     USE_PASS(AggressiveDeadCodeElimination);
+    USE_PASS(LoadElimination);
 
     // define groups rules
     // clang-format off
@@ -313,6 +314,11 @@ void OptEngine::init() {
         ->execute({{LoopStrengthReduction, false}})
         ->require({LOOP, SIMPLE_LOOP, LCSSA, IND_VAR});
 
+    DEFINE_GROUP(LoadEliminationGrp)
+        ->execute({{LoadElimination, false}})
+        ->require({CFG, DOM})
+        ->expose({SCCP});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -327,7 +333,7 @@ void OptEngine::init() {
         ReplaceIndVar,
         UnrollLoop,
     });
-    defer({});
+    // defer({LoadEliminationGrp});
     cycle({
         DCE,
         ADCE,
@@ -336,6 +342,7 @@ void OptEngine::init() {
         SCCP,
         MergeBlock,
         GCMGVN,
+        LoadEliminationGrp,
     });
     // clang-format on
 }
