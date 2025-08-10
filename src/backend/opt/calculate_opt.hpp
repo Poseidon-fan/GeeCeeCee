@@ -40,6 +40,7 @@ private:
     static bool li_to_lui(backend::riscv::RVBasicBlock *block);
     static bool pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *block);
     static bool pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *block);
+    static bool pre_ra_addi_sp_reuse(backend::riscv::RVBasicBlock *block);
     static void aft_bin_const_value_reuse(backend::riscv::RVBasicBlock *block);
     static void remove_same_mv(backend::riscv::RVBasicBlock *block);
     static void sub_zero_remove(backend::riscv::RVBasicBlock *block);

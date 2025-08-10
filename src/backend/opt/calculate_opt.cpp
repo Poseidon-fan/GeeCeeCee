@@ -28,6 +28,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
                 pre_ra_const_value_reuse(block);
                 pre_ra_const_imm_cal_reuse(block);
                 pre_ra_const_pointer_reuse(block);
+                // pre_ra_addi_sp_reuse(block);
                 add_zero_to_mv(block);
                 // addi_ls_to_ls_offset(block);
                 one_to_zero_beq(block);
@@ -580,6 +581,13 @@ bool CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
             auto *imm_operand = operands[1];
             if (auto *imm = dynamic_cast<backend::riscv::RVImmediate *>(imm_operand)) {
                 long long imm_val = imm->value();
+
+                // 能一条指令加载的不用优化，减少寄存器冲突
+                if (imm_val < 2048 && imm_val >= -2048) {
+                    ++it;
+                    continue;
+                }
+
                 auto *def_reg = instr->get_def();
                 backend::riscv::RVInstruction *new_instr = nullptr;
                 std::queue<std::pair<backend::riscv::RVReg *, long long>> temp_queue = std::queue(queue);
@@ -1362,6 +1370,108 @@ bool CalculateOpt::mv_to_next_inst_opt(backend::riscv::RVBasicBlock *block) {
         ++it;
     }
 
+    return is_finished;
+}
+
+bool CalculateOpt::pre_ra_addi_sp_reuse(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
+    // logger::INFO("pre_ra_addi_sp_reuse");
+    const int range = 16;
+    std::unordered_map<int, std::pair<backend::riscv::RVReg *, int>> map;
+    auto &instructions = block->get_insts();
+
+    for (auto it = instructions.begin(); it != instructions.end();) {
+        backend::riscv::RVInstruction *instr = *it;
+        if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
+            ++it;
+            continue;
+        }
+
+        // 检查指令是否有定义操作数，如果有且不是ADDI指令，则删除所有重定义的寄存器
+        if (instr->get_type() != backend::riscv::RVInstType::ADDI) {
+            if (instr->get_type() == backend::riscv::RVInstType::CALL) {
+                for (auto map_it = map.begin(); map_it != map.end();) {
+                    if (riscv::reg_info::is_callee_saved_reg(map_it->second.first)) {
+                        map_it = map.erase(map_it);
+                    } else {
+                        ++map_it;
+                    }
+                }
+            } else {
+                auto *def_reg = instr->get_def();
+                if (def_reg) {
+                    // logger::INFO("remove: ", instr->to_string());
+                    for (auto map_it = map.begin(); map_it != map.end();) {
+                        if (map_it->second.first == def_reg) {
+                            // logger::INFO("ok");
+                            map_it = map.erase(map_it);
+                        } else {
+                            ++map_it;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 检查是否为ADDI指令且操作数为sp寄存器
+        if (instr->get_type() == backend::riscv::RVInstType::ADDI) {
+            // logger::INFO(instr->to_string());
+            // 获取ADDI指令的操作数：rd, rs1, imm
+            auto &operands = instr->get_operands();
+            auto *rd_reg = dynamic_cast<backend::riscv::RVReg *>(operands[0]);
+            auto *rs1_reg = dynamic_cast<backend::riscv::RVReg *>(operands[1]);
+            auto *imm = dynamic_cast<backend::riscv::RVImmediate *>(operands[2]);
+
+            // 检查是否为 addi rd, sp, offset 的形式
+            if (rs1_reg == riscv::reg_info::get_sp() && imm) {
+                int offset = imm->value();
+
+                // 检查是否已有相同偏移的映射
+                auto map_it = map.find(offset);
+                if (map_it != map.end()) {
+                    // 如果前面有记录这个偏移值，那么就将这个addi给删掉，然后将后面的所有使用这个的寄存器都换掉
+                    auto *now_reg = map_it->second.first;
+                    if (now_reg != rd_reg) {
+                        // 合并寄存器：将所有使用rd_reg的地方替换为now_reg
+                        auto uses = rd_reg->get_graph_uses();
+                        for (auto *use_instr : uses) {
+                            use_instr->replace_regs(rd_reg, now_reg);
+                        }
+                    }
+                    map_it->second.second = range;  // 刷新生存周期
+
+                    // 删除重复的ADDI指令
+                    // logger::INFO("deleted instr: ", instr->to_string());
+                    it = (*it)->delete_self();
+                    is_finished = false;
+                    continue;  // 跳过++it，因为erase已经更新了迭代器
+                } else {
+                    // 删除所有使用rd_reg的映射
+                    for (auto map_it2 = map.begin(); map_it2 != map.end();) {
+                        if (map_it2->second.first == rd_reg) {
+                            map_it2 = map.erase(map_it2);
+                        } else {
+                            ++map_it2;
+                        }
+                    }
+                    // 添加新的映射
+                    map[offset] = std::make_pair(rd_reg, range);
+                }
+            }
+        }
+
+        // 更新生存周期计数并删除生存周期为0的映射
+        for (auto map_it = map.begin(); map_it != map.end();) {
+            map_it->second.second--;
+            if (map_it->second.second == 0) {
+                map_it = map.erase(map_it);
+            } else {
+                ++map_it;
+            }
+        }
+
+        ++it;
+    }
     return is_finished;
 }
 
