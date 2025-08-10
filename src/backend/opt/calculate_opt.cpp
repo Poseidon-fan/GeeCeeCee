@@ -63,6 +63,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
                 is_finished &= li_mv_to_li(block);
                 is_finished &= sw_lw_to_sw_mv(block);
                 is_finished &= remove_redundant_sw(block);
+                is_finished &= mv_to_next_inst_opt(block);
             }
         }
     }
@@ -1298,6 +1299,67 @@ bool CalculateOpt::remove_redundant_sw(backend::riscv::RVBasicBlock *block) {
                 is_finished = false;
             }
         }
+    }
+
+    return is_finished;
+}
+
+bool CalculateOpt::mv_to_next_inst_opt(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
+    // 优化mv+下一条指令的组合，当mv的目标寄存器只被下一条指令使用时
+    auto &instructions = block->get_insts();
+
+    // 如果指令列表为空或只有一个指令，直接返回
+    if (instructions.size() < 2) {
+        return is_finished;
+    }
+
+    for (auto it = instructions.begin(); it != instructions.end();) {
+        // 检查是否有下一条指令
+        auto next_it = std::next(it);
+        if (next_it == instructions.end()) {
+            break;
+        }
+
+        backend::riscv::RVInstruction *current_instr = *it;
+        backend::riscv::RVInstruction *next_instr = *next_it;
+
+        // 检查当前指令是否为MV指令
+        if (current_instr->get_type() == backend::riscv::RVInstType::MV) {
+            const auto &mv_operands = current_instr->get_operands();
+            auto *mv_rd = dynamic_cast<backend::riscv::RVVirReg *>(mv_operands[0]);   // mv的目标寄存器
+            auto *mv_rs1 = dynamic_cast<backend::riscv::RVVirReg *>(mv_operands[1]);  // mv的源寄存器
+
+            if (mv_rd && mv_rs1) {
+                // 检查mv的目标寄存器是否只被下一条指令使用
+                const auto &mv_rd_uses = mv_rd->get_graph_uses();
+                if (mv_rd_uses.size() == 2) {  // 2表示定义和使用
+                    // 检查下一条指令是否使用了mv的目标寄存器
+                    const auto &next_operands = next_instr->get_operands();
+                    bool can_optimize = false;
+
+                    // 检查下一条指令是否使用了mv的目标寄存器
+                    for (auto *operand : next_operands) {
+                        if (operand == mv_rd) {
+                            can_optimize = true;
+                            break;
+                        }
+                    }
+
+                    if (can_optimize) {
+                        // 直接使用replace_regs替换寄存器，不需要重新创建指令
+                        next_instr->replace_regs(mv_rd, mv_rs1);
+
+                        // 删除mv指令
+                        it = current_instr->delete_self();
+                        is_finished = false;
+                        continue;  // 跳过++it，因为删除操作已经更新了迭代器
+                    }
+                }
+            }
+        }
+
+        ++it;
     }
 
     return is_finished;
