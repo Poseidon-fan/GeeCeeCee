@@ -608,14 +608,17 @@ bool CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
                         new_instr = backend::riscv::RVXori::create(def_reg, existing_reg, new_imm);
                         break;
                     } else if (imm_val == 3 * existing_val) {
+                        assert(false);
                         // sh1add rd, existing_reg, existing_reg
                         new_instr = backend::riscv::RVSh1add::create(def_reg, existing_reg, existing_reg);
                         break;
                     } else if (imm_val == 5 * existing_val) {
+                        assert(false);
                         // sh2add rd, existing_reg, existing_reg
                         new_instr = backend::riscv::RVSh2add::create(def_reg, existing_reg, existing_reg);
                         break;
                     } else if (imm_val == 9 * existing_val) {
+                        assert(false);
                         // sh3add rd, existing_reg, existing_reg
                         new_instr = backend::riscv::RVSh3add::create(def_reg, existing_reg, existing_reg);
                         break;
@@ -916,6 +919,7 @@ void CalculateOpt::slliw_add_to_shadd(backend::riscv::RVBasicBlock *block) {
     }
 }
 
+// 匹配的是li经过复用后的变体
 bool CalculateOpt::li_mv_to_li(backend::riscv::RVBasicBlock *block) {
     bool is_finished = true;
     // logger::INFO("li_mv_to_li");
@@ -937,41 +941,203 @@ bool CalculateOpt::li_mv_to_li(backend::riscv::RVBasicBlock *block) {
         backend::riscv::RVInstruction *current_instr = *it;
         backend::riscv::RVInstruction *next_instr = *next_it;
 
-        // 检查当前指令是否为LI指令
-        if (current_instr->get_type() == backend::riscv::RVInstType::LI) {
-            const auto &li_operands = current_instr->get_operands();
-            auto *li_rd = dynamic_cast<backend::riscv::RVReg *>(li_operands[0]);
-            auto *li_imm = dynamic_cast<backend::riscv::RVImmediate *>(li_operands[1]);
+        // 检查下一条指令是否为MV指令
+        if (next_instr->get_type() == backend::riscv::RVInstType::MV) {
+            const auto &mv_operands = next_instr->get_operands();
+            auto *mv_rd = dynamic_cast<backend::riscv::RVReg *>(mv_operands[0]);
+            auto *mv_rs1 = dynamic_cast<backend::riscv::RVReg *>(mv_operands[1]);
 
-            // 检查下一条指令是否为MV指令
-            if (next_instr->get_type() == backend::riscv::RVInstType::MV) {
-                const auto &mv_operands = next_instr->get_operands();
-                auto *mv_rd = dynamic_cast<backend::riscv::RVReg *>(mv_operands[0]);
-                auto *mv_rs1 = dynamic_cast<backend::riscv::RVReg *>(mv_operands[1]);
+            // 检查当前指令的类型和操作数
+            bool can_optimize = false;
+            long long imm_value = 0;
+            backend::riscv::RVReg *current_rs1 = nullptr;
+            backend::riscv::RVReg *current_rs2 = nullptr;
 
-                // 检查LI指令的立即数是否为0
-                if (li_imm && li_imm->value() == 0) {
-                    // 检查LI指令的目标寄存器是否与MV指令的源寄存器相同
-                    if (li_rd && mv_rs1 && li_rd == mv_rs1) {
-                        // 检查两个寄存器都是虚拟寄存器
-                        if (dynamic_cast<backend::riscv::RVVirReg *>(li_rd) &&
-                            dynamic_cast<backend::riscv::RVVirReg *>(mv_rd)) {
-                            // 检查LI指令的目标寄存器只在这两条指令中出现
-                            const auto &li_rd_uses = li_rd->get_graph_uses();
-                            if (li_rd_uses.size() == 2) {
-                                // 创建新的LI指令：li mv_rd, 0
-                                auto *new_li_inst =
-                                    backend::riscv::RVLi::create(mv_rd, backend::riscv::RVImmediate::create(0));
+            switch (current_instr->get_type()) {
+                case backend::riscv::RVInstType::LI: {
+                    // li + mv 组合
+                    const auto &li_operands = current_instr->get_operands();
+                    auto *li_rd = dynamic_cast<backend::riscv::RVReg *>(li_operands[0]);
+                    auto *li_imm = dynamic_cast<backend::riscv::RVImmediate *>(li_operands[1]);
 
-                                // 删除LI指令
-                                current_instr->delete_self();
-                                // 替换MV指令
-                                it = next_instr->replace_self(new_li_inst);
-                                is_finished = false;
-                                continue;  // 跳过++it，因为删除操作已经更新了迭代器
-                            }
+                    if (li_imm && li_rd && mv_rs1 && li_rd == mv_rs1 &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(li_rd) &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(mv_rd)) {
+                        const auto &li_rd_uses = li_rd->get_graph_uses();
+                        if (li_rd_uses.size() == 2) {
+                            can_optimize = true;
+                            imm_value = li_imm->value();
                         }
                     }
+                    break;
+                }
+                case backend::riscv::RVInstType::MV: {
+                    // mv + mv 组合
+                    const auto &current_operands = current_instr->get_operands();
+                    auto *current_rd_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[0]);
+                    auto *current_rs1_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[1]);
+
+                    if (current_rd_temp && current_rs1_temp && current_rd_temp == mv_rs1 &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(current_rd_temp) &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(mv_rd)) {
+                        const auto &current_rd_uses = current_rd_temp->get_graph_uses();
+                        if (current_rd_uses.size() == 2) {
+                            can_optimize = true;
+                            current_rs1 = current_rs1_temp;
+                        }
+                    }
+                    break;
+                }
+                case backend::riscv::RVInstType::ADDIW: {
+                    // addiw + mv 组合
+                    const auto &current_operands = current_instr->get_operands();
+                    auto *current_rd_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[0]);
+                    auto *current_rs1_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[1]);
+                    auto *current_imm = dynamic_cast<backend::riscv::RVImmediate *>(current_operands[2]);
+
+                    if (current_rd_temp && current_rs1_temp && current_imm && current_rd_temp == mv_rs1 &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(current_rd_temp) &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(mv_rd)) {
+                        const auto &current_rd_uses = current_rd_temp->get_graph_uses();
+                        if (current_rd_uses.size() == 2) {
+                            can_optimize = true;
+                            current_rs1 = current_rs1_temp;
+                            imm_value = current_imm->value();
+                        }
+                    }
+                    break;
+                }
+                case backend::riscv::RVInstType::SUB: {
+                    // sub + mv 组合
+                    const auto &current_operands = current_instr->get_operands();
+                    auto *current_rd_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[0]);
+                    auto *current_rs1_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[1]);
+                    auto *current_rs2_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[2]);
+
+                    if (current_rd_temp && current_rs1_temp && current_rs2_temp && current_rd_temp == mv_rs1 &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(current_rd_temp) &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(mv_rd)) {
+                        const auto &current_rd_uses = current_rd_temp->get_graph_uses();
+                        if (current_rd_uses.size() == 2) {
+                            can_optimize = true;
+                            current_rs1 = current_rs1_temp;
+                            current_rs2 = current_rs2_temp;
+                        }
+                    }
+                    break;
+                }
+                case backend::riscv::RVInstType::XORI: {
+                    // xori + mv 组合
+                    const auto &current_operands = current_instr->get_operands();
+                    auto *current_rd_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[0]);
+                    auto *current_rs1_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[1]);
+                    auto *current_imm = dynamic_cast<backend::riscv::RVImmediate *>(current_operands[2]);
+
+                    if (current_rd_temp && current_rs1_temp && current_imm && current_rd_temp == mv_rs1 &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(current_rd_temp) &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(mv_rd)) {
+                        const auto &current_rd_uses = current_rd_temp->get_graph_uses();
+                        if (current_rd_uses.size() == 2) {
+                            can_optimize = true;
+                            current_rs1 = current_rs1_temp;
+                            imm_value = current_imm->value();
+                        }
+                    }
+                    break;
+                }
+                case backend::riscv::RVInstType::SLLIW: {
+                    // slliw + mv 组合
+                    const auto &current_operands = current_instr->get_operands();
+                    auto *current_rd_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[0]);
+                    auto *current_rs1_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[1]);
+                    auto *current_imm = dynamic_cast<backend::riscv::RVImmediate *>(current_operands[2]);
+
+                    if (current_rd_temp && current_rs1_temp && current_imm && current_rd_temp == mv_rs1 &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(current_rd_temp) &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(mv_rd)) {
+                        const auto &current_rd_uses = current_rd_temp->get_graph_uses();
+                        if (current_rd_uses.size() == 2) {
+                            can_optimize = true;
+                            current_rs1 = current_rs1_temp;
+                            imm_value = current_imm->value();
+                        }
+                    }
+                    break;
+                }
+                case backend::riscv::RVInstType::SRAIW: {
+                    // sraiw + mv 组合
+                    const auto &current_operands = current_instr->get_operands();
+                    auto *current_rd_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[0]);
+                    auto *current_rs1_temp = dynamic_cast<backend::riscv::RVReg *>(current_operands[1]);
+                    auto *current_imm = dynamic_cast<backend::riscv::RVImmediate *>(current_operands[2]);
+
+                    if (current_rd_temp && current_rs1_temp && current_imm && current_rd_temp == mv_rs1 &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(current_rd_temp) &&
+                        dynamic_cast<backend::riscv::RVVirReg *>(mv_rd)) {
+                        const auto &current_rd_uses = current_rd_temp->get_graph_uses();
+                        if (current_rd_uses.size() == 2) {
+                            can_optimize = true;
+                            current_rs1 = current_rs1_temp;
+                            imm_value = current_imm->value();
+                        }
+                    }
+                    break;
+                }
+                default:
+                    break;
+            }
+
+            // 如果可以优化，执行优化
+            if (can_optimize) {
+                backend::riscv::RVInstruction *new_inst = nullptr;
+
+                // 根据不同的指令类型创建相应的新指令
+                switch (current_instr->get_type()) {
+                    case backend::riscv::RVInstType::LI:
+                        // 对于li+mv，创建li指令
+                        new_inst = backend::riscv::RVLi::create(mv_rd, backend::riscv::RVImmediate::create(imm_value));
+                        break;
+                    case backend::riscv::RVInstType::MV:
+                        // 对于mv+mv，直接复制第一个mv的源寄存器到第二个mv的目标寄存器
+                        new_inst = backend::riscv::RVMv::create(mv_rd, current_rs1);
+                        break;
+                    case backend::riscv::RVInstType::ADDIW:
+                        // 对于addiw+mv，创建addiw指令
+                        new_inst = backend::riscv::RVAddiw::create(
+                            mv_rd, current_rs1, backend::riscv::RVImmediate::create(imm_value));
+                        break;
+                    case backend::riscv::RVInstType::SUB:
+                        // 对于sub+mv，创建sub指令
+                        if (current_rs2) {
+                            new_inst = backend::riscv::RVSub::create(mv_rd, current_rs1, current_rs2);
+                        }
+                        break;
+                    case backend::riscv::RVInstType::XORI:
+                        // 对于xori+mv，创建xori指令
+                        new_inst = backend::riscv::RVXori::create(
+                            mv_rd, current_rs1, backend::riscv::RVImmediate::create(imm_value));
+                        break;
+                    case backend::riscv::RVInstType::SLLIW:
+                        // 对于slliw+mv，创建slliw指令
+                        new_inst = backend::riscv::RVSlliw::create(
+                            mv_rd, current_rs1, backend::riscv::RVImmediate::create(imm_value));
+                        break;
+                    case backend::riscv::RVInstType::SRAIW:
+                        // 对于sraiw+mv，创建sraiw指令
+                        new_inst = backend::riscv::RVSraiw::create(
+                            mv_rd, current_rs1, backend::riscv::RVImmediate::create(imm_value));
+                        break;
+                    default:
+                        break;
+                }
+
+                if (new_inst) {
+                    // 删除当前指令
+                    current_instr->delete_self();
+                    // 替换MV指令
+                    it = next_instr->replace_self(new_inst);
+                    is_finished = false;
+                    continue;  // 跳过++it，因为删除操作已经更新了迭代器
                 }
             }
         }
