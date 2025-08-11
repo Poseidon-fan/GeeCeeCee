@@ -56,6 +56,7 @@ std::optional<std::pair<std::shared_ptr<T>, std::shared_ptr<U>>> match_binary_op
     return std::nullopt;
 }
 std::vector<std::shared_ptr<ir::BasicBlock>> get_topo_sort_blocks(std::shared_ptr<ir::Function> func);
+std::shared_ptr<ir::BasicBlock> dom_lca(std::shared_ptr<ir::BasicBlock> block1, std::shared_ptr<ir::BasicBlock> block2);
 void static_check(ir::Module *module);
 }  // namespace opt::util
 

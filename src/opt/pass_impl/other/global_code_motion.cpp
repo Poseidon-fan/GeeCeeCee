@@ -8,8 +8,6 @@ std::unordered_set<std::shared_ptr<ir::Instruction>> visited;
 void schedule_early(std::shared_ptr<ir::Instruction> inst, std::shared_ptr<ir::Function> func);
 void schedule_late(std::shared_ptr<ir::Instruction> inst);
 bool movable(std::shared_ptr<ir::Instruction> inst);
-std::shared_ptr<ir::BasicBlock> find_youngest_direct_ancestor(std::shared_ptr<ir::BasicBlock> block1,
-                                                              std::shared_ptr<ir::BasicBlock> block2);
 
 bool GlobalCodeMotion::run(ir::Module *module) {
     logger::INFO("Running GlobalCodeMotion...");
@@ -79,13 +77,13 @@ void schedule_late(std::shared_ptr<ir::Instruction> inst) {
                 for (auto &operand : inst_user->get_operands_ref()) {
                     if (auto inst_operand = std::dynamic_pointer_cast<ir::Instruction>(operand)) {
                         if (inst_operand == inst) {
-                            ancestor = find_youngest_direct_ancestor(ancestor, util::get_phi_block(phi, inst_operand));
+                            ancestor = util::dom_lca(ancestor, util::get_phi_block(phi, inst_operand));
                         }
                     }
                 }
             } else {
                 auto user_block = inst_user->get_parent_block().lock();
-                ancestor = find_youngest_direct_ancestor(ancestor, user_block);
+                ancestor = util::dom_lca(ancestor, user_block);
             }
         }
     }
@@ -115,23 +113,6 @@ void schedule_late(std::shared_ptr<ir::Instruction> inst) {
             break;
         }
     }
-}
-
-std::shared_ptr<ir::BasicBlock> find_youngest_direct_ancestor(std::shared_ptr<ir::BasicBlock> block1,
-                                                              std::shared_ptr<ir::BasicBlock> block2) {
-    if (!block1) return block2;
-    if (!block2) return block1;
-    while (block1->opt_info.dominance_depth < block2->opt_info.dominance_depth) {
-        block2 = block2->opt_info.immediate_dominator.lock();
-    }
-    while (block2->opt_info.dominance_depth < block1->opt_info.dominance_depth) {
-        block1 = block1->opt_info.immediate_dominator.lock();
-    }
-    while (block1 != block2) {
-        block1 = block1->opt_info.immediate_dominator.lock();
-        block2 = block2->opt_info.immediate_dominator.lock();
-    }
-    return block1;
 }
 
 bool movable(std::shared_ptr<ir::Instruction> inst) {

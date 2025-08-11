@@ -1,10 +1,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
+#include <ostream>
 #include <queue>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 #include "ir/instruction.hpp"
 #include "ir/support.hpp"
@@ -29,6 +32,16 @@ struct VarPairHasher {
 };
 
 enum class KnownRelation { UNKNOWN, TRUE, FALSE };
+std::ostream &operator<<(std::ostream &os, KnownRelation rel) {
+    switch (rel) {
+        case KnownRelation::UNKNOWN:
+            return os << "UNKNOWN";
+        case KnownRelation::TRUE:
+            return os << "TRUE";
+        case KnownRelation::FALSE:
+            return os << "FALSE";
+    }
+}
 
 struct KnownRelations {
     KnownRelation equal = KnownRelation::UNKNOWN;
@@ -79,16 +92,50 @@ using CondSet = std::unordered_map<VarPair, KnownRelations, VarPairHasher>;
 
 static bool modified = false;
 static ir::opt_support::IntegerRangeInfo *int_range_info;
-std::unordered_map<
+static std::unordered_map<
     std::shared_ptr<ir::BasicBlock>,
     std::unordered_map<std::shared_ptr<ir::BasicBlock>, std::unordered_map<std::shared_ptr<ir::Value>, bool>>>
     edges;
-std::unordered_map<std::shared_ptr<ir::BasicBlock>, std::unordered_map<std::shared_ptr<ir::BasicBlock>, CondSet>>
+static std::unordered_map<std::shared_ptr<ir::BasicBlock>, std::unordered_map<std::shared_ptr<ir::BasicBlock>, CondSet>>
     edge_sets;
-std::unordered_map<std::shared_ptr<ir::BasicBlock>, CondSet> conditions;
+static std::unordered_map<std::shared_ptr<ir::BasicBlock>, CondSet> conditions;
+
+void print_conditions() {
+    for (auto &[block, set] : conditions) {
+        std::cout << "\nBlock: " << block->get_name() << std::endl;
+        for (auto &[pair, relations] : set) {
+            std::cout << "  " << pair.v1->get_name() << " " << pair.v2->get_name() << " " << relations.equal << " "
+                      << relations.less << " " << relations.greater << std::endl;
+        }
+    }
+}
+
+void print_edge_sets() {
+    for (auto &[block1, set] : edge_sets) {
+        for (auto &[block2, set2] : set) {
+            std::cout << "  " << block1->get_name() << " " << block2->get_name() << " : " << std::endl;
+            for (auto &[pair, relations] : set2) {
+                std::cout << "    " << pair.v1->get_name() << " " << pair.v2->get_name() << " " << relations.equal
+                          << " " << relations.less << " " << relations.greater << std::endl;
+            }
+        }
+    }
+}
+
+void print_edges() {
+    for (auto &[block1, set] : edges) {
+        for (auto &[block2, val] : set) {
+            for (auto &[cond, val] : val) {
+                std::cout << "  " << block1->get_name() << " " << block2->get_name() << " " << cond->to_string() << " "
+                          << val << std::endl;
+            }
+        }
+    }
+}
 
 static void collect_facts(std::shared_ptr<ir::Function> func);
 static void spread_facts(std::shared_ptr<ir::Function> func);
+static void simplify(std::shared_ptr<ir::Function> func);
 
 bool ConstraintReduction::run(ir::Module *module) {
     logger::INFO("Running ConstraintReduction...");
@@ -96,8 +143,27 @@ bool ConstraintReduction::run(ir::Module *module) {
     int_range_info = &module->opt_info.int_range_info;
 
     module->for_each_func([](auto &func) {
+        // for (auto &[val, range] : int_range_info->ranges) {
+        //     if (!range.is_any()) std::cout << val->to_string() << " : " << range << std::endl;
+        // }
+        // std::cout << "--------------------------------" << std::endl;
         collect_facts(func);
+        // print_edges();
+        // std::cout << "--------------------------------" << std::endl;
+        // print_edge_sets();
+        // std::cout << "--------------------------------" << std::endl;
+        // print_conditions();
+
         spread_facts(func);
+        // std::cout << "Spread finish" << std::endl;
+        // std::cout << "--------------------------------" << std::endl;
+        // print_edges();
+        // std::cout << "--------------------------------" << std::endl;
+        // print_edge_sets();
+        // std::cout << "--------------------------------" << std::endl;
+        print_conditions();
+
+        simplify(func);
         edges.clear();
         edge_sets.clear();
         conditions.clear();
@@ -111,7 +177,7 @@ static bool add_to_set(CondSet &set,
                        std::shared_ptr<ir::Value> rhs,
                        KnownRelations relations) {
     if (lhs == rhs) return false;
-    if (lhs < rhs) {
+    if (lhs > rhs) {
         std::swap(lhs, rhs);
         std::swap(relations.less, relations.greater);
     }
@@ -146,6 +212,187 @@ static void add_edge(std::unordered_map<std::shared_ptr<ir::Value>, bool> &edges
         add_edge(edges, v1, false);
         add_edge(edges, v2, false);
     }
+}
+
+static bool calc_transitive_closure(CondSet &set) {
+    static constexpr uint32_t max_system_size = 512;
+    using Matrix = std::array<std::array<uint8_t, max_system_size>, max_system_size>;
+    static constexpr uint8_t equal_lut[3][3] = {{0, 0, 0}, {0, 1, 2}, {0, 2, 0}};
+    static constexpr uint8_t less_than_lut[3][3] = {{0, 0, 0}, {0, 1, 2}, {0, 2, 2}};
+
+    std::vector<std::shared_ptr<ir::Value>> values;
+    for (auto &[pair, relations] : set) {
+        values.push_back(pair.v1);
+        values.push_back(pair.v2);
+    }
+    std::sort(values.begin(), values.end());
+    values.erase(std::unique(values.begin(), values.end()), values.end());
+    if (values.size() <= 2) return false;
+    if (values.size() > max_system_size) return false;
+
+    const auto get_value_idx = [&values](std::shared_ptr<ir::Value> v) -> uint32_t {
+        return static_cast<uint32_t>(std::distance(values.begin(), std::lower_bound(values.begin(), values.end(), v)));
+    };
+
+    bool new_info = false;
+    auto floyd = [&](Matrix &mat, auto transition_mat) {
+        while (true) {
+            bool changed = false;
+            for (uint32_t k = 0; k < values.size(); ++k) {
+                for (uint32_t i = 0; i < values.size(); ++i) {
+                    if (!mat[i][k]) continue;
+                    for (uint32_t j = 0; j < values.size(); ++j) {
+                        const auto val = transition_mat(mat[i][k], mat[k][j]);
+                        if (mat[i][j] < val) {
+                            mat[i][j] = val;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if (!changed) break;
+            new_info = true;
+        }
+    };
+
+    Matrix eq_mat{};
+    for (uint32_t i = 0; i < values.size(); ++i) {
+        eq_mat[i][i] = 1;
+    }
+    for (auto &[pair, relations] : set) {
+        const auto i = get_value_idx(pair.v1), j = get_value_idx(pair.v2);
+        if (relations.equal == KnownRelation::TRUE)
+            eq_mat[i][j] = eq_mat[j][i] = 1;
+        else if (relations.equal == KnownRelation::FALSE)
+            eq_mat[i][j] = eq_mat[j][i] = 2;
+    }
+    for (uint32_t i = 0; i < values.size(); i++) {
+        if (values[i]->get_type() == ir::IntegerType::get(1)) continue;
+        if (auto lhs = std::dynamic_pointer_cast<ir::ConstantInt>(values[i])) {
+            for (uint32_t j = i + 1; j < values.size(); j++) {
+                if (values[j]->get_type() == ir::IntegerType::get(1)) continue;
+                if (auto rhs = std::dynamic_pointer_cast<ir::ConstantInt>(values[j])) {
+                    // FIXME(Xingkun): maybe need to compare signed extension val
+                    if (lhs == rhs)
+                        eq_mat[i][j] = eq_mat[j][i] = 1;
+                    else
+                        eq_mat[i][j] = eq_mat[j][i] = 2;
+                }
+            }
+        }
+    }
+    floyd(eq_mat, [](uint8_t a, uint8_t b) { return equal_lut[a][b]; });
+
+    Matrix lt_mat{};
+    for (uint32_t i = 0; i < values.size(); ++i) {
+        lt_mat[i][i] = 1;
+    }
+    for (auto &[pair, relations] : set) {
+        const auto i = get_value_idx(pair.v1), j = get_value_idx(pair.v2);
+        if (relations.less == KnownRelation::TRUE)
+            lt_mat[i][j] = 2;
+        else if (relations.greater == KnownRelation::FALSE)
+            lt_mat[i][j] = 1;
+        if (relations.greater == KnownRelation::TRUE)
+            lt_mat[j][i] = 2;
+        else if (relations.less == KnownRelation::FALSE)
+            lt_mat[j][i] = 1;
+    }
+    for (uint32_t i = 0; i < values.size(); i++) {
+        if (values[i]->get_type() == ir::IntegerType::get(1)) continue;
+        if (auto lhs = std::dynamic_pointer_cast<ir::ConstantInt>(values[i])) {
+            for (uint32_t j = i + 1; j < values.size(); ++j) {
+                if (values[j]->get_type() == ir::IntegerType::get(1)) continue;
+                if (auto rhs = std::dynamic_pointer_cast<ir::ConstantInt>(values[j])) {
+                    if (lhs <= rhs) lt_mat[i][j] = 1;
+                    if (lhs >= rhs) lt_mat[j][i] = 1;
+                    if (lhs < rhs) lt_mat[i][j] = 2;
+                    if (lhs > rhs) lt_mat[j][i] = 2;
+                }
+            }
+        }
+    }
+    floyd(lt_mat, [](uint8_t a, uint8_t b) { return less_than_lut[a][b]; });
+    if (!new_info) return false;
+
+    bool changed = false;
+    for (size_t i = 0; i < values.size(); i++) {
+        for (size_t j = i + 1; j < values.size(); j++) {
+            if (eq_mat[i][j] || lt_mat[i][j]) {
+                if (std::dynamic_pointer_cast<ir::ConstantInt>(values[i]) &&
+                    std::dynamic_pointer_cast<ir::ConstantInt>(values[j]))
+                    continue;
+                VarPair pair{values[i], values[j]};
+                KnownRelations relations{};
+                if (eq_mat[i][j] == 1 || eq_mat[j][i] == 1)
+                    relations.equal = KnownRelation::TRUE;
+                else if (eq_mat[i][j] == 2 || eq_mat[j][i] == 2)
+                    relations.equal = KnownRelation::FALSE;
+                if (lt_mat[i][j] == 2)
+                    relations.less = KnownRelation::TRUE;
+                else if (lt_mat[j][i] == 1)
+                    relations.less = KnownRelation::FALSE;
+                if (lt_mat[j][i] == 2)
+                    relations.greater = KnownRelation::TRUE;
+                else if (lt_mat[i][j] == 1)
+                    relations.greater = KnownRelation::FALSE;
+
+                changed |= set[pair].update(relations);
+                changed |= set[pair].infer();
+            }
+        }
+    }
+    return changed;
+}
+
+static CondSet merge_sets(std::shared_ptr<ir::BasicBlock> cur_block,
+                          const std::unordered_map<std::shared_ptr<ir::BasicBlock>, CondSet> &sets) {
+    if (sets.empty()) return {};
+    auto get_common_ancestor = [&]() -> std::shared_ptr<ir::BasicBlock> {
+        std::shared_ptr<ir::BasicBlock> ancestor = nullptr;
+        for (const auto &[block, set] : sets) {
+            // if(!block->reachable)
+            //     return nullptr;
+            if (ancestor == nullptr) {
+                ancestor = block;
+            } else {
+                ancestor = util::dom_lca(ancestor, block);
+            }
+        }
+        if (cur_block != ancestor && ancestor->opt_info.dominates(cur_block)) {
+            for (const auto &[block, set] : sets) {
+                if (ancestor != block && !cur_block->opt_info.dominates(block)) return nullptr;
+            }
+            return ancestor;
+        }
+        return nullptr;
+    };
+
+    const auto common_ancestor = get_common_ancestor();
+    const auto *const common_ancestor_set = sets.count(common_ancestor) ? &sets.at(common_ancestor) : nullptr;
+    const CondSet *minimal = common_ancestor_set;
+    if (!common_ancestor_set) {
+        for (const auto &[block, set] : sets)
+            if (!minimal || set.size() < minimal->size()) minimal = &set;
+    }
+    CondSet res = *minimal;
+
+    std::vector<VarPair> to_remove;
+    for (const auto &[block, set] : sets) {
+        if (&set == minimal) continue;
+        for (const auto &[pair, relations] : set) {
+            if (res.count(pair)) res[pair].merge(relations);
+        }
+        if (!common_ancestor_set) {
+            to_remove.clear();
+            for (auto &[pair, relations] : res)
+                if (!set.count(pair)) {
+                    to_remove.push_back(pair);
+                }
+            for (auto &pair : to_remove) res.erase(pair);
+        }
+    }
+    return res;
 }
 
 static void collect_facts(std::shared_ptr<ir::Function> func) {
@@ -274,7 +521,255 @@ static void spread_facts(std::shared_ptr<ir::Function> func) {
             for (auto &[pair, rel] : edge_sets[u][preds.front()]) {
                 changed |= add_to_set(dst, pair.v1, pair.v2, rel);
             }
-            // changed |=
+            changed |= calc_transitive_closure(dst);
+            if (changed) update_block(u);
+        } else {
+            auto &edge = edge_sets[u];
+            for (auto pred : preds) edge[pred];
+            auto new_dst = merge_sets(u, edge);
+            for (auto &[pair, rel] : dst) add_to_set(new_dst, pair.v1, pair.v2, rel);
+            for (auto &[pair, relations] : new_dst) relations.infer();
+            calc_transitive_closure(new_dst);
+            if (new_dst != dst) {
+                dst.swap(new_dst);
+                update_block(u);
+            }
+        }
+    }
+}
+
+static void simplify(std::shared_ptr<ir::Function> func) {
+    using ICmpType = ir::ICmp::ICmpType;
+    const auto true_val = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(1), 1);
+    const auto false_val = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(1), 0);
+    auto solve_cmp = [](std::shared_ptr<ir::Value> v1,
+                        std::shared_ptr<ir::Value> v2,
+                        ICmpType op,
+                        const CondSet &set) -> std::optional<bool> {
+        if (v1 == v2) {
+            switch (op) {
+                case ICmpType::EQ:
+                    return true;
+                case ICmpType::NE:
+                    return false;
+                case ICmpType::SLT:
+                    return false;
+                case ICmpType::SLE:
+                    return true;
+                case ICmpType::SGT:
+                    return false;
+                case ICmpType::SGE:
+                    return true;
+                default:
+                    return std::nullopt;
+            }
+        }
+        if (v1 > v2) {
+            std::swap(v1, v2);
+            op = ~op;
+        }
+        const auto it = set.find(VarPair{v1, v2});
+        if (it == set.end()) {
+            std::cout << "v1 id: " << v1->get_id() << " v2 id: " << v2->get_id() << std::endl;
+            for (const auto &[pair, rel] : set) {
+                if (pair.v1 == v1) {
+                    std::cout << "pair.v1.id: " << pair.v1->get_id() << " pair.v2.id: " << pair.v2->get_id()
+                              << std::endl;
+                    std::cout << "v2 name: " << v2->get_name() << " pair.v2.name: " << pair.v2->get_name() << std::endl;
+                    if (pair.v2 == v2) assert(false);
+                    auto c1 = std::dynamic_pointer_cast<ir::ConstantInt>(pair.v2);
+                    auto c2 = std::dynamic_pointer_cast<ir::ConstantInt>(v2);
+                    if (c1 && c2 && c1 == c2) assert(false);
+                    if (c1 && c2 && *c1 == *c2) assert(false);
+                    if (c1 && c2 && c1->get_val() == c2->get_val()) assert(false);
+                }
+            }
+        }
+        if (it != set.end()) {
+            const auto &rel = it->second;
+            switch (op) {
+                case ICmpType::EQ:
+                    if (rel.equal != KnownRelation::UNKNOWN) return rel.equal == KnownRelation::TRUE;
+                    break;
+                case ICmpType::NE:
+                    if (rel.equal != KnownRelation::UNKNOWN) return rel.equal == KnownRelation::FALSE;
+                    break;
+                case ICmpType::SLT:
+                    if (rel.less != KnownRelation::UNKNOWN) return rel.less == KnownRelation::TRUE;
+                    break;
+                case ICmpType::SLE:
+                    if (rel.greater != KnownRelation::UNKNOWN) return rel.greater == KnownRelation::FALSE;
+                    break;
+                case ICmpType::SGT:
+                    if (rel.greater != KnownRelation::UNKNOWN) return rel.greater == KnownRelation::TRUE;
+                    break;
+                case ICmpType::SGE:
+                    if (rel.less != KnownRelation::UNKNOWN) return rel.less == KnownRelation::FALSE;
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        return std::nullopt;
+    };
+
+    auto solve_atomic = [&](std::shared_ptr<ir::Value> val, const CondSet &set) -> std::optional<bool> {
+        if (auto res = solve_cmp(val, true_val, ICmpType::EQ, set); res.has_value()) return res;
+
+        if (auto icmp = std::dynamic_pointer_cast<ir::ICmp>(val))
+            return solve_cmp(icmp->get_operands_ref()[0], icmp->get_operands_ref()[1], icmp->get_cmp_type(), set);
+
+        return std::nullopt;
+    };
+
+    using ValueMap = std::unordered_map<std::shared_ptr<ir::Value>, uint32_t>;
+
+    auto infer = [&](std::shared_ptr<ir::Value> val, const CondSet &set) -> std::optional<bool> {
+        if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(val)) return const_int->get_val() != 0;
+        return solve_atomic(val, set);
+    };
+
+    auto explore =
+        [&](std::shared_ptr<ir::Value> val, const CondSet &set, ValueMap &value_map, uint32_t depth, auto self) {
+            if (value_map.count(val)) return;
+            if (auto res = infer(val, set); res.has_value()) return;
+            if (depth) {
+                if (auto and_inst = std::dynamic_pointer_cast<ir::And>(val)) {
+                    self(and_inst->get_operands_ref()[0], set, value_map, depth - 1, self);
+                    self(and_inst->get_operands_ref()[1], set, value_map, depth - 1, self);
+                    return;
+                }
+                if (auto or_inst = std::dynamic_pointer_cast<ir::Or>(val)) {
+                    self(or_inst->get_operands_ref()[0], set, value_map, depth - 1, self);
+                    self(or_inst->get_operands_ref()[1], set, value_map, depth - 1, self);
+                    return;
+                }
+            }
+
+            const auto id = static_cast<uint32_t>(value_map.size());
+            value_map.emplace(val, id);
+            return;
+        };
+
+    auto check_assign = [&](std::shared_ptr<ir::Value> val,
+                            const ValueMap &map,
+                            uint32_t assignment,
+                            const CondSet &set,
+                            auto self) -> bool {
+        if (auto it = map.find(val); it != map.cend()) {
+            return assignment & (1U << it->second);
+        }
+        if (auto res = infer(val, set); res.has_value()) return *res;
+
+        if (auto and_inst = std::dynamic_pointer_cast<ir::And>(val)) {
+            return self(and_inst->get_operands_ref()[0], map, assignment, set, self) &&
+                   self(and_inst->get_operands_ref()[1], map, assignment, set, self);
+        }
+        if (auto or_inst = std::dynamic_pointer_cast<ir::Or>(val)) {
+            return self(or_inst->get_operands_ref()[0], map, assignment, set, self) ||
+                   self(or_inst->get_operands_ref()[1], map, assignment, set, self);
+        }
+        __builtin_unreachable();
+    };
+
+    auto is_valid_cmp = [](ICmpType op1, ICmpType op2) {
+        switch (op1) {
+            case ICmpType::EQ:
+                return op2 != ICmpType::NE && op2 != ICmpType::SLT && op2 != ICmpType::SGT;
+            case ICmpType::NE:
+                return op2 != ICmpType::EQ;
+            case ICmpType::SLT:
+                return op2 != ICmpType::EQ && op2 != ICmpType::SGT && op2 != ICmpType::SGE;
+            case ICmpType::SLE:
+                return op2 != ICmpType::SGT;
+            case ICmpType::SGT:
+                return op2 != ICmpType::EQ && op2 != ICmpType::SLT && op2 != ICmpType::SLE;
+            case ICmpType::SGE:
+                return op2 != ICmpType::SLT;
+            default:
+                return true;
+        }
+    };
+
+    auto is_valid_assignment = [&](uint32_t assignment, const ValueMap &map) -> bool {
+        for (auto x = map.begin(); x != map.end(); ++x) {
+            ICmpType cmp1, cmp2;
+            if (auto icmp = std::dynamic_pointer_cast<ir::ICmp>(x->first)) {
+                cmp1 = icmp->get_cmp_type();
+                if (!(assignment & (1U << x->second))) cmp1 = ~cmp1;
+                for (auto y = std::next(x); y != map.end(); ++y) {
+                    if (auto icmp2 = std::dynamic_pointer_cast<ir::ICmp>(y->first)) {
+                        cmp2 = icmp2->get_cmp_type();
+                        if (!(assignment & (1U << y->second))) cmp2 = ~cmp2;
+                        if (!is_valid_cmp(cmp1, cmp2)) return false;
+                    }
+                }
+            }
+        }
+        return true;
+    };
+
+    auto solve_satisfy =
+        [&](std::shared_ptr<ir::Value> val, const ValueMap &map, const CondSet &set) -> std::optional<bool> {
+        bool has_false = false;
+        bool has_true = false;
+
+        const auto end = 1U << map.size();
+        for (uint32_t assignment = 0; assignment < end; ++assignment) {
+            if (!is_valid_assignment(assignment, map)) continue;
+            if (check_assign(val, map, assignment, set, check_assign)) {
+                has_true = true;
+            } else {
+                has_false = true;
+            }
+            if (has_true && has_false) return std::nullopt;
+        }
+
+        if (has_true && !has_false) return true;
+        if (has_false && !has_true) return false;
+        return std::nullopt;
+    };
+
+    auto solve = [&](std::shared_ptr<ir::Value> val, const CondSet &set) -> std::optional<bool> {
+        if (auto res = solve_atomic(val, set); res.has_value()) return res;
+
+        ValueMap val_map, last_map;
+        for (uint32_t depth = 1; depth <= 5; ++depth) {
+            val_map.clear();
+            explore(val, set, val_map, depth, explore);
+            if (val_map.size() > 8) break;
+            if (depth != 1 && val_map == last_map) break;
+            if (auto res = solve_satisfy(val, val_map, set); res.has_value()) return res;
+            last_map = val_map;
+        }
+        return std::nullopt;
+    };
+
+    for (const auto &block : func->get_basic_blocks_ref()) {
+        auto &ctx = conditions[block];
+        for (auto &inst : block->get_instructions_ref()) {
+            if (inst->get_type() == ir::IntegerType::get(1)) {
+                std::cout << "Solving " << inst->to_string() << std::endl;
+                if (auto res = solve(inst, ctx); res.has_value()) {
+                    modified = true;
+                    util::substitute(inst, *res ? true_val : false_val);
+                }
+            }
+
+            for (auto op : inst->get_operands()) {
+                if (op->get_type() != ir::IntegerType::get(1) || std::dynamic_pointer_cast<ir::Constant>(op)) continue;
+                if (auto res = solve(op, ctx); res.has_value()) {
+                    modified = true;
+                    util::substitute_operand(inst, op, *res ? true_val : false_val);
+                    continue;
+                }
+                // TODo
+                // if (auto icmp = std::dynamic_pointer_cast<ir::ICmp>(op)) {
+                //     auto cmp = icmp->get_cmp_type();
+
+                // }
+            }
         }
     }
 }

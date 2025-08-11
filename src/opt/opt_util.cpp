@@ -485,4 +485,21 @@ std::vector<std::shared_ptr<ir::BasicBlock>> get_topo_sort_blocks(std::shared_pt
     return result;
 }
 
+std::shared_ptr<ir::BasicBlock> dom_lca(std::shared_ptr<ir::BasicBlock> block1,
+                                        std::shared_ptr<ir::BasicBlock> block2) {
+    if (!block1) return block2;
+    if (!block2) return block1;
+    while (block1->opt_info.dominance_depth < block2->opt_info.dominance_depth) {
+        block2 = block2->opt_info.immediate_dominator.lock();
+    }
+    while (block2->opt_info.dominance_depth < block1->opt_info.dominance_depth) {
+        block1 = block1->opt_info.immediate_dominator.lock();
+    }
+    while (block1 != block2) {
+        block1 = block1->opt_info.immediate_dominator.lock();
+        block2 = block2->opt_info.immediate_dominator.lock();
+    }
+    return block1;
+}
+
 }  // namespace opt::util

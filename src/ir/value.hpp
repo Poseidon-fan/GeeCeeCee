@@ -47,6 +47,7 @@ public:
     std::vector<std::weak_ptr<User>> &get_users_ref() { return users; }
     inline void swap_users(std::shared_ptr<Value> other) { std::swap(users, other->users); }
     void remove_user(const std::shared_ptr<User> &user);
+    inline int get_id() const { return id; }
 
 public:
     virtual std::string to_string() const = 0;

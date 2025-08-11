@@ -164,7 +164,7 @@ void OptEngine::init() {
     USE_PASS(AggressiveDeadCodeElimination);
     USE_PASS(IntegerRangeAnalyzation);
     USE_PASS(LoadElimination);
-
+    USE_PASS(ConstraintReduction);
     // define groups rules
     // clang-format off
 
@@ -323,6 +323,10 @@ void OptEngine::init() {
         ->require({CFG, DOM})
         ->expose({SCCP});
 
+    DEFINE_GROUP(ReduceConstraints)
+        ->execute({{AnalyzeIntRange, false}, {ConstraintReduction, false}})
+        ->expose({SCCP});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -337,7 +341,7 @@ void OptEngine::init() {
         ReplaceIndVar,
         UnrollLoop,
     });
-    // defer({LoadEliminationGrp});
+    // defer({ReduceConstraints});
     cycle({
         DCE,
         ADCE,
