@@ -1,5 +1,6 @@
 #pragma once
 
+#include <set>
 #include <unordered_map>
 
 #include "backend/riscv/rv_basic_block.hpp"
@@ -56,6 +57,7 @@ private:
     static bool sw_lw_to_sw_mv(backend::riscv::RVBasicBlock *block);
     static bool remove_redundant_sw(backend::riscv::RVBasicBlock *block);
     static bool mv_to_next_inst_opt(backend::riscv::RVBasicBlock *block);
+    static bool li_zero_optimization(backend::riscv::RVBasicBlock *block);
 };
 
 }  // namespace backend::opt

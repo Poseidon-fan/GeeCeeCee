@@ -416,6 +416,16 @@ void RVInstruction::replace_def(RVReg *new_def) {
     operands[0] = new_def;
 }
 
+void RVInstruction::replace_uses(RVReg *old_reg, RVReg *new_reg) {
+    old_reg->remove_graph_use(this);
+    new_reg->add_graph_use(this);
+    for (auto &op : get_uses()) {
+        if (op == old_reg) {
+            op = new_reg;
+        }
+    }
+}
+
 void RVInstruction::replace_regs(RVReg *old_reg, RVReg *new_reg) {
     old_reg->remove_graph_use(this);
     new_reg->add_graph_use(this);

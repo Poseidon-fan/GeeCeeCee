@@ -65,6 +65,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
                 is_finished &= sw_lw_to_sw_mv(block);
                 is_finished &= remove_redundant_sw(block);
                 is_finished &= mv_to_next_inst_opt(block);
+                is_finished &= li_zero_optimization(block);
             }
         }
     }
@@ -549,11 +550,12 @@ bool CalculateOpt::li_to_lui_or_addiw(backend::riscv::RVBasicBlock *block) {
                     auto *def_reg = inst->get_def();
                     auto *new_imm = backend::riscv::RVImmediate::create(value >> 12);
                     new_inst = backend::riscv::RVLui::create(def_reg, new_imm);
-                } else if (value < 2048 && value >= -2048) {
-                    // addiw 比 li 快？
-                    auto *def_reg = inst->get_def();
-                    new_inst = backend::riscv::RVAddiw::create(def_reg, riscv::reg_info::get_zero(), imm);
                 }
+                // else if (value < 2048 && value >= -2048) {
+                //     // addiw 比 li 快？
+                //     auto *def_reg = inst->get_def();
+                //     new_inst = backend::riscv::RVAddiw::create(def_reg, riscv::reg_info::get_zero(), imm);
+                // }
             }
         }
         if (new_inst) {
@@ -1473,6 +1475,66 @@ bool CalculateOpt::pre_ra_addi_sp_reuse(backend::riscv::RVBasicBlock *block) {
 
         ++it;
     }
+    return is_finished;
+}
+
+bool CalculateOpt::li_zero_optimization(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
+    // 记录所有加载0的指令的def_reg和对应的指令
+    std::unordered_map<backend::riscv::RVReg *, backend::riscv::RVInstruction *> li_zero_instrs;
+    auto &instructions = block->get_insts();
+
+    for (auto it = instructions.begin(); it != instructions.end(); ++it) {
+        backend::riscv::RVInstruction *instr = *it;
+
+        // 检查是否为LI指令且加载值为0
+        if (instr->get_type() == backend::riscv::RVInstType::LI) {
+            const auto &operands = instr->get_operands();
+            auto *imm = dynamic_cast<backend::riscv::RVImmediate *>(operands[1]);
+
+            if (imm && imm->value() == 0) {
+                auto *def_reg = instr->get_def();
+                // 记录这个def_reg和对应的指令
+                li_zero_instrs[def_reg] = instr;
+            }
+        } else if (instr->get_type() == backend::riscv::RVInstType::CALL) {
+            for (auto map_it = li_zero_instrs.begin(); map_it != li_zero_instrs.end();) {
+                if (riscv::reg_info::is_callee_saved_reg(map_it->first)) {
+                    map_it = li_zero_instrs.erase(map_it);
+                } else {
+                    ++map_it;
+                }
+            }
+        } else {
+            // 检查该指令是否使用了已记录的def_reg
+            const auto &uses = instr->get_uses();
+            for (auto *use_reg : uses) {
+                if (li_zero_instrs.find(use_reg) != li_zero_instrs.end()) {
+                    // 使用则替换为zero
+                    instr->replace_uses(use_reg, backend::riscv::reg_info::get_zero());
+                    is_finished = false;
+                }
+            }
+
+            // 检查该指令写入的寄存器是否存在于已记录的def_reg中
+            auto *def_reg = instr->get_def();
+            if (def_reg && li_zero_instrs.find(def_reg) != li_zero_instrs.end()) {
+                // 有则删去
+                li_zero_instrs.erase(def_reg);
+            }
+        }
+    }
+
+    for (auto [reg, instr] : li_zero_instrs) {
+        // 检查该寄存器是否只有一个使用（只有定义）
+        const auto &uses = reg->get_graph_uses();
+        if (uses.size() == 1) {  // 只有定义，没有其他使用
+            // 直接删除这个LI指令
+            instr->delete_self();
+            is_finished = false;
+        }
+    }
+
     return is_finished;
 }
 

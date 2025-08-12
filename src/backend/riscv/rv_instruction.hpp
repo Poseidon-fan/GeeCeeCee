@@ -128,6 +128,7 @@ public:
     void add_call_used_reg(RVPhyReg *phy_reg) { operands.push_back(phy_reg); }  // 只有 JAL 指令能用
 
     void replace_def(RVReg *new_def);
+    void replace_uses(RVReg *old_reg, RVReg *new_reg);
     void replace_regs(RVReg *old_reg, RVReg *new_reg);
 
     // 图使用关系管理
