@@ -86,10 +86,10 @@ void RVRegAllocator::allocate_function(RVFunction *func) {
             assign_color();
 
             if (!spilled_nodes.empty()) {
-                // logger::INFO("Spilling ", spilled_nodes.size(), " nodes, rewriting program");
-                // for (auto *reg : spilled_nodes) {
-                //     logger::INFO(reg->to_string());
-                // }
+                logger::INFO("Spilling ", spilled_nodes.size(), " nodes, rewriting program");
+                for (auto *reg : spilled_nodes) {
+                    logger::INFO(reg->to_string());
+                }
                 rewrite_program(func);
                 has_tail_call = true;
             } else {
@@ -364,16 +364,16 @@ void RVRegAllocator::main_loop() {
     while (!simplify_worklist.empty() || !worklist_moves.empty() || !freeze_worklist.empty() ||
            !spill_worklist.empty()) {
         if (!simplify_worklist.empty()) {
-            // logger::INFO("simplify_worklist");
+            logger::INFO("simplify_worklist");
             simplify();
         } else if (!worklist_moves.empty()) {
-            // logger::INFO("worklist_moves");
+            logger::INFO("worklist_moves");
             coalesce();
         } else if (!freeze_worklist.empty()) {
-            // logger::INFO("freeze_worklist");
+            logger::INFO("freeze_worklist");
             freeze();
         } else if (!spill_worklist.empty()) {
-            // logger::INFO("spill_worklist");
+            logger::INFO("spill_worklist");
             select_spill();
         }
     }
@@ -449,15 +449,16 @@ void RVRegAllocator::freeze() {
 void RVRegAllocator::select_spill() {
     // 选择溢出代价最低的寄存器
     RVReg *m = nullptr;
-    // 计算所有等待溢出寄存器的溢出代价
-    build_spill_cost(spill_worklist);
-
-    // 获取按溢出代价排序的溢出序列
-    auto spill_array = get_spill_array();
-
-    if (!spill_array.empty()) {
-        m = spill_array[0];
-    } else if (!spill_worklist.empty()) {
+    // // 计算所有等待溢出寄存器的溢出代价
+    // build_spill_cost(spill_worklist);
+    //
+    // // 获取按溢出代价排序的溢出序列
+    // auto spill_array = get_spill_array();
+    //
+    // if (!spill_array.empty()) {
+    //     m = spill_array[0];
+    // } else
+    if (!spill_worklist.empty()) {
         // 如果没有计算出的溢出代价，使用原来的方法
         m = *spill_worklist.begin();
     }
@@ -599,7 +600,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
 
                             // logger::INFO(load_inst->to_string());
                             user->insert_inst_before_self(load_inst);
-                            user->replace_regs(spilled_node, new_def_reg);
+                            user->replace_uses(spilled_node, new_def_reg);
                         } else {
                             auto *li_inst = RVLi::create(new_def_reg, RVImmediate::create(-offset));
                             auto *add_inst = RVAdd::create(new_def_reg, reg_info::get_sp(), new_def_reg);
@@ -614,7 +615,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                             user->insert_inst_before_self(li_inst);
                             user->insert_inst_before_self(add_inst);
                             user->insert_inst_before_self(load_inst);
-                            user->replace_regs(spilled_node, new_def_reg);
+                            user->replace_uses(spilled_node, new_def_reg);
                         }
                     } else {
                         if (offset > -2048 && offset <= 2048) {
@@ -627,7 +628,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
 
                             // logger::INFO(load_inst->to_string());
                             user->insert_inst_before_self(load_inst);
-                            user->replace_regs(spilled_node, new_def_reg);
+                            user->replace_uses(spilled_node, new_def_reg);
                         } else {
                             // 需要辅助寄存器
                             auto *assist_reg =
@@ -646,10 +647,10 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                             user->insert_inst_before_self(li_inst);
                             user->insert_inst_before_self(add_inst);
                             user->insert_inst_before_self(load_inst);
-                            user->replace_regs(spilled_node, new_def_reg);
+                            user->replace_uses(spilled_node, new_def_reg);
                         }
                     }
-                    user->replace_regs(spilled_node, new_def_reg);  // 这里为什么还要再替换一次
+                    user->replace_uses(spilled_node, new_def_reg);  // 这里为什么还要再替换一次
                 }
             }
         }
