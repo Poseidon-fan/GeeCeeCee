@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <ostream>
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
@@ -87,6 +88,8 @@ struct IntegerRangeInfo {
         inst_ctx_ranges;
 
     IntegerRange query(std::shared_ptr<ir::Value> val, std::shared_ptr<ir::Instruction> ctx, uint32_t depth) const;
+
+    void print_block_ctx_range(std::shared_ptr<ir::Value> val) const;
 };
 }  // namespace ir::opt_support
 

@@ -177,7 +177,7 @@ bool ConstraintReduction::run(ir::Module *module) {
         // std::cout << "--------------------------------" << std::endl;
         // print_edge_sets();
         // std::cout << "--------------------------------" << std::endl;
-        print_conditions();
+        // print_conditions();
 
         simplify(func);
         edges.clear();
@@ -492,7 +492,7 @@ static void spread_facts(std::shared_ptr<ir::Function> func) {
                     true_val,
                     {val ? KnownRelation::TRUE : KnownRelation::FALSE, KnownRelation::UNKNOWN, KnownRelation::UNKNOWN});
                 auto icmp = std::dynamic_pointer_cast<ir::ICmp>(cond);
-                if (!cond) continue;
+                if (!icmp) continue;
                 auto v1 = icmp->get_operands_ref()[0], v2 = icmp->get_operands_ref()[1];
                 auto op = val ? icmp->get_cmp_type() : ~icmp->get_cmp_type();
                 switch (op) {
@@ -585,22 +585,21 @@ static void simplify(std::shared_ptr<ir::Function> func) {
             op = ~op;
         }
         const auto it = set.find(VarPair{v1, v2});
-        if (it == set.end()) {
-            std::cout << "v1 id: " << v1->get_id() << " v2 id: " << v2->get_id() << std::endl;
-            for (const auto &[pair, rel] : set) {
-                if (pair.v1 == v1) {
-                    std::cout << "pair.v1.id: " << pair.v1->get_id() << " pair.v2.id: " << pair.v2->get_id()
-                              << std::endl;
-                    std::cout << "v2 name: " << v2->get_name() << " pair.v2.name: " << pair.v2->get_name() << std::endl;
-                    if (pair.v2 == v2) assert(false);
-                    auto c1 = std::dynamic_pointer_cast<ir::ConstantInt>(pair.v2);
-                    auto c2 = std::dynamic_pointer_cast<ir::ConstantInt>(v2);
-                    if (c1 && c2 && c1 == c2) assert(false);
-                    if (c1 && c2 && *c1 == *c2) assert(false);
-                    if (c1 && c2 && c1->get_val() == c2->get_val()) assert(false);
-                }
-            }
-        }
+        // if (it == set.end()) {
+        //     std::cout << "v1 id: " << v1->get_id() << " v2 id: " << v2->get_id() << std::endl;
+        //     for (const auto &[pair, rel] : set) {
+        //         if (pair.v1 == v1) {
+        //             std::cout << "pair.v1.id: " << pair.v1->get_id() << " pair.v2.id: " << pair.v2->get_id()
+        //                       << std::endl;
+        //             std::cout << "v2 name: " << v2->get_name() << " pair.v2.name: " << pair.v2->get_name() <<
+        //             std::endl; if (pair.v2 == v2) assert(false); auto c1 =
+        //             std::dynamic_pointer_cast<ir::ConstantInt>(pair.v2); auto c2 =
+        //             std::dynamic_pointer_cast<ir::ConstantInt>(v2); if (c1 && c2 && c1 == c2) assert(false); if (c1
+        //             && c2 && *c1 == *c2) assert(false); if (c1 && c2 && c1->get_val() == c2->get_val())
+        //             assert(false);
+        //         }
+        //     }
+        // }
         if (it != set.end()) {
             const auto &rel = it->second;
             switch (op) {
@@ -764,7 +763,7 @@ static void simplify(std::shared_ptr<ir::Function> func) {
 
     for (const auto &block : func->get_basic_blocks_ref()) {
         auto &ctx = conditions[block];
-        for (auto &inst : block->get_instructions_ref()) {
+        for (auto &inst : block->get_instructions()) {
             if (inst->get_type() == ir::IntegerType::get(1)) {
                 if (auto res = solve(inst, ctx); res.has_value()) {
                     modified = true;
@@ -779,7 +778,7 @@ static void simplify(std::shared_ptr<ir::Function> func) {
                     util::substitute_operand(inst, op, *res ? true_val : false_val);
                     continue;
                 }
-                // TODo
+                // TODO
                 // if (auto icmp = std::dynamic_pointer_cast<ir::ICmp>(op)) {
                 //     auto cmp = icmp->get_cmp_type();
 

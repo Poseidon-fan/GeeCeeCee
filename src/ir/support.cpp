@@ -48,7 +48,66 @@ void IntegerRange::sync() {
     }
 
     // 2. bit -> signed
-    // TODO(Xingkun)
+    const auto determined = ones | zeros;
+    if (determined == 0xffffffff) {
+        // 所有位都已确定，直接使用该值
+        const int64_t val = static_cast<int32_t>(ones);
+        min_val = std::max(min_val, val);
+        max_val = std::min(max_val, val);
+    } else {
+        // 有未确定的位，需要计算可能的最小值和最大值
+        const auto lcpLength = static_cast<uint32_t>(__builtin_clz(~determined));
+        const auto mask = ~((0xffffffff << lcpLength) >> lcpLength);
+
+        // 对于有符号数，需要考虑符号位
+        const uint32_t minUnsigned = ones & mask;
+        const uint32_t maxUnsigned = minUnsigned | (~mask);
+
+        // 转换为有符号数
+        const int64_t minV = static_cast<int32_t>(minUnsigned);
+        const int64_t maxV = static_cast<int32_t>(maxUnsigned);
+
+        // 如果跨越了符号边界，需要特殊处理
+        if (minV <= maxV) {
+            // 正常情况，没有跨越符号边界
+            min_val = std::max(min_val, minV);
+            max_val = std::min(max_val, maxV);
+        } else {
+            // 跨越了符号边界，范围是 [minV, INT32_MAX] 和 [INT32_MIN, maxV]
+            // 这种情况下，我们保持当前的范围，因为可能的值覆盖了很大的范围
+            // 或者我们需要检查是否与当前范围有交集
+            if (max_val >= minV || min_val <= maxV) {
+                // 有交集，更新范围
+                min_val = std::max(min_val, std::min(minV, static_cast<int64_t>(std::numeric_limits<int32_t>::min())));
+                max_val = std::min(max_val, std::max(maxV, static_cast<int64_t>(std::numeric_limits<int32_t>::max())));
+            }
+        }
+    }
+
+    // 应用后缀约束
+    auto [suffix, suffixLength] = infer_suffix();
+    const auto mask = suffixLength == 32U ? 0xffffffff : ((1U << suffixLength) - 1);
+
+    if ((static_cast<uint32_t>(min_val) & mask) != suffix) {
+        auto next = (static_cast<uint32_t>(min_val) & (~mask)) | suffix;
+        int64_t nextSigned = static_cast<int32_t>(next);
+        if (nextSigned < min_val) {
+            next += mask + 1;
+            nextSigned = static_cast<int32_t>(next);
+        }
+        min_val = nextSigned;
+    }
+
+    if ((static_cast<uint32_t>(max_val) & mask) != suffix) {
+        auto next = (static_cast<uint32_t>(max_val) & (~mask)) | suffix;
+        int64_t nextSigned = static_cast<int32_t>(next);
+        if (nextSigned > max_val) {
+            next -= mask + 1;
+            nextSigned = static_cast<int32_t>(next);
+        }
+        max_val = nextSigned;
+    }
+
     assert(max_val >= min_val);
 }
 
@@ -73,6 +132,18 @@ std::pair<uint32_t, uint32_t> IntegerRange::infer_suffix() const {
     if (determined == 0xffffffff) return {ones, 32U};
     const auto len = __builtin_clz(~determined);
     return {ones & ((1U << len) - 1), len};
+}
+
+void IntegerRangeInfo::print_block_ctx_range(std::shared_ptr<ir::Value> val) const {
+    std::cout << "val: " << val->to_string() << "block ctx info:" << std::endl;
+    auto it = block_ctx_ranges.find(val);
+    if (it == block_ctx_ranges.end()) {
+        std::cout << "none" << std::endl;
+        return;
+    }
+    for (const auto &[block, range] : it->second) {
+        std::cout << "block: " << block->get_name() << " range: " << range << std::endl << std::endl;
+    }
 }
 
 IntegerRange IntegerRangeInfo::query(std::shared_ptr<ir::Value> val,
@@ -106,7 +177,7 @@ IntegerRange IntegerRangeInfo::query(std::shared_ptr<ir::Value> val,
                 for (uint32_t k = 0; k < depth; k++) {
                     if (auto it = ranges.find(block); it != ranges.end()) range = range.intersect_set(it->second);
                     block = block->opt_info.immediate_dominator.lock();
-                    if (!block) continue;
+                    if (!block) break;
                 }
             }
         }

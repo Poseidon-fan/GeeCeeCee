@@ -79,7 +79,7 @@ static void analyze_func(std::shared_ptr<ir::Function> func) {
 }
 
 static void update(std::shared_ptr<ir::Instruction> inst, const IntegerRange &new_range) {
-    assert(inst->get_type() == ir::IntegerType::get(32));
+    if (inst->get_type() != ir::IntegerType::get(32)) return;
 
     auto &range = int_range_info->ranges[inst];
     const auto intersection = range.intersect_set(new_range);
@@ -193,8 +193,9 @@ static void iter_by_inst(std::shared_ptr<ir::Instruction> inst) {
             break;
         }
         case InstructionType::PHI: {
+            auto phi = std::dynamic_pointer_cast<ir::Phi>(inst);
             std::optional<IntegerRange> range;
-            for (const auto &operand : inst->get_operands_ref()) {
+            for (const auto &operand : util::get_phi_values(phi)) {
                 const auto sub_range = get_range(operand, inst);
                 if (range)
                     *range = range->union_set(sub_range);
@@ -205,10 +206,14 @@ static void iter_by_inst(std::shared_ptr<ir::Instruction> inst) {
 
             range.reset();
             std::vector<std::shared_ptr<ir::Instruction>> users;
-            for (auto operand : inst->get_operands_ref()) {
-                bool is_user = std::any_of(inst->get_users_ref().begin(),
-                                           inst->get_users_ref().end(),
-                                           [&operand](const auto &weak_user) { return weak_user.lock() == operand; });
+            for (const auto &operand : util::get_phi_values(phi)) {
+                bool is_user = false;
+                for (auto &weak_user : inst->get_users_ref()) {
+                    if (weak_user.lock() == operand) {
+                        is_user = true;
+                        break;
+                    }
+                }
                 if (is_user)
                     users.push_back(std::dynamic_pointer_cast<ir::Instruction>(operand));
                 else {
@@ -414,7 +419,7 @@ static void iter_by_inst(std::shared_ptr<ir::Instruction> inst) {
                         false_target->opt_info.predecessors.size() == 1) {
                         set_cmp_ctx(icmp->get_operands_ref()[0],
                                     icmp->get_operands_ref()[1],
-                                    op,
+                                    ~op,
                                     [&](std::shared_ptr<ir::Value> val, const IntegerRange &new_range) {
                                         update_block_ctx(val, false_target, new_range);
                                     });

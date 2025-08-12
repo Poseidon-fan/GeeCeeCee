@@ -369,6 +369,14 @@ std::shared_ptr<ir::BasicBlock> get_phi_block(std::shared_ptr<ir::Phi> phi, std:
     __builtin_unreachable();
 }
 
+std::vector<std::shared_ptr<ir::Value>> get_phi_values(std::shared_ptr<ir::Phi> phi) {
+    std::vector<std::shared_ptr<ir::Value>> values;
+    for (size_t i = 0; i < phi->get_operands_ref().size(); i += 2) {
+        values.push_back(phi->get_operands_ref()[i]);
+    }
+    return values;
+}
+
 std::shared_ptr<ir::BasicBlock> split_block_predecessors(std::shared_ptr<ir::BasicBlock> block,
                                                          std::unordered_set<std::shared_ptr<ir::BasicBlock>> &preds,
                                                          std::shared_ptr<ir::BasicBlock> trampoline) {
