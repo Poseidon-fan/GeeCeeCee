@@ -21,13 +21,29 @@ namespace opt::pass {
 
 struct VarPair {
     std::shared_ptr<ir::Value> v1, v2;
-    VarPair(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) : v1(v1), v2(v2) { assert(v1 < v2); }
-    bool operator==(const VarPair &other) const { return v1 == other.v1 && v2 == other.v2; }
+    VarPair(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) {
+        assert(v1 < v2);
+        assert(!std::dynamic_pointer_cast<ir::ConstantInt>(v1) || !std::dynamic_pointer_cast<ir::ConstantInt>(v2));
+        if (std::dynamic_pointer_cast<ir::ConstantInt>(v1)) std::swap(v1, v2);
+        this->v1 = v1;
+        this->v2 = v2;
+    }
+    bool operator==(const VarPair &other) const {
+        if (v1 != other.v1) return false;
+        if (std::dynamic_pointer_cast<ir::ConstantInt>(v2) && std::dynamic_pointer_cast<ir::ConstantInt>(other.v2))
+            return std::dynamic_pointer_cast<ir::ConstantInt>(v2)->get_val() ==
+                   std::dynamic_pointer_cast<ir::ConstantInt>(other.v2)->get_val();
+        return v2 == other.v2;
+    }
 };
 
 struct VarPairHasher {
     size_t operator()(const VarPair &vp) const {
-        return std::hash<std::shared_ptr<ir::Value>>()(vp.v1) ^ std::hash<std::shared_ptr<ir::Value>>()(vp.v2);
+        auto h1 = std::hash<std::shared_ptr<ir::Value>>()(vp.v1);
+        auto h2 = std::dynamic_pointer_cast<ir::ConstantInt>(vp.v2)
+                      ? std::hash<int>()(std::dynamic_pointer_cast<ir::ConstantInt>(vp.v2)->get_val())
+                      : std::hash<std::shared_ptr<ir::Value>>()(vp.v2);
+        return h1 ^ h2;
     }
 };
 
@@ -750,7 +766,6 @@ static void simplify(std::shared_ptr<ir::Function> func) {
         auto &ctx = conditions[block];
         for (auto &inst : block->get_instructions_ref()) {
             if (inst->get_type() == ir::IntegerType::get(1)) {
-                std::cout << "Solving " << inst->to_string() << std::endl;
                 if (auto res = solve(inst, ctx); res.has_value()) {
                     modified = true;
                     util::substitute(inst, *res ? true_val : false_val);
