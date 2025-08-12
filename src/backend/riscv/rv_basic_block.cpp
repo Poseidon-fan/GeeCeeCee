@@ -48,7 +48,7 @@ std::string RVBasicBlock::to_string() const {
 
     // 输出所有指令
     for (auto *inst : instructions) {
-        output += "  " + inst->to_string() + "\n";
+        output += "\t" + inst->to_string() + "\n";
     }
 
     return output;
