@@ -47,17 +47,17 @@ std::string RVModule::emit() const {
     output += ".global main\n\n";
 
     // 生成函数类型声明
-    for (const auto &[name, func] : functions) {
-        if (!func->get_blocks().empty()) {
-            // 去掉函数名前面的@符号
-            std::string func_name = name;
-            if (func_name[0] == '@') {
-                func_name = func_name.substr(1);
-            }
-            output += ".type " + func_name + ", @function\n";
-        }
-    }
-    output += "\n";
+    // for (const auto &[name, func] : functions) {
+    //     if (!func->get_blocks().empty()) {
+    //         // 去掉函数名前面的@符号
+    //         std::string func_name = name;
+    //         if (func_name[0] == '@') {
+    //             func_name = func_name.substr(1);
+    //         }
+    //         output += ".type " + func_name + ", @function\n";
+    //     }
+    // }
+    // output += "\n";
 
     // 生成.bss段
     if (!bss_variables.empty()) {
