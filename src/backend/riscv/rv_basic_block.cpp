@@ -38,7 +38,8 @@ void RVBasicBlock::remove_succ(RVBasicBlock *block) { succs.erase(block); }
 RVLabel *RVBasicBlock::get_label() const { return RVLabel::create(name); }
 
 std::string RVBasicBlock::to_string() const {
-    std::string output = ".p2align 2\n";
+    std::string output;
+    // std::string output = ".p2align 2\n";
 
     // 如果有标签，输出标签
     if (!name.empty()) {
@@ -47,7 +48,7 @@ std::string RVBasicBlock::to_string() const {
 
     // 输出所有指令
     for (auto *inst : instructions) {
-        output += "\t" + inst->to_string() + "\n";
+        output += "  " + inst->to_string() + "\n";
     }
 
     return output;

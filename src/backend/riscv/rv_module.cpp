@@ -40,10 +40,10 @@ std::string RVModule::emit() const {
     std::string output;
 
     // 添加汇编代码开头的指令
-    output += ".option pic\n";
-    output += ".attribute arch, \"rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_zicsr2p0_zifencei2p0_zba1p0_zbb1p0\"\n";
-    output += ".attribute unaligned_access, 0\n";
-    output += ".attribute stack_align, 16\n";
+    // output += ".option pic\n";
+    // output += ".attribute arch, \"rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_zicsr2p0_zifencei2p0_zba1p0_zbb1p0\"\n";
+    // output += ".attribute unaligned_access, 0\n";
+    // output += ".attribute stack_align, 16\n";
     output += ".global main\n\n";
 
     // 生成函数类型声明
