@@ -63,6 +63,7 @@ inline int run(const Config &config) {
     opt::pass::RemovePhi().run(module);
     opt::pass::ControlFlowGraphAnalyzation().run(module);
     opt::pass::DominanceAnalyzation().run(module);
+    opt::pass::LoopAnalyzation().run(module);
 
     if (config.llvm_ir) {
         std::ofstream file(config.llvm_ir_after_remove_phi_path());
@@ -71,6 +72,8 @@ inline int run(const Config &config) {
 
     // RISC-V backend translation and code generation
     if (config.assembly) {
+        // git pull github master; git push origin master
+        // python3 checker.py function -c ../cmake-build-debug/compiler
         logger::INFO("Starting RISC-V backend translation...");
         // Translate IR to RISC-V
         auto *rv_module = backend::riscv::RVTranslator::translate(module);

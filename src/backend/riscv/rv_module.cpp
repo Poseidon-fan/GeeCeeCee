@@ -40,24 +40,24 @@ std::string RVModule::emit() const {
     std::string output;
 
     // 添加汇编代码开头的指令
-    // output += ".option pic\n";
+    // output += ".option nopic\n";
     // output += ".attribute arch, \"rv64i2p1_m2p0_a2p1_f2p2_d2p2_c2p0_zicsr2p0_zifencei2p0_zba1p0_zbb1p0\"\n";
-    // output += ".attribute unaligned_access, 0\n";
-    // output += ".attribute stack_align, 16\n";
+    output += ".attribute unaligned_access, 0\n";
+    output += ".attribute stack_align, 16\n";
     output += ".global main\n\n";
 
     // 生成函数类型声明
-    // for (const auto &[name, func] : functions) {
-    //     if (!func->get_blocks().empty()) {
-    //         // 去掉函数名前面的@符号
-    //         std::string func_name = name;
-    //         if (func_name[0] == '@') {
-    //             func_name = func_name.substr(1);
-    //         }
-    //         output += ".type " + func_name + ", @function\n";
-    //     }
-    // }
-    // output += "\n";
+    for (const auto &[name, func] : functions) {
+        if (!func->get_blocks().empty()) {
+            // 去掉函数名前面的@符号
+            std::string func_name = name;
+            if (func_name[0] == '@') {
+                func_name = func_name.substr(1);
+            }
+            output += ".type " + func_name + ", @function\n";
+        }
+    }
+    output += "\n";
 
     // 生成.bss段
     if (!bss_variables.empty()) {

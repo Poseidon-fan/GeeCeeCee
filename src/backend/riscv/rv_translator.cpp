@@ -96,6 +96,8 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     for (auto &ir_bb : ir_func->get_basic_blocks()) {
         auto label = get_label_name(ir_bb);
         auto *rv_bb = current_function->new_block(label);
+        // 设置循环深度信息
+        rv_bb->set_loop_depth(ir_bb->opt_info.get_loop_depth());
         bb_to_rvbb[ir_bb.get()] = rv_bb;
     }
 
@@ -124,6 +126,8 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
 
     auto ir_entry_bb = ir_func->get_basic_blocks().front();
     auto rv_entry_bb = bb_to_rvbb[ir_entry_bb.get()];
+
+    // assert(rv_entry_bb->get_loop_depth() == 0);
 
     // 处理函数参数
     current_function->translate_args(ir_func->get_arguments_ref(), value_to_operand, rv_entry_bb);

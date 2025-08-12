@@ -72,6 +72,10 @@ public:
     const BlockLiveInfo &get_live_info() const { return live_info; }
     void set_live_info(const BlockLiveInfo &info) { live_info = info; }
 
+    // 循环深度相关接口
+    int get_loop_depth() const { return loop_depth; }
+    void set_loop_depth(int depth) { loop_depth = depth; }
+
     // 函数对象管理
     void set_function(RVFunction *func);
     RVFunction *get_function() const;
@@ -83,6 +87,7 @@ private:
     std::set<RVBasicBlock *> succs = std::set<RVBasicBlock *>();  // 后继块列表
     BlockLiveInfo live_info;
     RVFunction *function = nullptr;  // 所属函数
+    int loop_depth = 0;              // 循环深度
 };
 
 }  // namespace backend::riscv
