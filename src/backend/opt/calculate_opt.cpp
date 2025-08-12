@@ -1506,13 +1506,16 @@ bool CalculateOpt::li_zero_optimization(backend::riscv::RVBasicBlock *block) {
                 }
             }
         } else {
-            // 检查该指令是否使用了已记录的def_reg
-            const auto &uses = instr->get_uses();
-            for (auto *use_reg : uses) {
-                if (li_zero_instrs.find(use_reg) != li_zero_instrs.end()) {
-                    // 使用则替换为zero
-                    instr->replace_uses(use_reg, backend::riscv::reg_info::get_zero());
-                    is_finished = false;
+            if (!instr->is_move_ins()) {
+                // 防止出现 mv %int0, zero
+                // 检查该指令是否使用了已记录的def_reg
+                const auto &uses = instr->get_uses();
+                for (auto *use_reg : uses) {
+                    if (li_zero_instrs.find(use_reg) != li_zero_instrs.end()) {
+                        // 使用则替换为zero
+                        instr->replace_uses(use_reg, backend::riscv::reg_info::get_zero());
+                        is_finished = false;
+                    }
                 }
             }
 
@@ -1526,6 +1529,8 @@ bool CalculateOpt::li_zero_optimization(backend::riscv::RVBasicBlock *block) {
     }
 
     for (auto [reg, instr] : li_zero_instrs) {
+        // li a0, 0
+        if (dynamic_cast<riscv::RVPhyReg *>(reg)) continue;
         // 检查该寄存器是否只有一个使用（只有定义）
         const auto &uses = reg->get_graph_uses();
         if (uses.size() == 1) {  // 只有定义，没有其他使用

@@ -419,10 +419,20 @@ void RVInstruction::replace_def(RVReg *new_def) {
 void RVInstruction::replace_uses(RVReg *old_reg, RVReg *new_reg) {
     old_reg->remove_graph_use(this);
     new_reg->add_graph_use(this);
-    for (auto &op : get_uses()) {
+
+    auto *def = get_def();
+    bool def_changed = false;
+    if (def && def == old_reg) {
+        def->add_graph_use(this);
+        def_changed = true;
+    }
+    for (auto &op : operands) {
         if (op == old_reg) {
             op = new_reg;
         }
+    }
+    if (def_changed) {
+        operands[0] = old_reg;
     }
 }
 
