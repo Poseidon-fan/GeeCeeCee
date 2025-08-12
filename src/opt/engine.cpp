@@ -325,6 +325,7 @@ void OptEngine::init() {
 
     DEFINE_GROUP(ReduceConstraints)
         ->execute({{AnalyzeIntRange, false}, {ConstraintReduction, false}})
+        ->execute({{AnalyzeIntRange, false}})
         ->expose({SCCP});
 
     pre_lauch({

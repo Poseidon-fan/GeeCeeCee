@@ -135,7 +135,7 @@ std::pair<uint32_t, uint32_t> IntegerRange::infer_suffix() const {
 }
 
 void IntegerRangeInfo::print_block_ctx_range(std::shared_ptr<ir::Value> val) const {
-    std::cout << "val: " << val->to_string() << "block ctx info:" << std::endl;
+    std::cout << "val: " << val->to_string() << "  block ctx info:" << std::endl;
     auto it = block_ctx_ranges.find(val);
     if (it == block_ctx_ranges.end()) {
         std::cout << "none" << std::endl;
@@ -144,6 +144,14 @@ void IntegerRangeInfo::print_block_ctx_range(std::shared_ptr<ir::Value> val) con
     for (const auto &[block, range] : it->second) {
         std::cout << "block: " << block->get_name() << " range: " << range << std::endl << std::endl;
     }
+}
+
+void IntegerRangeInfo::print_range(std::shared_ptr<ir::Value> val) const {
+    if (ranges.find(val) == ranges.end()) {
+        std::cout << "val: " << val->to_string() << " range: none" << std::endl;
+        return;
+    }
+    std::cout << "val: " << val->to_string() << " range: " << ranges.at(val) << std::endl;
 }
 
 IntegerRange IntegerRangeInfo::query(std::shared_ptr<ir::Value> val,
@@ -170,7 +178,9 @@ IntegerRange IntegerRangeInfo::query(std::shared_ptr<ir::Value> val,
             const auto &ctx_ranges = iter->second;
             if (ctx_ranges.size() <= depth) {
                 for (const auto &[block, r] : ctx_ranges) {
-                    if (block->opt_info.dominates(ctx->get_parent_block().lock())) range = range.intersect_set(r);
+                    if (block->opt_info.dominates(ctx->get_parent_block().lock())) {
+                        range = range.intersect_set(r);
+                    }
                 }
             } else {
                 auto block = ctx->get_parent_block().lock();

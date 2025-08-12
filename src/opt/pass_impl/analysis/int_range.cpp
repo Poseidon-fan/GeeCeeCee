@@ -65,9 +65,16 @@ static void analyze_func(std::shared_ptr<ir::Function> func) {
     while (!worklist.empty()) {
         auto inst = worklist.front();
         worklist.pop();
+        std::cout << "caling inst: " << inst->to_string() << std::endl;
         in_queue.erase(inst);
         iter_by_scev(inst);
         iter_by_inst(inst);
+        std::cout << "------------------------ after update ------------------------" << std::endl;
+        std::cout << "******************** range:" << std::endl;
+        int_range_info->print_range(inst);
+        std::cout << "&&&&&&&&&&&&&&&&&&&& block ctx range:" << std::endl;
+        int_range_info->print_block_ctx_range(inst);
+        std::cout << "\n\n\n";
     }
 
     enqueue_cnt.clear();
@@ -145,14 +152,14 @@ static void iter_by_scev(std::shared_ptr<ir::Instruction> inst) {
                 const auto step = operands[1];
                 bool cond1 = initial->type == SCEVType::CONSTANT && step->type == SCEVType::CONSTANT;
                 bool cond2 = std::abs(step->constant().value()) < MAX_STEP;
-                bool cond3 = std::numeric_limits<int>::min() <= initial->constant().value() &&
-                             initial->constant().value() <= std::numeric_limits<int>::max();
+                bool cond3 = std::numeric_limits<int32_t>::min() <= initial->constant().value() &&
+                             initial->constant().value() <= std::numeric_limits<int32_t>::max();
                 if (cond1 && cond2 && cond3) {
                     IntegerRange add_rec_range;
                     if (step->constant().value() > 0)
-                        add_rec_range.set_range(initial->constant().value(), std::numeric_limits<int>::max());
+                        add_rec_range.set_range(initial->constant().value(), std::numeric_limits<int32_t>::max());
                     else
-                        add_rec_range.set_range(std::numeric_limits<int>::min(), initial->constant().value());
+                        add_rec_range.set_range(std::numeric_limits<int32_t>::min(), initial->constant().value());
                     add_rec_range.sync();
                     update(inst, add_rec_range);
                 }
@@ -226,13 +233,12 @@ static void iter_by_inst(std::shared_ptr<ir::Instruction> inst) {
             }
 
             if (range.has_value() && users.size() == 1) {
-                auto phi = std::dynamic_pointer_cast<ir::Phi>(inst);
                 auto add = std::dynamic_pointer_cast<ir::Add>(users.front());
                 if (!add) goto end;
-                auto match_res = util::match_binary_operands<ir::Phi, ir::ConstantInt>(phi);
+                auto match_res = util::match_binary_operands<ir::Phi, ir::ConstantInt>(add);
                 if (!match_res.has_value()) goto end;
                 auto [phi_operand, const_int] = match_res.value();
-                if (phi_operand != phi) goto end;
+                if (phi_operand != inst) goto end;
                 const auto inc = const_int->get_val();
                 const auto mask = (inc & -inc) - 1;
                 const auto bask_mask = ((~range->known_zeros()) & -(~range->known_zeros())) - 1;
@@ -333,6 +339,7 @@ static void iter_by_inst(std::shared_ptr<ir::Instruction> inst) {
                 using ICmpType = ir::ICmp::ICmpType;
                 const auto lhs_range = get_range(lhs, inst);
                 const auto rhs_range = get_range(rhs, inst);
+
                 switch (cmp_type) {
                     case ICmpType::EQ: {
                         update_func(lhs, rhs_range);
