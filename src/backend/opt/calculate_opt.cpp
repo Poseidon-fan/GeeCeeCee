@@ -65,7 +65,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
                 is_finished &= sw_lw_to_sw_mv(block);
                 is_finished &= remove_redundant_sw(block);
                 is_finished &= mv_to_next_inst_opt(block);
-                is_finished &= li_zero_optimization(block);
+                // is_finished &= li_zero_optimization(block);
             }
         }
     }

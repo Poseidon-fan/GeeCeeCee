@@ -107,6 +107,21 @@ private:
 
     // 当前处理的函数
     RVFunction *current_function = nullptr;
+
+    // 寄存器溢出代价计算相关
+    std::map<RVReg *, int> reg_spill_cost_map;
+
+    // 存储因为溢出而生成的内存指令
+    std::set<RVInstruction *> spilled_memory_instructions;
+
+    // 计算寄存器溢出代价
+    void build_spill_cost(const OperandSet &regs);
+
+    // 获取按溢出代价排序的溢出序列
+    std::vector<RVReg *> get_spill_array();
+
+    // 计算单个寄存器的溢出代价
+    void calculate_reg_cost(RVReg *reg);
 };
 
 }  // namespace backend::riscv

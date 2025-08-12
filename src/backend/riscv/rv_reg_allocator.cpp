@@ -165,6 +165,9 @@ void RVRegAllocator::initialize(RVFunction *func) {
     coalesced_nodes.clear();
     colored_nodes.clear();
 
+    // 清空溢出内存指令记录
+    spilled_memory_instructions.clear();
+
     while (!select_stack.empty()) {
         select_stack.pop();
     }
@@ -444,21 +447,27 @@ void RVRegAllocator::freeze() {
 }
 
 void RVRegAllocator::select_spill() {
+    // 选择溢出代价最低的寄存器
     RVReg *m = nullptr;
-    bool first = true;
-
-    for (auto *wait_spill : spill_worklist) {
-        if (first) {
-            m = wait_spill;
-            first = false;
-        } else if (get_prio_for_spill(wait_spill) < get_prio_for_spill(m)) {
-            m = wait_spill;
-        }
+    // // 计算所有等待溢出寄存器的溢出代价
+    // build_spill_cost(spill_worklist);
+    //
+    // // 获取按溢出代价排序的溢出序列
+    // auto spill_array = get_spill_array();
+    //
+    // if (!spill_array.empty()) {
+    //     m = spill_array[0];
+    // } else
+    if (!spill_worklist.empty()) {
+        // 如果没有计算出的溢出代价，使用原来的方法
+        m = *spill_worklist.begin();
     }
 
-    spill_worklist.erase(m);
-    simplify_worklist.insert(m);
-    freeze_moves(m);
+    if (m) {
+        spill_worklist.erase(m);
+        simplify_worklist.insert(m);
+        freeze_moves(m);
+    }
 }
 
 void RVRegAllocator::assign_color() {
@@ -533,6 +542,9 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                         store_inst = RVSd::create(reg_info::get_sp(), new_def_reg, RVImmediate::create(-offset));
                     }
 
+                    // 记录这个溢出相关的store指令
+                    spilled_memory_instructions.insert(store_inst);
+
                     // logger::INFO(store_inst->to_string());
                     // 插入 store 指令
                     user->insert_inst_after_self(store_inst);
@@ -553,6 +565,11 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                     } else {
                         store_inst = RVSd::create(assist_reg, new_def_reg, RVImmediate::create(0));
                     }
+
+                    // 记录这些溢出相关的指令
+                    spilled_memory_instructions.insert(li_inst);
+                    spilled_memory_instructions.insert(add_inst);
+                    spilled_memory_instructions.insert(store_inst);
 
                     // logger::INFO(store_inst->to_string());
                     // 插入指令并维护use-def链, 由于逐条插入, 要倒序插入
@@ -577,6 +594,10 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                             // 直接加载
                             auto *load_inst =
                                 RVLd::create(new_def_reg, reg_info::get_sp(), RVImmediate::create(-offset));
+
+                            // 记录这个溢出相关的load指令
+                            spilled_memory_instructions.insert(load_inst);
+
                             // logger::INFO(load_inst->to_string());
                             user->insert_inst_before_self(load_inst);
                             user->replace_regs(spilled_node, new_def_reg);
@@ -584,6 +605,11 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                             auto *li_inst = RVLi::create(new_def_reg, RVImmediate::create(-offset));
                             auto *add_inst = RVAdd::create(new_def_reg, reg_info::get_sp(), new_def_reg);
                             auto *load_inst = RVLd::create(new_def_reg, new_def_reg, RVImmediate::create(0));
+
+                            // 记录这些溢出相关的指令
+                            spilled_memory_instructions.insert(li_inst);
+                            spilled_memory_instructions.insert(add_inst);
+                            spilled_memory_instructions.insert(load_inst);
 
                             // logger::INFO(load_inst->to_string());
                             user->insert_inst_before_self(li_inst);
@@ -596,6 +622,10 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                             // 直接加载浮点
                             auto *load_inst =
                                 RVFld::create(new_def_reg, reg_info::get_sp(), RVImmediate::create(-offset));
+
+                            // 记录这个溢出相关的load指令
+                            spilled_memory_instructions.insert(load_inst);
+
                             // logger::INFO(load_inst->to_string());
                             user->insert_inst_before_self(load_inst);
                             user->replace_regs(spilled_node, new_def_reg);
@@ -607,6 +637,11 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                             auto *li_inst = RVLi::create(assist_reg, RVImmediate::create(-offset));
                             auto *add_inst = RVAdd::create(assist_reg, reg_info::get_sp(), assist_reg);
                             auto *load_inst = RVFld::create(new_def_reg, assist_reg, RVImmediate::create(0));
+
+                            // 记录这些溢出相关的指令
+                            spilled_memory_instructions.insert(li_inst);
+                            spilled_memory_instructions.insert(add_inst);
+                            spilled_memory_instructions.insert(load_inst);
 
                             // logger::INFO(load_inst->to_string());
                             user->insert_inst_before_self(li_inst);
@@ -885,6 +920,75 @@ std::vector<RVPhyReg *> RVRegAllocator::get_call_defs() const {
     }
 
     return result;
+}
+
+// 计算寄存器溢出代价相关方法实现
+
+void RVRegAllocator::build_spill_cost(const OperandSet &regs) {
+    reg_spill_cost_map.clear();
+    for (auto *reg : regs) {
+        calculate_reg_cost(reg);
+    }
+}
+
+std::vector<RVReg *> RVRegAllocator::get_spill_array() {
+    std::vector<RVReg *> regs;
+    for (const auto &kv : reg_spill_cost_map) {
+        regs.push_back(kv.first);
+    }
+
+    // 按溢出代价从低到高排序
+    std::sort(
+        regs.begin(), regs.end(), [this](RVReg *a, RVReg *b) { return reg_spill_cost_map[a] < reg_spill_cost_map[b]; });
+
+    // 如果寄存器数量超过20个，只返回前一半（代价最低的）
+    if (regs.size() > 20) {
+        regs.resize(regs.size() / 2);
+    }
+
+    return regs;
+}
+
+void RVRegAllocator::calculate_reg_cost(RVReg *reg) {
+    int cost = 0;
+
+    // 获取寄存器的所有使用点
+    auto uses = reg->get_graph_uses();
+
+    for (auto *use : uses) {
+        // 获取循环深度
+        int loop_depth = use->get_parent_block()->get_loop_depth() + 1;
+
+        // 检查是否是加载/存储指令
+        if (use->is_memory_ins()) {
+            // 检查该寄存器是否是该指令的val寄存器（load的目标或store的源）
+            if (use->get_memory_val() == reg) {
+                // 检查指令是否已经溢出（通过检查是否在spilled_memory_instructions中）
+                bool is_already_spilled = (spilled_memory_instructions.find(use) != spilled_memory_instructions.end());
+
+                if (is_already_spilled) {
+                    // 已经溢出的指令，代价极高
+                    cost += 5 * 2000 * loop_depth;
+                } else {
+                    // 普通的内存访问指令
+                    cost += 5 * 100 * loop_depth;
+                }
+            } else {
+                // 基址寄存器，代价较低
+                cost += 5 * 50 * loop_depth;
+            }
+        } else {
+            // 非内存访问指令
+            cost += 1 * 100 * loop_depth;
+        }
+    }
+
+    // 如果是预着色寄存器，增加额外代价
+    if (reg->is_precolored()) {
+        cost += 50;
+    }
+
+    reg_spill_cost_map[reg] = cost;
 }
 
 }  // namespace backend::riscv
