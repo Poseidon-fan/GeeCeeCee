@@ -31,6 +31,15 @@ bool PhiElimination::run(ir::Module *module) {
     return modified;
 }
 
+static inline bool value_equal(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) {
+    if (v1 == v2) return true;
+    if (std::dynamic_pointer_cast<ir::ConstantInt>(v1) && std::dynamic_pointer_cast<ir::ConstantInt>(v2)) {
+        return std::dynamic_pointer_cast<ir::ConstantInt>(v1)->get_val() ==
+               std::dynamic_pointer_cast<ir::ConstantInt>(v2)->get_val();
+    }
+    return false;
+}
+
 static void try_eliminate_phi(std::shared_ptr<ir::Phi> phi) {
     if (deleted_phis.count(phi)) return;
 
@@ -49,7 +58,7 @@ static void try_eliminate_phi(std::shared_ptr<ir::Phi> phi) {
     auto first_val = operands[0];
     if (std::all_of(std::next(operands.begin(), 2), operands.end(), [&](const auto &val) {
             size_t index = &val - &operands[0];
-            return (index % 2 != 0) || (val && val == first_val);
+            return (index % 2 != 0) || (val && value_equal(val, first_val));
         })) {
         modified = true;
         deleted_phis.insert(phi);
