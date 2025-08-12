@@ -449,16 +449,15 @@ void RVRegAllocator::freeze() {
 void RVRegAllocator::select_spill() {
     // 选择溢出代价最低的寄存器
     RVReg *m = nullptr;
-    // // 计算所有等待溢出寄存器的溢出代价
-    // build_spill_cost(spill_worklist);
-    //
-    // // 获取按溢出代价排序的溢出序列
-    // auto spill_array = get_spill_array();
-    //
-    // if (!spill_array.empty()) {
-    //     m = spill_array[0];
-    // } else
-    if (!spill_worklist.empty()) {
+    // 计算所有等待溢出寄存器的溢出代价
+    build_spill_cost(spill_worklist);
+
+    // 获取按溢出代价排序的溢出序列
+    auto spill_array = get_spill_array();
+
+    if (!spill_array.empty()) {
+        m = spill_array[0];
+    } else if (!spill_worklist.empty()) {
         // 如果没有计算出的溢出代价，使用原来的方法
         m = *spill_worklist.begin();
     }
