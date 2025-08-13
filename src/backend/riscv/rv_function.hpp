@@ -27,6 +27,7 @@ public:
 
     RVBasicBlock *new_block(const std::string &name);
     void remove_block(RVBasicBlock *block);
+    void remove_empty_blocks();  // 删除所有空块
     const std::string &get_name() const { return name; }
     const std::list<RVBasicBlock *> &get_blocks() const { return blocks; }
 

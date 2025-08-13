@@ -3,6 +3,7 @@
 #include "backend/riscv/rv_basic_block.hpp"
 #include "backend/riscv/rv_function.hpp"
 #include "backend/riscv/rv_module.hpp"
+#include "log.hpp"
 
 namespace backend::opt::cfg_opt {
 

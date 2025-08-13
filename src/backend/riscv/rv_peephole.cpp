@@ -18,7 +18,7 @@ void PeepHole::after_ra_run() {
     while (!is_finished) {
         is_finished = peephole();
     }
-    j_next_optimize();
+    // j_next_optimize();
 }
 
 void PeepHole::before_ra_run() {
@@ -77,7 +77,7 @@ bool PeepHole::peephole() {
                     ++inst_iter;
                 }
             }
-            is_finished &= jump_optimize(function, block);
+            is_finished &= merge_block(function, block);
         }
     }
     return is_finished;
@@ -441,7 +441,7 @@ bool PeepHole::move_useless_mv(RVBasicBlock::InstIterator &inst_iter, RVBasicBlo
 }
 
 // 合并block
-bool PeepHole::jump_optimize(RVFunction *function, RVBasicBlock *block) {
+bool PeepHole::merge_block(RVFunction *function, RVBasicBlock *block) {
     bool finished = true;
 
     // 获取当前block的指令列表

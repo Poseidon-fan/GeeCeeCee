@@ -52,7 +52,7 @@ private:
                        RVBasicBlock::InstList &instructions,
                        RVBasicBlock *block);
     bool move_useless_mv(RVBasicBlock::InstIterator &inst_iter, RVBasicBlock::InstList &instructions);
-    bool jump_optimize(RVFunction *function, RVBasicBlock *block);
+    bool merge_block(RVFunction *function, RVBasicBlock *block);
     bool mv_sd_optimize(backend::riscv::RVBasicBlock *block);
 
     // 数据流优化相关函数

@@ -28,6 +28,11 @@ void RVFunction::remove_block(RVBasicBlock *block) {
     }
 }
 
+void RVFunction::remove_empty_blocks() {
+    // 使用remove_if和lambda表达式删除所有空块
+    blocks.remove_if([](RVBasicBlock *block) { return block->get_insts().empty(); });
+}
+
 std::string RVFunction::to_string() const {
     // 避免输出空的库函数导致错误
     if (blocks.empty()) return "";
