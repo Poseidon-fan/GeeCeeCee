@@ -65,7 +65,7 @@ static void analyze_func(std::shared_ptr<ir::Function> func) {
     while (!worklist.empty()) {
         auto inst = worklist.front();
         worklist.pop();
-        std::cout << "caling inst: " << inst->to_string() << std::endl;
+        // std::cout << "caling inst: " << inst->to_string() << std::endl;
         in_queue.erase(inst);
         iter_by_scev(inst);
         iter_by_inst(inst);
