@@ -91,6 +91,7 @@ struct IntegerRangeInfo {
 
     void print_block_ctx_range(std::shared_ptr<ir::Value> val) const;
     void print_range(std::shared_ptr<ir::Value> val) const;
+    void print_all_ranges() const;
 };
 }  // namespace ir::opt_support
 
