@@ -134,8 +134,7 @@ inline int run(const Config &config) {
         logger::INFO("Block inlining completed...");
 
         logger::INFO("Starting CFG optimization...");
-        backend::opt::cfg_opt::SimplifyCFG cfg_optimizer;
-        cfg_optimizer.run(rv_module);
+        backend::opt::cfg_opt::SimplifyCFG::run(rv_module);
         logger::INFO("CFG optimization completed...");
 
         // rv_module->simulate_random_context();
