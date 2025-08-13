@@ -342,12 +342,13 @@ void OptEngine::init() {
         ReplaceIndVar,
         UnrollLoop,
     });
-    defer({ReduceConstraints});
+    defer({});
     cycle({
         DCE,
         ADCE,
         RemovePhi,
         FoldConstant,
+        ReduceConstraints,
         SCCP,
         MergeBlock,
         GCMGVN,
