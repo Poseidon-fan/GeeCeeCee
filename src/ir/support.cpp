@@ -10,6 +10,7 @@
 
 #include "ir/type.hpp"
 #include "ir/value.hpp"
+#include "log.hpp"
 #include "util.hpp"
 
 namespace ir::opt_support {
@@ -50,7 +51,10 @@ void IntegerRange::sync() {
     // 2. bit -> signed
     // TODO(Xingkun)
 
-    assert(max_val >= min_val);
+    if (max_val < min_val) {
+        logger::WARN("[IntegerRange::sync] max_val < min_val");
+        *this = IntegerRange();
+    }
 }
 
 IntegerRange IntegerRange::intersect_set(const IntegerRange &rhs) const {

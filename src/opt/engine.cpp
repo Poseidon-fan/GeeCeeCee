@@ -342,7 +342,7 @@ void OptEngine::init() {
         ReplaceIndVar,
         UnrollLoop,
     });
-    // defer({ReduceConstraints});
+    defer({ReduceConstraints});
     cycle({
         DCE,
         ADCE,
