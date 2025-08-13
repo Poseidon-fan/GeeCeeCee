@@ -255,21 +255,6 @@ public:
         }
     }
 
-    // 判断该指令是否为B型指令
-    bool is_b_type_ins() const {
-        switch (type) {
-            case RVInstType::BEQ:
-            case RVInstType::BNE:
-            case RVInstType::BLT:
-            case RVInstType::BGE:
-            case RVInstType::BGT:
-            case RVInstType::BLE:
-                return true;
-            default:
-                return false;
-        }
-    }
-
     // 判断该指令是否为U型指令
     bool is_u_type_ins() const {
         switch (type) {

@@ -303,7 +303,7 @@ bool CalculateOpt::one_to_zero_beq(backend::riscv::RVBasicBlock *block) {
             auto *imm = dynamic_cast<backend::riscv::RVImmediate *>(li_operands[1]);
 
             // 检查下一个指令是否为分支指令
-            if (next_instr->is_b_type_ins()) {
+            if (next_instr->is_branch_ins()) {
                 const auto &branch_operands = next_instr->get_operands();
                 auto *rs1 = dynamic_cast<backend::riscv::RVReg *>(branch_operands[0]);
                 auto *rs2 = dynamic_cast<backend::riscv::RVReg *>(branch_operands[1]);
