@@ -7,6 +7,7 @@
 #include <sstream>
 
 #include "backend/opt/calculate_opt.hpp"
+#include "backend/opt/cfg_opt/block_inline.hpp"
 #include "backend/opt/cfg_opt/simplify_cfg.hpp"
 #include "backend/riscv/rv_peephole.hpp"
 #include "backend/riscv/rv_reg_allocator.hpp"
@@ -127,6 +128,10 @@ inline int run(const Config &config) {
         logger::INFO("Starting final peephole...");
         peephole.after_ra_run();
         logger::INFO("Final peephole completed...");
+
+        logger::INFO("Starting block inlining...");
+        backend::opt::cfg_opt::BlockInline::run(rv_module);
+        logger::INFO("Block inlining completed...");
 
         logger::INFO("Starting CFG optimization...");
         backend::opt::cfg_opt::SimplifyCFG cfg_optimizer;
