@@ -131,6 +131,15 @@ public:
     void replace_uses(RVReg *old_reg, RVReg *new_reg);
     void replace_regs(RVReg *old_reg, RVReg *new_reg);
 
+    // 替换跳转和分支指令的目标标签
+    void replace_target_label(RVLabel *new_label);
+
+    // 反转分支指令的条件
+    void inverse();
+
+    // 克隆指令
+    RVInstruction *clone() const;
+
     // 图使用关系管理
     void delete_graph_uses();  // 取消对所有操作数的使用关系
     void update_graph_uses();  // 建立对所有操作数的使用关系
@@ -240,21 +249,6 @@ public:
         switch (type) {
             case RVInstType::MV:
             case RVInstType::FMV_S:
-                return true;
-            default:
-                return false;
-        }
-    }
-
-    // 判断该指令是否为B型指令
-    bool is_b_type_ins() const {
-        switch (type) {
-            case RVInstType::BEQ:
-            case RVInstType::BNE:
-            case RVInstType::BLT:
-            case RVInstType::BGE:
-            case RVInstType::BGT:
-            case RVInstType::BLE:
                 return true;
             default:
                 return false;

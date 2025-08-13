@@ -75,6 +75,9 @@ void RVRegAllocator::allocate_function(RVFunction *func) {
             gen_protection_move(head_inst, tail_nodes, func);
         }
 
+        // 清空溢出内存指令记录
+        spilled_memory_instructions.clear();
+
         bool has_tail_call = true;
         while (has_tail_call) {
             initialize(func);
@@ -164,9 +167,6 @@ void RVRegAllocator::initialize(RVFunction *func) {
     spilled_nodes.clear();
     coalesced_nodes.clear();
     colored_nodes.clear();
-
-    // 清空溢出内存指令记录
-    spilled_memory_instructions.clear();
 
     while (!select_stack.empty()) {
         select_stack.pop();
@@ -447,17 +447,13 @@ void RVRegAllocator::freeze() {
 }
 
 void RVRegAllocator::select_spill() {
-    // 选择溢出代价最低的寄存器
-    RVReg *m = nullptr;
     // 计算所有等待溢出寄存器的溢出代价
     build_spill_cost(spill_worklist);
 
-    // 获取按溢出代价排序的溢出序列
-    auto spill_array = get_spill_array();
+    // 获取溢出代价最小的寄存器
+    RVReg *m = get_min_cost_spill_reg();
 
-    if (!spill_array.empty()) {
-        m = spill_array[0];
-    } else if (!spill_worklist.empty()) {
+    if (!m && !spill_worklist.empty()) {
         // 如果没有计算出的溢出代价，使用原来的方法
         m = *spill_worklist.begin();
     }
@@ -599,7 +595,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
 
                             // logger::INFO(load_inst->to_string());
                             user->insert_inst_before_self(load_inst);
-                            user->replace_regs(spilled_node, new_def_reg);
+                            user->replace_uses(spilled_node, new_def_reg);
                         } else {
                             auto *li_inst = RVLi::create(new_def_reg, RVImmediate::create(-offset));
                             auto *add_inst = RVAdd::create(new_def_reg, reg_info::get_sp(), new_def_reg);
@@ -614,7 +610,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                             user->insert_inst_before_self(li_inst);
                             user->insert_inst_before_self(add_inst);
                             user->insert_inst_before_self(load_inst);
-                            user->replace_regs(spilled_node, new_def_reg);
+                            user->replace_uses(spilled_node, new_def_reg);
                         }
                     } else {
                         if (offset > -2048 && offset <= 2048) {
@@ -627,7 +623,7 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
 
                             // logger::INFO(load_inst->to_string());
                             user->insert_inst_before_self(load_inst);
-                            user->replace_regs(spilled_node, new_def_reg);
+                            user->replace_uses(spilled_node, new_def_reg);
                         } else {
                             // 需要辅助寄存器
                             auto *assist_reg =
@@ -646,10 +642,10 @@ void RVRegAllocator::rewrite_program(RVFunction *func) {
                             user->insert_inst_before_self(li_inst);
                             user->insert_inst_before_self(add_inst);
                             user->insert_inst_before_self(load_inst);
-                            user->replace_regs(spilled_node, new_def_reg);
+                            user->replace_uses(spilled_node, new_def_reg);
                         }
                     }
-                    user->replace_regs(spilled_node, new_def_reg);  // 这里为什么还要再替换一次
+                    user->replace_uses(spilled_node, new_def_reg);  // 这里为什么还要再替换一次
                 }
             }
         }
@@ -945,7 +941,30 @@ std::vector<RVReg *> RVRegAllocator::get_spill_array() {
         regs.resize(regs.size() / 2);
     }
 
+    // logger::INFO("spill_array");
+    // for (auto *reg : regs) {
+    //     logger::INFO(reg->to_string());
+    // }
     return regs;
+}
+
+RVReg *RVRegAllocator::get_min_cost_spill_reg() {
+    if (reg_spill_cost_map.empty()) {
+        return nullptr;
+    }
+
+    // 找到溢出代价最小的寄存器
+    RVReg *min_cost_reg = nullptr;
+    int min_cost = std::numeric_limits<int>::max();
+
+    for (const auto &kv : reg_spill_cost_map) {
+        if (kv.second < min_cost) {
+            min_cost = kv.second;
+            min_cost_reg = kv.first;
+        }
+    }
+
+    return min_cost_reg;
 }
 
 void RVRegAllocator::calculate_reg_cost(RVReg *reg) {

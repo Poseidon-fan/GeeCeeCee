@@ -4,6 +4,7 @@
 #include <optional>
 #include <ostream>
 #include <queue>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -151,7 +152,8 @@ void print_edges() {
 
 static void collect_facts(std::shared_ptr<ir::Function> func);
 static void spread_facts(std::shared_ptr<ir::Function> func);
-static void simplify(std::shared_ptr<ir::Function> func);
+static void reduce(std::shared_ptr<ir::Function> func);
+static void replace_conditional_br(std::shared_ptr<ir::Function> func);
 
 bool ConstraintReduction::run(ir::Module *module) {
     logger::INFO("Running ConstraintReduction...");
@@ -179,7 +181,8 @@ bool ConstraintReduction::run(ir::Module *module) {
         // std::cout << "--------------------------------" << std::endl;
         // print_conditions();
 
-        simplify(func);
+        reduce(func);
+        replace_conditional_br(func);
         edges.clear();
         edge_sets.clear();
         conditions.clear();
@@ -554,7 +557,7 @@ static void spread_facts(std::shared_ptr<ir::Function> func) {
     }
 }
 
-static void simplify(std::shared_ptr<ir::Function> func) {
+static void reduce(std::shared_ptr<ir::Function> func) {
     using ICmpType = ir::ICmp::ICmpType;
     const auto true_val = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(1), 1);
     const auto false_val = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(1), 0);
@@ -761,6 +764,17 @@ static void simplify(std::shared_ptr<ir::Function> func) {
         return std::nullopt;
     };
 
+    auto match_icmp_phi = [](std::shared_ptr<ir::Value> val)
+        -> std::optional<std::tuple<std::shared_ptr<ir::Phi>, std::shared_ptr<ir::Value>, ICmpType>> {
+        auto icmp = std::dynamic_pointer_cast<ir::ICmp>(val);
+        if (!icmp) return std::nullopt;
+        if (auto phi = std::dynamic_pointer_cast<ir::Phi>(icmp->get_operands_ref()[0]))
+            return std::make_tuple(phi, icmp->get_operands_ref()[1], icmp->get_cmp_type());
+        else if (auto phi = std::dynamic_pointer_cast<ir::Phi>(icmp->get_operands_ref()[1]))
+            return std::make_tuple(phi, icmp->get_operands_ref()[0], ~icmp->get_cmp_type());
+        return std::nullopt;
+    };
+
     for (const auto &block : func->get_basic_blocks_ref()) {
         auto &ctx = conditions[block];
         for (auto &inst : block->get_instructions()) {
@@ -778,11 +792,64 @@ static void simplify(std::shared_ptr<ir::Function> func) {
                     util::substitute_operand(inst, op, *res ? true_val : false_val);
                     continue;
                 }
-                // TODO
-                // if (auto icmp = std::dynamic_pointer_cast<ir::ICmp>(op)) {
-                //     auto cmp = icmp->get_cmp_type();
 
-                // }
+                auto match_res = match_icmp_phi(op);
+                if (!match_res) continue;
+                auto [phi, cmp_val, cmp_type] = *match_res;
+                uint32_t res = 0x0;
+                for (size_t i = 0; i < phi->get_operands_ref().size(); i += 2) {
+                    auto val = phi->get_operands_ref()[i];
+                    auto pred = std::dynamic_pointer_cast<ir::BasicBlock>(phi->get_operands_ref()[i + 1]);
+
+                    auto &ctx_edge = edge_sets[phi->get_parent_block().lock()][pred];
+                    auto res_edge = solve_cmp(val, cmp_val, cmp_type, ctx_edge);
+                    if (!res_edge.has_value())
+                        res = 0x11;
+                    else
+                        res |= (*res_edge ? 0x1 : 0x10);
+                }
+                if (res == 0x1) {
+                    modified = true;
+                    util::substitute_operand(inst, op, true_val);
+                } else if (res == 0x10) {
+                    modified = true;
+                    util::substitute_operand(inst, op, false_val);
+                }
+            }
+        }
+    }
+}
+
+static void unconditional_redirect(std::shared_ptr<ir::Br> cond_br, std::shared_ptr<ir::BasicBlock> target) {
+    auto block = cond_br->get_parent_block().lock();
+    auto ori_block1 = std::dynamic_pointer_cast<ir::BasicBlock>(cond_br->get_operands_ref()[0]),
+         ori_block2 = std::dynamic_pointer_cast<ir::BasicBlock>(cond_br->get_operands_ref()[1]);
+    ori_block1->opt_info.remove_predecessor(block);
+    ori_block2->opt_info.remove_predecessor(block);
+    block->opt_info.remove_successor(ori_block1);
+    block->opt_info.remove_successor(ori_block2);
+    block->opt_info.successors.push_back(target);
+    target->opt_info.predecessors.push_back(block);
+    util::remove_all_operands(cond_br);
+    cond_br->add_operand(target);
+    target->add_user(cond_br);
+}
+
+static void replace_conditional_br(std::shared_ptr<ir::Function> func) {
+    for (const auto &block : func->get_basic_blocks_ref()) {
+        for (const auto &inst : block->get_instructions_ref()) {
+            auto br = std::dynamic_pointer_cast<ir::Br>(inst);
+            if (!br || !br->is_cond_branch()) continue;
+            auto cond_int = std::dynamic_pointer_cast<ir::ConstantInt>(br->get_operands_ref()[0]);
+            if (!cond_int) continue;
+            if (cond_int->get_val() == 1) {
+                auto true_target = std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref()[1]);
+                unconditional_redirect(br, true_target);
+            } else if (cond_int->get_val() == 0) {
+                auto false_target = std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref()[1]);
+                unconditional_redirect(br, false_target);
+            } else {
+                __builtin_unreachable();
             }
         }
     }

@@ -367,6 +367,7 @@ void OptEngine::init() {
         ADCE,
         RemovePhi,
         FoldConstant,
+        ReduceConstraints,
         // ExtractLoopBody,
         // PartialEval,
         ConstexprFunctionEvaluationGrp,

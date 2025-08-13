@@ -7,6 +7,8 @@
 #include <sstream>
 
 #include "backend/opt/calculate_opt.hpp"
+#include "backend/opt/cfg_opt/block_inline.hpp"
+#include "backend/opt/cfg_opt/simplify_cfg.hpp"
 #include "backend/riscv/rv_peephole.hpp"
 #include "backend/riscv/rv_reg_allocator.hpp"
 #include "backend/riscv/rv_reordering.hpp"
@@ -74,6 +76,7 @@ inline int run(const Config &config) {
     if (config.assembly) {
         // git pull github master; git push origin master
         // python3 checker.py function -c ../cmake-build-debug/compiler
+        // sysc-build/sysc -S -o -O1 testcase.sysy
         logger::INFO("Starting RISC-V backend translation...");
         // Translate IR to RISC-V
         auto *rv_module = backend::riscv::RVTranslator::translate(module);
@@ -125,6 +128,14 @@ inline int run(const Config &config) {
         logger::INFO("Starting final peephole...");
         peephole.after_ra_run();
         logger::INFO("Final peephole completed...");
+
+        logger::INFO("Starting block inlining...");
+        backend::opt::cfg_opt::BlockInline::run(rv_module);
+        logger::INFO("Block inlining completed...");
+
+        logger::INFO("Starting CFG optimization...");
+        backend::opt::cfg_opt::SimplifyCFG::run(rv_module);
+        logger::INFO("CFG optimization completed...");
 
         // rv_module->simulate_random_context();
         // rv_module->check_memory_offsets();

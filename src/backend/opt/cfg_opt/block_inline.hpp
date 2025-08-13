@@ -13,7 +13,6 @@ public:
 private:
     static constexpr int MAX_LEN = 20;
     static bool pre_simplify(backend::riscv::RVFunction *func);
-    static bool remove_unused_labels(backend::riscv::RVFunction *func);
     static bool block_inline(backend::riscv::RVFunction *function);
 };
 

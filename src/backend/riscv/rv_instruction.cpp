@@ -446,6 +446,69 @@ void RVInstruction::replace_regs(RVReg *old_reg, RVReg *new_reg) {
     }
 }
 
+void RVInstruction::replace_target_label(RVLabel *new_label) {
+    if (!new_label) return;
+
+    switch (type) {
+        case RVInstType::J:
+            // J指令：operands[0]是目标标签
+            operands[0] = new_label;
+            break;
+        case RVInstType::BEQ:
+        case RVInstType::BNE:
+        case RVInstType::BLT:
+        case RVInstType::BGE:
+        case RVInstType::BGT:
+        case RVInstType::BLE:
+            // 分支指令：operands[2]是目标标签
+            operands[2] = new_label;
+            break;
+        case RVInstType::CALL:
+            // CALL指令：operands[1]是目标标签
+            operands[1] = new_label;
+            break;
+        default:
+            // 其他指令类型不支持目标标签替换
+            break;
+    }
+}
+
+void RVInstruction::inverse() {
+    switch (type) {
+        case RVInstType::BEQ:
+            type = RVInstType::BNE;
+            break;
+        case RVInstType::BNE:
+            type = RVInstType::BEQ;
+            break;
+        case RVInstType::BGE:
+            type = RVInstType::BLT;
+            break;
+        case RVInstType::BLT:
+            type = RVInstType::BGE;
+            break;
+        case RVInstType::BLE:
+            type = RVInstType::BGT;
+            break;
+        case RVInstType::BGT:
+            type = RVInstType::BLE;
+            break;
+        default:
+            // 非分支指令不支持反转
+            break;
+    }
+}
+
+RVInstruction *RVInstruction::clone() const {
+    // 创建新的指令，复制所有操作数
+    auto *new_inst = new RVInstruction(type, operands);
+
+    // 注意：新指令的parent_block和inst_iterator需要重新设置
+    // 这些会在指令被添加到基本块时自动设置，所以不需要复制
+
+    return new_inst;
+}
+
 void RVInstruction::delete_graph_uses() {
     // 取消对所有操作数的使用关系
     for (auto *operand : operands) {

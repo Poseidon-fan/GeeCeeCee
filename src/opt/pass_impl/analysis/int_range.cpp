@@ -65,16 +65,18 @@ static void analyze_func(std::shared_ptr<ir::Function> func) {
     while (!worklist.empty()) {
         auto inst = worklist.front();
         worklist.pop();
-        std::cout << "caling inst: " << inst->to_string() << std::endl;
+        // std::cout << "caling inst: " << inst->to_string() << std::endl;
         in_queue.erase(inst);
         iter_by_scev(inst);
         iter_by_inst(inst);
-        std::cout << "------------------------ after update ------------------------" << std::endl;
-        std::cout << "******************** range:" << std::endl;
-        int_range_info->print_range(inst);
-        std::cout << "&&&&&&&&&&&&&&&&&&&& block ctx range:" << std::endl;
-        int_range_info->print_block_ctx_range(inst);
-        std::cout << "\n\n\n";
+        // std::cout << "------------------------ after update ------------------------" << std::endl;
+        // std::cout << "******************** range: ";
+        // int_range_info->print_range(inst);
+        // std::cout << "\n&&&&&&&&&&&&&&&&&&&& block ctx range: ";
+        // int_range_info->print_block_ctx_range(inst);
+        // std::cout << "\n@@@@@@@@@@@@@@@@@@@@ all ranges: ";
+        // int_range_info->print_all_ranges();
+        // std::cout << "\n\n\n";
     }
 
     enqueue_cnt.clear();
@@ -151,10 +153,11 @@ static void iter_by_scev(std::shared_ptr<ir::Instruction> inst) {
                 const auto initial = operands[0];
                 const auto step = operands[1];
                 bool cond1 = initial->type == SCEVType::CONSTANT && step->type == SCEVType::CONSTANT;
+                if (!cond1) break;
                 bool cond2 = std::abs(step->constant().value()) < MAX_STEP;
                 bool cond3 = std::numeric_limits<int32_t>::min() <= initial->constant().value() &&
                              initial->constant().value() <= std::numeric_limits<int32_t>::max();
-                if (cond1 && cond2 && cond3) {
+                if (cond2 && cond3) {
                     IntegerRange add_rec_range;
                     if (step->constant().value() > 0)
                         add_rec_range.set_range(initial->constant().value(), std::numeric_limits<int32_t>::max());
