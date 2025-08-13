@@ -75,6 +75,9 @@ void RVRegAllocator::allocate_function(RVFunction *func) {
             gen_protection_move(head_inst, tail_nodes, func);
         }
 
+        // 清空溢出内存指令记录
+        spilled_memory_instructions.clear();
+
         bool has_tail_call = true;
         while (has_tail_call) {
             initialize(func);
@@ -86,10 +89,10 @@ void RVRegAllocator::allocate_function(RVFunction *func) {
             assign_color();
 
             if (!spilled_nodes.empty()) {
-                logger::INFO("Spilling ", spilled_nodes.size(), " nodes, rewriting program");
-                for (auto *reg : spilled_nodes) {
-                    logger::INFO(reg->to_string());
-                }
+                // logger::INFO("Spilling ", spilled_nodes.size(), " nodes, rewriting program");
+                // for (auto *reg : spilled_nodes) {
+                //     logger::INFO(reg->to_string());
+                // }
                 rewrite_program(func);
                 has_tail_call = true;
             } else {
@@ -164,9 +167,6 @@ void RVRegAllocator::initialize(RVFunction *func) {
     spilled_nodes.clear();
     coalesced_nodes.clear();
     colored_nodes.clear();
-
-    // 清空溢出内存指令记录
-    spilled_memory_instructions.clear();
 
     while (!select_stack.empty()) {
         select_stack.pop();
@@ -364,16 +364,16 @@ void RVRegAllocator::main_loop() {
     while (!simplify_worklist.empty() || !worklist_moves.empty() || !freeze_worklist.empty() ||
            !spill_worklist.empty()) {
         if (!simplify_worklist.empty()) {
-            logger::INFO("simplify_worklist");
+            // logger::INFO("simplify_worklist");
             simplify();
         } else if (!worklist_moves.empty()) {
-            logger::INFO("worklist_moves");
+            // logger::INFO("worklist_moves");
             coalesce();
         } else if (!freeze_worklist.empty()) {
-            logger::INFO("freeze_worklist");
+            // logger::INFO("freeze_worklist");
             freeze();
         } else if (!spill_worklist.empty()) {
-            logger::INFO("spill_worklist");
+            // logger::INFO("spill_worklist");
             select_spill();
         }
     }
@@ -447,18 +447,13 @@ void RVRegAllocator::freeze() {
 }
 
 void RVRegAllocator::select_spill() {
-    // 选择溢出代价最低的寄存器
-    RVReg *m = nullptr;
-    // // 计算所有等待溢出寄存器的溢出代价
-    // build_spill_cost(spill_worklist);
-    //
-    // // 获取按溢出代价排序的溢出序列
-    // auto spill_array = get_spill_array();
-    //
-    // if (!spill_array.empty()) {
-    //     m = spill_array[0];
-    // } else
-    if (!spill_worklist.empty()) {
+    // 计算所有等待溢出寄存器的溢出代价
+    build_spill_cost(spill_worklist);
+
+    // 获取溢出代价最小的寄存器
+    RVReg *m = get_min_cost_spill_reg();
+
+    if (!m && !spill_worklist.empty()) {
         // 如果没有计算出的溢出代价，使用原来的方法
         m = *spill_worklist.begin();
     }
@@ -946,7 +941,30 @@ std::vector<RVReg *> RVRegAllocator::get_spill_array() {
         regs.resize(regs.size() / 2);
     }
 
+    // logger::INFO("spill_array");
+    // for (auto *reg : regs) {
+    //     logger::INFO(reg->to_string());
+    // }
     return regs;
+}
+
+RVReg *RVRegAllocator::get_min_cost_spill_reg() {
+    if (reg_spill_cost_map.empty()) {
+        return nullptr;
+    }
+
+    // 找到溢出代价最小的寄存器
+    RVReg *min_cost_reg = nullptr;
+    int min_cost = std::numeric_limits<int>::max();
+
+    for (const auto &kv : reg_spill_cost_map) {
+        if (kv.second < min_cost) {
+            min_cost = kv.second;
+            min_cost_reg = kv.first;
+        }
+    }
+
+    return min_cost_reg;
 }
 
 void RVRegAllocator::calculate_reg_cost(RVReg *reg) {

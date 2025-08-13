@@ -120,6 +120,9 @@ private:
     // 获取按溢出代价排序的溢出序列
     std::vector<RVReg *> get_spill_array();
 
+    // 获取溢出代价最小的寄存器
+    RVReg *get_min_cost_spill_reg();
+
     // 计算单个寄存器的溢出代价
     void calculate_reg_cost(RVReg *reg);
 };
