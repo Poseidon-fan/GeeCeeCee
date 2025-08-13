@@ -12,7 +12,7 @@ public:
     virtual bool run(ir::Module *module) = 0;
 };
 
-#define COMMON_PASS(PassName)                  \
+#define COMMON_PASS(PassName) /* NOLINT */     \
     class PassName : public Pass {             \
     public:                                    \
         bool run(ir::Module *module) override; \
@@ -64,6 +64,10 @@ COMMON_PASS(PhiElimination);
 COMMON_PASS(CommonSubexpressionElimination);
 COMMON_PASS(IntegerRangeAnalyzation);
 COMMON_PASS(ConstraintReduction);
+COMMON_PASS(ConstexprFunctionEvaluation);
+COMMON_PASS(RemoveUnusedFunctions);
+COMMON_PASS(LoopBodyExtract);
+COMMON_PASS(PartialEvaluate);
 
 }  // namespace opt::pass
 
