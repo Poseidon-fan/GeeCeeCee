@@ -59,6 +59,8 @@ COMMON_PASS(PtrAllocaReduction);
 COMMON_PASS(RedundantRetEliminate);
 COMMON_PASS(FunctionAnalyzation);
 COMMON_PASS(BlockMerge);
+COMMON_PASS(SimplifyCFG);
+COMMON_PASS(DeadLoopEliminate);
 COMMON_PASS(PointerBaseAnalyzation);
 COMMON_PASS(PhiElimination);
 COMMON_PASS(CommonSubexpressionElimination);

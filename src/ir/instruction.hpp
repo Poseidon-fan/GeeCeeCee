@@ -417,5 +417,23 @@ private:
         : Instruction(type, InstructionType::MOVE, parent_block, name) {}
 };
 
+class Select : public Instruction {
+public:
+    [[nodiscard]] static std::shared_ptr<Select> create(const std::shared_ptr<BasicBlock> &parent_block,
+                                                        const std::shared_ptr<Value> &cond,
+                                                        const std::shared_ptr<Value> &true_val,
+                                                        const std::shared_ptr<Value> &false_val,
+                                                        std::string name = "");
+
+    std::string to_string() const override;
+    std::shared_ptr<Instruction> clone() const override;
+
+private:
+    explicit Select(const std::shared_ptr<BasicBlock> &parent_block,
+                    const std::shared_ptr<Type> &type,
+                    std::string name = "")
+        : Instruction(type, InstructionType::SELECT, parent_block, name) {}
+};
+
 }  // namespace ir
 #endif
