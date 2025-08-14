@@ -988,13 +988,13 @@ void RVTranslator::translate_load(std::shared_ptr<ir::Load> load, RVBasicBlock::
                 }
             }
         } else {
-            auto assist_reg = allocate_register();
-            bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
-            auto assist_reg1 = allocate_register();
-            bb->add_inst(RVAdd::create(assist_reg1, reg_info::get_sp(), assist_reg));
+            // auto assist_reg = allocate_register();
+            // bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
+            // auto assist_reg1 = allocate_register();
+            // bb->add_inst(RVAdd::create(assist_reg1, reg_info::get_sp(), assist_reg));
 
             // dangerous
-            // auto assist_reg1 = value_to_operand[ptr.get()];
+            auto assist_reg1 = value_to_operand[ptr.get()];
 
             if (content_ty->is_float_ty()) {
                 res_reg = get_res_reg(load, RVVirReg::RegType::FLOAT_TYPE);
@@ -1152,13 +1152,13 @@ void RVTranslator::translate_store(std::shared_ptr<ir::Store> store, RVBasicBloc
                 }
             }
         } else {
-            auto *assist_reg = allocate_register();
-            bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
-            auto *assist_reg1 = allocate_register();
-            bb->add_inst(RVAdd::create(assist_reg1, reg_info::get_sp(), assist_reg));
+            // auto *assist_reg = allocate_register();
+            // bb->add_inst(RVLi::create(assist_reg, RVImmediate::create(offset)));
+            // auto *assist_reg1 = allocate_register();
+            // bb->add_inst(RVAdd::create(assist_reg1, reg_info::get_sp(), assist_reg));
 
             // dangerous
-            // auto assist_reg1 = value_to_operand[ptr.get()];
+            auto assist_reg1 = value_to_operand[ptr.get()];
 
             if (content_ty->is_float_ty()) {
                 if (is_8byte) {
@@ -1356,9 +1356,9 @@ RVOperand *RVTranslator::get_operand(RVBasicBlock::Ptr bb, std::shared_ptr<ir::V
     // alloca
     if (auto alloca = std::dynamic_pointer_cast<ir::Alloca>(ir_value)) {
         // dangerous
-        // if (value_to_operand.find(ir_value.get()) != value_to_operand.end()) {
-        //     return value_to_operand[ir_value.get()];
-        // }
+        if (value_to_operand.find(ir_value.get()) != value_to_operand.end()) {
+            return value_to_operand[ir_value.get()];
+        }
         translate_alloca(alloca, bb);
         int offset = -current_function->get_alloca_inst_offset(alloca.get());
         RVVirReg *res_reg = allocate_register();
