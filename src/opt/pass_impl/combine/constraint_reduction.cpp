@@ -20,40 +20,41 @@
 
 namespace opt::pass {
 
-static inline bool value_equal(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) {
-    if (v1 == v2) return true;
-    if (std::dynamic_pointer_cast<ir::ConstantInt>(v1) && std::dynamic_pointer_cast<ir::ConstantInt>(v2)) {
-        return std::dynamic_pointer_cast<ir::ConstantInt>(v1)->get_val() ==
-               std::dynamic_pointer_cast<ir::ConstantInt>(v2)->get_val();
-    }
-    return false;
-}
+// static inline bool value_equal(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) {
+//     if (v1 == v2) return true;
+//     if (std::dynamic_pointer_cast<ir::ConstantInt>(v1) && std::dynamic_pointer_cast<ir::ConstantInt>(v2)) {
+//         return std::dynamic_pointer_cast<ir::ConstantInt>(v1)->get_val() ==
+//                std::dynamic_pointer_cast<ir::ConstantInt>(v2)->get_val();
+//     }
+//     return false;
+// }
+
+// static bool need_swap(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) {
+//     auto const1 = std::dynamic_pointer_cast<ir::ConstantInt>(v1) != nullptr;
+//     auto const2 = std::dynamic_pointer_cast<ir::ConstantInt>(v2) != nullptr;
+//     if (const1 != const2) {
+//         return const1;
+//     }
+//     if (const1) {
+//         return std::dynamic_pointer_cast<ir::ConstantInt>(v1)->get_val() <
+//                std::dynamic_pointer_cast<ir::ConstantInt>(v2)->get_val();
+//     }
+//     return v1.get() < v2.get();
+// }
 
 struct VarPair {
     std::shared_ptr<ir::Value> v1, v2;
     VarPair(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) {
         assert(v1 < v2);
-        if (std::dynamic_pointer_cast<ir::ConstantInt>(v1)) std::swap(v1, v2);
-        if (std::dynamic_pointer_cast<ir::ConstantInt>(v1) && std::dynamic_pointer_cast<ir::ConstantInt>(v2)) {
-            auto c1 = std::dynamic_pointer_cast<ir::ConstantInt>(v1),
-                 c2 = std::dynamic_pointer_cast<ir::ConstantInt>(v2);
-            if (c1->get_val() > c2->get_val()) std::swap(v1, v2);
-        }
         this->v1 = v1;
         this->v2 = v2;
     }
-    bool operator==(const VarPair &other) const { return value_equal(v1, other.v1) && value_equal(v2, other.v2); }
+    bool operator==(const VarPair &other) const { return v1 == other.v1 && v2 == other.v2; }
 };
 
 struct VarPairHasher {
     size_t operator()(const VarPair &vp) const {
-        auto h1 = std::dynamic_pointer_cast<ir::ConstantInt>(vp.v1)
-                      ? std::hash<int>()(std::dynamic_pointer_cast<ir::ConstantInt>(vp.v1)->get_val())
-                      : std::hash<std::shared_ptr<ir::Value>>()(vp.v1);
-        auto h2 = std::dynamic_pointer_cast<ir::ConstantInt>(vp.v2)
-                      ? std::hash<int>()(std::dynamic_pointer_cast<ir::ConstantInt>(vp.v2)->get_val())
-                      : std::hash<std::shared_ptr<ir::Value>>()(vp.v2);
-        return h1 ^ h2;
+        return std::hash<std::shared_ptr<ir::Value>>{}(vp.v1) ^ std::hash<std::shared_ptr<ir::Value>>{}(vp.v2);
     }
 };
 
@@ -204,8 +205,7 @@ static bool add_to_set(CondSet &set,
                        std::shared_ptr<ir::Value> lhs,
                        std::shared_ptr<ir::Value> rhs,
                        KnownRelations relations) {
-    if (lhs == rhs) return false;
-    if (lhs > rhs) {
+    if (lhs >= rhs) {
         std::swap(lhs, rhs);
         std::swap(relations.less, relations.greater);
     }
@@ -249,9 +249,16 @@ static bool calc_transitive_closure(CondSet &set) {
     static constexpr uint8_t less_than_lut[3][3] = {{0, 0, 0}, {0, 1, 2}, {0, 2, 2}};
 
     std::vector<std::shared_ptr<ir::Value>> values;
+    std::unordered_set<std::shared_ptr<ir::Value>> value_set;
     for (auto &[pair, relations] : set) {
-        values.push_back(pair.v1);
-        values.push_back(pair.v2);
+        assert(pair.v1 && pair.v2);
+        assert(pair.v1 && pair.v2);
+        if (value_set.insert(pair.v1).second) {
+            values.push_back(pair.v1);
+        }
+        if (value_set.insert(pair.v2).second) {
+            values.push_back(pair.v2);
+        }
     }
     std::sort(values.begin(), values.end());
     values.erase(std::unique(values.begin(), values.end()), values.end());
@@ -592,7 +599,7 @@ static void reduce(std::shared_ptr<ir::Function> func) {
                     return std::nullopt;
             }
         }
-        if (v1 > v2) {
+        if (v1 >= v2) {
             std::swap(v1, v2);
             op = ~op;
         }

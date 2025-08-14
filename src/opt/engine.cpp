@@ -165,6 +165,10 @@ void OptEngine::init() {
     USE_PASS(IntegerRangeAnalyzation);
     USE_PASS(LoadElimination);
     USE_PASS(ConstraintReduction);
+    USE_PASS(ConstexprFunctionEvaluation);
+    USE_PASS(RemoveUnusedFunctions);
+    USE_PASS(LoopBodyExtract);
+    USE_PASS(PartialEvaluate);
     // define groups rules
     // clang-format off
 
@@ -327,6 +331,20 @@ void OptEngine::init() {
         ->execute({{AnalyzeIntRange, false}, {ConstraintReduction, false}})
         ->expose({SCCP});
 
+    DEFINE_GROUP(ExtractLoopBody)
+        ->execute({{LoopBodyExtract, false}})
+        ->require({CFG, DOM, LOOP});
+
+    DEFINE_GROUP(PartialEval)
+        ->execute({{PartialEvaluate, false}})
+        ->require({CFG, CALL_GRAPH});
+
+    DEFINE_GROUP(ConstexprFunctionEvaluationGrp)
+        ->execute({{ConstexprFunctionEvaluation, false}, {CallGraphAnalyzation, false}, {RemoveUnusedFunctions, false}})
+        ->require({CALL_GRAPH, SIDE_EFFECT})
+        ->disable({LOOP, CFG, DOM, LOOP, SIMPLE_LOOP, FUNC})
+        ->expose({DCE, SCCP});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -334,6 +352,7 @@ void OptEngine::init() {
         ADCE,
         GCMGVN,
         EliminateTailRecursion,
+        // ConstexprFunctionEvaluationGrp,
         InlineFunc,
         // CSE,
         MoveLoopInvariant,
@@ -341,13 +360,15 @@ void OptEngine::init() {
         ReplaceIndVar,
         UnrollLoop,
     });
-    defer({});
+    defer({ReduceConstraints});
     cycle({
         DCE,
         ADCE,
         RemovePhi,
         FoldConstant,
-        ReduceConstraints,
+        // ExtractLoopBody,
+        // PartialEval,
+        // ConstexprFunctionEvaluationGrp,
         SCCP,
         MergeBlock,
         GCMGVN,
