@@ -162,6 +162,21 @@ void RVFunction::liveness_analysis() {
     }
 }
 
+void RVFunction::reorder_blocks(const std::vector<int> &new_order, const std::vector<RVBasicBlock *> &original_blocks) {
+    // 清空当前的基本块列表
+    blocks.clear();
+
+    // 按照新的顺序重新添加基本块
+    for (int index : new_order) {
+        if (index >= 0 && index < static_cast<int>(original_blocks.size())) {
+            auto *block = original_blocks[index];
+            if (block) {
+                blocks.push_back(block);
+            }
+        }
+    }
+}
+
 void RVFunction::allocate_stack_space(RVVirReg *vir_reg) {
     // 为每个虚拟寄存器分配唯一的栈空间
     stack_size += 8;  // 每个寄存器占用8字节
