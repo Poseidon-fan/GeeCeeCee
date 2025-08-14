@@ -20,27 +20,36 @@
 
 namespace opt::pass {
 
+static inline bool value_equal(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) {
+    if (v1 == v2) return true;
+    if (std::dynamic_pointer_cast<ir::ConstantInt>(v1) && std::dynamic_pointer_cast<ir::ConstantInt>(v2)) {
+        return std::dynamic_pointer_cast<ir::ConstantInt>(v1)->get_val() ==
+               std::dynamic_pointer_cast<ir::ConstantInt>(v2)->get_val();
+    }
+    return false;
+}
+
 struct VarPair {
     std::shared_ptr<ir::Value> v1, v2;
     VarPair(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) {
         assert(v1 < v2);
-        assert(!std::dynamic_pointer_cast<ir::ConstantInt>(v1) || !std::dynamic_pointer_cast<ir::ConstantInt>(v2));
         if (std::dynamic_pointer_cast<ir::ConstantInt>(v1)) std::swap(v1, v2);
+        if (std::dynamic_pointer_cast<ir::ConstantInt>(v1) && std::dynamic_pointer_cast<ir::ConstantInt>(v2)) {
+            auto c1 = std::dynamic_pointer_cast<ir::ConstantInt>(v1),
+                 c2 = std::dynamic_pointer_cast<ir::ConstantInt>(v2);
+            if (c1->get_val() > c2->get_val()) std::swap(v1, v2);
+        }
         this->v1 = v1;
         this->v2 = v2;
     }
-    bool operator==(const VarPair &other) const {
-        if (v1 != other.v1) return false;
-        if (std::dynamic_pointer_cast<ir::ConstantInt>(v2) && std::dynamic_pointer_cast<ir::ConstantInt>(other.v2))
-            return std::dynamic_pointer_cast<ir::ConstantInt>(v2)->get_val() ==
-                   std::dynamic_pointer_cast<ir::ConstantInt>(other.v2)->get_val();
-        return v2 == other.v2;
-    }
+    bool operator==(const VarPair &other) const { return value_equal(v1, other.v1) && value_equal(v2, other.v2); }
 };
 
 struct VarPairHasher {
     size_t operator()(const VarPair &vp) const {
-        auto h1 = std::hash<std::shared_ptr<ir::Value>>()(vp.v1);
+        auto h1 = std::dynamic_pointer_cast<ir::ConstantInt>(vp.v1)
+                      ? std::hash<int>()(std::dynamic_pointer_cast<ir::ConstantInt>(vp.v1)->get_val())
+                      : std::hash<std::shared_ptr<ir::Value>>()(vp.v1);
         auto h2 = std::dynamic_pointer_cast<ir::ConstantInt>(vp.v2)
                       ? std::hash<int>()(std::dynamic_pointer_cast<ir::ConstantInt>(vp.v2)->get_val())
                       : std::hash<std::shared_ptr<ir::Value>>()(vp.v2);
@@ -182,7 +191,7 @@ bool ConstraintReduction::run(ir::Module *module) {
         // print_conditions();
 
         reduce(func);
-        replace_conditional_br(func);
+        // replace_conditional_br(func);
         edges.clear();
         edge_sets.clear();
         conditions.clear();
@@ -785,7 +794,7 @@ static void reduce(std::shared_ptr<ir::Function> func) {
                 }
             }
 
-            for (auto op : inst->get_operands()) {
+            for (const auto &op : inst->get_operands()) {
                 if (op->get_type() != ir::IntegerType::get(1) || std::dynamic_pointer_cast<ir::Constant>(op)) continue;
                 if (auto res = solve(op, ctx); res.has_value()) {
                     modified = true;
@@ -793,28 +802,28 @@ static void reduce(std::shared_ptr<ir::Function> func) {
                     continue;
                 }
 
-                auto match_res = match_icmp_phi(op);
-                if (!match_res) continue;
-                auto [phi, cmp_val, cmp_type] = *match_res;
-                uint32_t res = 0x0;
-                for (size_t i = 0; i < phi->get_operands_ref().size(); i += 2) {
-                    auto val = phi->get_operands_ref()[i];
-                    auto pred = std::dynamic_pointer_cast<ir::BasicBlock>(phi->get_operands_ref()[i + 1]);
+                // auto match_res = match_icmp_phi(op);
+                // if (!match_res) continue;
+                // auto [phi, cmp_val, cmp_type] = *match_res;
+                // uint32_t res = 0x0;
+                // for (size_t i = 0; i < phi->get_operands_ref().size(); i += 2) {
+                //     auto val = phi->get_operands_ref()[i];
+                //     auto pred = std::dynamic_pointer_cast<ir::BasicBlock>(phi->get_operands_ref()[i + 1]);
 
-                    auto &ctx_edge = edge_sets[phi->get_parent_block().lock()][pred];
-                    auto res_edge = solve_cmp(val, cmp_val, cmp_type, ctx_edge);
-                    if (!res_edge.has_value())
-                        res = 0x11;
-                    else
-                        res |= (*res_edge ? 0x1 : 0x10);
-                }
-                if (res == 0x1) {
-                    modified = true;
-                    util::substitute_operand(inst, op, true_val);
-                } else if (res == 0x10) {
-                    modified = true;
-                    util::substitute_operand(inst, op, false_val);
-                }
+                //     auto &ctx_edge = edge_sets[phi->get_parent_block().lock()][pred];
+                //     auto res_edge = solve_cmp(val, cmp_val, cmp_type, ctx_edge);
+                //     if (!res_edge.has_value())
+                //         res = 0x11;
+                //     else
+                //         res |= (*res_edge ? 0x1 : 0x10);
+                // }
+                // if (res == 0x1) {
+                //     modified = true;
+                //     util::substitute_operand(inst, op, true_val);
+                // } else if (res == 0x10) {
+                //     modified = true;
+                //     util::substitute_operand(inst, op, false_val);
+                // }
             }
         }
     }
@@ -822,8 +831,8 @@ static void reduce(std::shared_ptr<ir::Function> func) {
 
 static void unconditional_redirect(std::shared_ptr<ir::Br> cond_br, std::shared_ptr<ir::BasicBlock> target) {
     auto block = cond_br->get_parent_block().lock();
-    auto ori_block1 = std::dynamic_pointer_cast<ir::BasicBlock>(cond_br->get_operands_ref()[0]),
-         ori_block2 = std::dynamic_pointer_cast<ir::BasicBlock>(cond_br->get_operands_ref()[1]);
+    auto ori_block1 = std::dynamic_pointer_cast<ir::BasicBlock>(cond_br->get_operands_ref()[1]),
+         ori_block2 = std::dynamic_pointer_cast<ir::BasicBlock>(cond_br->get_operands_ref()[2]);
     ori_block1->opt_info.remove_predecessor(block);
     ori_block2->opt_info.remove_predecessor(block);
     block->opt_info.remove_successor(ori_block1);
@@ -846,7 +855,7 @@ static void replace_conditional_br(std::shared_ptr<ir::Function> func) {
                 auto true_target = std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref()[1]);
                 unconditional_redirect(br, true_target);
             } else if (cond_int->get_val() == 0) {
-                auto false_target = std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref()[1]);
+                auto false_target = std::dynamic_pointer_cast<ir::BasicBlock>(br->get_operands_ref()[2]);
                 unconditional_redirect(br, false_target);
             } else {
                 __builtin_unreachable();

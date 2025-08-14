@@ -278,6 +278,7 @@ def check_function(args: argparse.Namespace):
     arm_lib_path: Path = args.arm_lib.absolute()
     test_dir_path: Path = args.testdir.absolute()
     case_names: list[str] = args.case
+    exclude_names: list[str] = args.exclude
     logger.info("------- Start Function Test -------")
     if not test_dir_path.exists() or not test_dir_path.is_dir():
         logger.error("❌ test dir invalid")
@@ -316,6 +317,8 @@ def check_function(args: argparse.Namespace):
     else:
         # Run all cases
         for case_dir_path in test_dir_path.iterdir():
+            if case_dir_path.name in exclude_names:
+                continue
             case_num += 1
 
             # Run single test case
@@ -370,6 +373,13 @@ def main() -> None:
         nargs="*",
         default=[],
         help="specific cases to check (can specify multiple)",
+    )
+    function_parser.add_argument(
+        "--exclude",
+        type=str,
+        nargs="*",
+        default=[],
+        help="cases to exclude (can specify multiple)",
     )
     function_parser.set_defaults(func=check_function)
     args = parser.parse_args()
