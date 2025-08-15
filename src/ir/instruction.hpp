@@ -219,7 +219,8 @@ private:
 class ICmp : public Instruction {
 public:
     enum class ICmpType { EQ, NE, UGT, UGE, ULT, ULE, SGT, SGE, SLT, SLE };
-    friend ICmpType operator~(ICmpType cmp_type);
+    static ICmpType get_inverted_op(ICmpType cmp_type);
+    static ICmpType get_reversed_op(ICmpType cmp_type);
 
 public:
     [[nodiscard]] static std::shared_ptr<ICmp> create(const std::shared_ptr<BasicBlock> &parent_block,
@@ -250,7 +251,6 @@ public:
         UEQ, UGT, UGE, ULT, ULE, UNE, UNO,
     };
     // clang-format on
-    friend FCmpType operator~(FCmpType cmp_type);
 
 public:
     [[nodiscard]] static std::shared_ptr<FCmp> create(const std::shared_ptr<BasicBlock> &parent_block,

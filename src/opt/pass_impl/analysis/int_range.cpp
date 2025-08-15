@@ -429,7 +429,7 @@ static void iter_by_inst(std::shared_ptr<ir::Instruction> inst) {
                         false_target->opt_info.predecessors.size() == 1) {
                         set_cmp_ctx(icmp->get_operands_ref()[0],
                                     icmp->get_operands_ref()[1],
-                                    ~op,
+                                    ir::ICmp::get_inverted_op(op),
                                     [&](std::shared_ptr<ir::Value> val, const IntegerRange &new_range) {
                                         update_block_ctx(val, false_target, new_range);
                                     });

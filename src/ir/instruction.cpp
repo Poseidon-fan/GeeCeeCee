@@ -370,65 +370,39 @@ std::string Move::to_string() const {
 namespace ir {
 bool Br::is_cond_branch() const { return operands.size() == 3; }
 
-ICmp::ICmpType operator~(ICmp::ICmpType cmp_type) {
-    using ICmpType = ICmp::ICmpType;
+ICmpType ICmp::get_inverted_op(ICmpType cmp_type) {
     switch (cmp_type) {
         case ICmpType::EQ:
             return ICmpType::NE;
         case ICmpType::NE:
             return ICmpType::EQ;
-        case ICmpType::UGT:
-            return ICmpType::ULE;
-        case ICmpType::UGE:
-            return ICmpType::ULT;
-        case ICmpType::ULT:
-            return ICmpType::UGE;
-        case ICmpType::ULE:
-            return ICmpType::UGT;
-        case ICmpType::SGT:
-            return ICmpType::SLE;
-        case ICmpType::SGE:
-            return ICmpType::SLT;
         case ICmpType::SLT:
             return ICmpType::SGE;
         case ICmpType::SLE:
             return ICmpType::SGT;
+        case ICmpType::SGT:
+            return ICmpType::SLE;
+        case ICmpType::SGE:
+            return ICmpType::SLT;
         default:
             __builtin_unreachable();
     }
 }
 
-FCmp::FCmpType operator~(FCmp::FCmpType cmp_type) {
-    using FCmpType = FCmp::FCmpType;
+ICmpType ICmp::get_reversed_op(ICmpType cmp_type) {
     switch (cmp_type) {
-        case FCmpType::OEQ:
-            return FCmpType::ONE;
-        case FCmpType::OGT:
-            return FCmpType::ORD;
-        case FCmpType::OGE:
-            return FCmpType::OLT;
-        case FCmpType::OLT:
-            return FCmpType::OGE;
-        case FCmpType::OLE:
-            return FCmpType::OGE;
-        case FCmpType::ONE:
-            return FCmpType::OEQ;
-        case FCmpType::ORD:
-            return FCmpType::OGT;
-        case FCmpType::UEQ:
-            return FCmpType::UNE;
-        case FCmpType::UGT:
-            return FCmpType::UNO;
-        case FCmpType::UGE:
-            return FCmpType::ULT;
-        case FCmpType::ULT:
-            return FCmpType::UGE;
-        case FCmpType::ULE:
-            return FCmpType::UGE;
-        case FCmpType::UNE:
-            return FCmpType::UEQ;
-        case FCmpType::UNO:
-            return FCmpType::UGT;
+        case ICmpType::EQ:
+            return ICmpType::EQ;
+        case ICmpType::NE:
+            return ICmpType::NE;
+        case ICmpType::SLT:
+            return ICmpType::SGT;
+        case ICmpType::SLE:
+            return ICmpType::SGE;
+        case ICmpType::SGT:
+            return ICmpType::SLT;
+        case ICmpType::SGE:
+            return ICmpType::SLE;
         default:
             __builtin_unreachable();
     }

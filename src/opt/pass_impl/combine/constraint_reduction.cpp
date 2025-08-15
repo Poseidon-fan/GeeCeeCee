@@ -42,14 +42,27 @@ namespace opt::pass {
 //     return v1.get() < v2.get();
 // }
 
+static inline std::shared_ptr<ir::ConstantInt> get_imm(int64_t v);
+
 struct VarPair {
     std::shared_ptr<ir::Value> v1, v2;
-    VarPair(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) {
-        assert(v1 < v2);
-        this->v1 = v1;
-        this->v2 = v2;
-    }
     bool operator==(const VarPair &other) const { return v1 == other.v1 && v2 == other.v2; }
+    static std::pair<VarPair, bool> create(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) {
+        if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(v1);
+            const_int && const_int->get_type() == ir::IntegerType::get(32))
+            v1 = get_imm(const_int->get_val());
+        if (auto const_int = std::dynamic_pointer_cast<ir::ConstantInt>(v2);
+            const_int && const_int->get_type() == ir::IntegerType::get(32))
+            v2 = get_imm(const_int->get_val());
+        if (v1 > v2) {
+            std::swap(v1, v2);
+            return {VarPair{v1, v2}, true};
+        }
+        return {VarPair{v1, v2}, false};
+    }
+
+private:
+    VarPair(std::shared_ptr<ir::Value> v1, std::shared_ptr<ir::Value> v2) : v1(v1), v2(v2) {}
 };
 
 struct VarPairHasher {
@@ -160,6 +173,9 @@ void print_edges() {
     }
 }
 
+static std::shared_ptr<ir::ConstantInt> true_val = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(1), 1);
+static std::shared_ptr<ir::ConstantInt> false_val = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(1), 0);
+
 static void collect_facts(std::shared_ptr<ir::Function> func);
 static void spread_facts(std::shared_ptr<ir::Function> func);
 static void reduce(std::shared_ptr<ir::Function> func);
@@ -192,12 +208,12 @@ bool ConstraintReduction::run(ir::Module *module) {
         // print_conditions();
 
         reduce(func);
-        // replace_conditional_br(func);
+        replace_conditional_br(func);
         edges.clear();
         edge_sets.clear();
         conditions.clear();
     });
-
+    // assert(!modified);
     return modified;
 }
 
@@ -205,11 +221,10 @@ static bool add_to_set(CondSet &set,
                        std::shared_ptr<ir::Value> lhs,
                        std::shared_ptr<ir::Value> rhs,
                        KnownRelations relations) {
-    if (lhs >= rhs) {
-        std::swap(lhs, rhs);
-        std::swap(relations.less, relations.greater);
-    }
-    auto &ref = set[VarPair{lhs, rhs}];
+    auto [pair, swapped] = VarPair::create(lhs, rhs);
+    if (swapped) std::swap(relations.less, relations.greater);
+
+    auto &ref = set[pair];
     bool m1 = ref.update(relations), m2 = ref.infer();
     return m1 | m2;
 }
@@ -249,16 +264,9 @@ static bool calc_transitive_closure(CondSet &set) {
     static constexpr uint8_t less_than_lut[3][3] = {{0, 0, 0}, {0, 1, 2}, {0, 2, 2}};
 
     std::vector<std::shared_ptr<ir::Value>> values;
-    std::unordered_set<std::shared_ptr<ir::Value>> value_set;
     for (auto &[pair, relations] : set) {
-        assert(pair.v1 && pair.v2);
-        assert(pair.v1 && pair.v2);
-        if (value_set.insert(pair.v1).second) {
-            values.push_back(pair.v1);
-        }
-        if (value_set.insert(pair.v2).second) {
-            values.push_back(pair.v2);
-        }
+        values.push_back(pair.v1);
+        values.push_back(pair.v2);
     }
     std::sort(values.begin(), values.end());
     values.erase(std::unique(values.begin(), values.end()), values.end());
@@ -308,7 +316,7 @@ static bool calc_transitive_closure(CondSet &set) {
                 if (values[j]->get_type() == ir::IntegerType::get(1)) continue;
                 if (auto rhs = std::dynamic_pointer_cast<ir::ConstantInt>(values[j])) {
                     // FIXME(Xingkun): maybe need to compare signed extension val
-                    if (lhs == rhs)
+                    if (*lhs == *rhs)
                         eq_mat[i][j] = eq_mat[j][i] = 1;
                     else
                         eq_mat[i][j] = eq_mat[j][i] = 2;
@@ -339,10 +347,10 @@ static bool calc_transitive_closure(CondSet &set) {
             for (uint32_t j = i + 1; j < values.size(); ++j) {
                 if (values[j]->get_type() == ir::IntegerType::get(1)) continue;
                 if (auto rhs = std::dynamic_pointer_cast<ir::ConstantInt>(values[j])) {
-                    if (lhs <= rhs) lt_mat[i][j] = 1;
-                    if (lhs >= rhs) lt_mat[j][i] = 1;
-                    if (lhs < rhs) lt_mat[i][j] = 2;
-                    if (lhs > rhs) lt_mat[j][i] = 2;
+                    if (*lhs <= *rhs) lt_mat[i][j] = 1;
+                    if (*lhs >= *rhs) lt_mat[j][i] = 1;
+                    if (*lhs < *rhs) lt_mat[i][j] = 2;
+                    if (*lhs > *rhs) lt_mat[j][i] = 2;
                 }
             }
         }
@@ -357,7 +365,8 @@ static bool calc_transitive_closure(CondSet &set) {
                 if (std::dynamic_pointer_cast<ir::ConstantInt>(values[i]) &&
                     std::dynamic_pointer_cast<ir::ConstantInt>(values[j]))
                     continue;
-                VarPair pair{values[i], values[j]};
+                auto [pair, _] = VarPair::create(values[i], values[j]);
+                // VarPair pair{values[i], values[j]};
                 KnownRelations relations{};
                 if (eq_mat[i][j] == 1 || eq_mat[j][i] == 1)
                     relations.equal = KnownRelation::TRUE;
@@ -473,8 +482,6 @@ static void collect_facts(std::shared_ptr<ir::Function> func) {
 }
 
 static void spread_facts(std::shared_ptr<ir::Function> func) {
-    const auto true_val = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(1), 1);
-    const auto false_val = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(1), 0);
     std::queue<std::shared_ptr<ir::BasicBlock>> worklist;
     std::unordered_set<std::shared_ptr<ir::BasicBlock>> in_queue;
     std::unordered_map<std::shared_ptr<ir::BasicBlock>, uint32_t> enqueue_cnt;
@@ -505,6 +512,8 @@ static void spread_facts(std::shared_ptr<ir::Function> func) {
         for (auto &[src, edge] : edges[block]) {
             auto &set = edge_set[src];
             for (auto &[cond, val] : edge) {
+                // std::cout << "src: " << src->get_name() << ", dst: " << block->get_name()
+                //           << ", cond: " << cond->to_string() << ", val: " << val << std::endl;
                 add_to_set(
                     set,
                     cond,
@@ -513,7 +522,7 @@ static void spread_facts(std::shared_ptr<ir::Function> func) {
                 auto icmp = std::dynamic_pointer_cast<ir::ICmp>(cond);
                 if (!icmp) continue;
                 auto v1 = icmp->get_operands_ref()[0], v2 = icmp->get_operands_ref()[1];
-                auto op = val ? icmp->get_cmp_type() : ~icmp->get_cmp_type();
+                auto op = val ? icmp->get_cmp_type() : ir::ICmp::get_inverted_op(icmp->get_cmp_type());
                 switch (op) {
                     case ir::ICmp::ICmpType::EQ:
                         add_to_set(set, v1, v2, {KnownRelation::TRUE, KnownRelation::FALSE, KnownRelation::FALSE});
@@ -542,6 +551,13 @@ static void spread_facts(std::shared_ptr<ir::Function> func) {
             update_block(block);
         }
     }
+
+    // std::cout << "--------------------------------" << std::endl;
+    // print_edges();
+    // std::cout << "--------------------------------" << std::endl;
+    // print_edge_sets();
+    // std::cout << "--------------------------------" << std::endl;
+    // print_conditions();
 
     // 2. combine and infer to conditions
     while (!worklist.empty()) {
@@ -575,8 +591,6 @@ static void spread_facts(std::shared_ptr<ir::Function> func) {
 
 static void reduce(std::shared_ptr<ir::Function> func) {
     using ICmpType = ir::ICmp::ICmpType;
-    const auto true_val = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(1), 1);
-    const auto false_val = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(1), 0);
     auto solve_cmp = [](std::shared_ptr<ir::Value> v1,
                         std::shared_ptr<ir::Value> v2,
                         ICmpType op,
@@ -599,11 +613,10 @@ static void reduce(std::shared_ptr<ir::Function> func) {
                     return std::nullopt;
             }
         }
-        if (v1 >= v2) {
-            std::swap(v1, v2);
-            op = ~op;
-        }
-        const auto it = set.find(VarPair{v1, v2});
+
+        auto [pair, swapped] = VarPair::create(v1, v2);
+        if (swapped) op = ir::ICmp::get_reversed_op(op);
+        const auto it = set.find(pair);
         // if (it == set.end()) {
         //     std::cout << "v1 id: " << v1->get_id() << " v2 id: " << v2->get_id() << std::endl;
         //     for (const auto &[pair, rel] : set) {
@@ -731,11 +744,11 @@ static void reduce(std::shared_ptr<ir::Function> func) {
             ICmpType cmp1, cmp2;
             if (auto icmp = std::dynamic_pointer_cast<ir::ICmp>(x->first)) {
                 cmp1 = icmp->get_cmp_type();
-                if (!(assignment & (1U << x->second))) cmp1 = ~cmp1;
+                if (!(assignment & (1U << x->second))) cmp1 = ir::ICmp::get_inverted_op(cmp1);
                 for (auto y = std::next(x); y != map.end(); ++y) {
                     if (auto icmp2 = std::dynamic_pointer_cast<ir::ICmp>(y->first)) {
                         cmp2 = icmp2->get_cmp_type();
-                        if (!(assignment & (1U << y->second))) cmp2 = ~cmp2;
+                        if (!(assignment & (1U << y->second))) cmp2 = ir::ICmp::get_inverted_op(cmp2);
                         if (!is_valid_cmp(cmp1, cmp2)) return false;
                     }
                 }
@@ -787,7 +800,7 @@ static void reduce(std::shared_ptr<ir::Function> func) {
         if (auto phi = std::dynamic_pointer_cast<ir::Phi>(icmp->get_operands_ref()[0]))
             return std::make_tuple(phi, icmp->get_operands_ref()[1], icmp->get_cmp_type());
         else if (auto phi = std::dynamic_pointer_cast<ir::Phi>(icmp->get_operands_ref()[1]))
-            return std::make_tuple(phi, icmp->get_operands_ref()[0], ~icmp->get_cmp_type());
+            return std::make_tuple(phi, icmp->get_operands_ref()[0], ir::ICmp::get_reversed_op(icmp->get_cmp_type()));
         return std::nullopt;
     };
 
@@ -800,6 +813,7 @@ static void reduce(std::shared_ptr<ir::Function> func) {
                     util::substitute(inst, *res ? true_val : false_val);
                 }
             }
+            // std::cout << "cur inst: " << inst->to_string() << std::endl;
 
             for (const auto &op : inst->get_operands()) {
                 if (op->get_type() != ir::IntegerType::get(1) || std::dynamic_pointer_cast<ir::Constant>(op)) continue;
@@ -809,28 +823,28 @@ static void reduce(std::shared_ptr<ir::Function> func) {
                     continue;
                 }
 
-                // auto match_res = match_icmp_phi(op);
-                // if (!match_res) continue;
-                // auto [phi, cmp_val, cmp_type] = *match_res;
-                // uint32_t res = 0x0;
-                // for (size_t i = 0; i < phi->get_operands_ref().size(); i += 2) {
-                //     auto val = phi->get_operands_ref()[i];
-                //     auto pred = std::dynamic_pointer_cast<ir::BasicBlock>(phi->get_operands_ref()[i + 1]);
+                auto match_res = match_icmp_phi(op);
+                if (!match_res) continue;
+                auto [phi, cmp_val, cmp_type] = *match_res;
+                uint32_t res = 0x0;
+                for (size_t i = 0; i < phi->get_operands_ref().size(); i += 2) {
+                    auto val = phi->get_operands_ref()[i];
+                    auto pred = std::dynamic_pointer_cast<ir::BasicBlock>(phi->get_operands_ref()[i + 1]);
 
-                //     auto &ctx_edge = edge_sets[phi->get_parent_block().lock()][pred];
-                //     auto res_edge = solve_cmp(val, cmp_val, cmp_type, ctx_edge);
-                //     if (!res_edge.has_value())
-                //         res = 0x11;
-                //     else
-                //         res |= (*res_edge ? 0x1 : 0x10);
-                // }
-                // if (res == 0x1) {
-                //     modified = true;
-                //     util::substitute_operand(inst, op, true_val);
-                // } else if (res == 0x10) {
-                //     modified = true;
-                //     util::substitute_operand(inst, op, false_val);
-                // }
+                    auto &ctx_edge = edge_sets[phi->get_parent_block().lock()][pred];
+                    auto res_edge = solve_cmp(val, cmp_val, cmp_type, ctx_edge);
+                    if (!res_edge.has_value())
+                        res = 0x11;
+                    else
+                        res |= (*res_edge ? 0x1 : 0x10);
+                }
+                if (res == 0x1) {
+                    modified = true;
+                    util::substitute_operand(inst, op, true_val);
+                } else if (res == 0x10) {
+                    modified = true;
+                    util::substitute_operand(inst, op, false_val);
+                }
             }
         }
     }
@@ -849,6 +863,11 @@ static void unconditional_redirect(std::shared_ptr<ir::Br> cond_br, std::shared_
     util::remove_all_operands(cond_br);
     cond_br->add_operand(target);
     target->add_user(cond_br);
+
+    auto exclude_block = ori_block1 == target ? ori_block2 : ori_block1;
+    for (auto &phi : util::get_phis(exclude_block)) {
+        util::remove_phi_block(phi, block);
+    }
 }
 
 static void replace_conditional_br(std::shared_ptr<ir::Function> func) {

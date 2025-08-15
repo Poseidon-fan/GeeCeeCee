@@ -20,7 +20,7 @@ bool InductionVariableCanonicalization::run(ir::Module *module) {
                 !std::dynamic_pointer_cast<ir::Constant>(cond_cmp->get_operands_ref()[1])) {
                 auto operands_ref = cond_cmp->get_operands_ref();
                 std::swap(operands_ref[0], operands_ref[1]);
-                cond_cmp->set_cmp_type(~cond_cmp->get_cmp_type());
+                // cond_cmp->set_cmp_type(~cond_cmp->get_cmp_type());
             }
 
             // i <= n -> i < n + 1

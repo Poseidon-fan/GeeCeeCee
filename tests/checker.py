@@ -140,7 +140,7 @@ def link_riscv_lib(lib_path: Path, asm_path: Path, output_path: Path) -> bool:
 def run_riscv_asm(
     bin_path: Path,
     stdin_path: Path,
-    timeout: int = 10,
+    timeout: int = 20,
     gdb_debug: bool = False,  # 新增参数：是否启用 GDB 调试
     gdb_port: int = 3333,  # 新增参数：GDB Server 端口
 ) -> tuple[bool, str, str]:

@@ -320,7 +320,7 @@ void OptEngine::init() {
         ->require({LOOP, SIMPLE_LOOP, LCSSA, IND_VAR});
 
     DEFINE_GROUP(AnalyzeIntRange)
-        ->execute({{BuildCFG, false}, {BuildDominance, false},{BuildSimpleLoop, false}, {AnalyzeSCEV, false}, {AnalyzePointerBase, false}, {IntegerRangeAnalyzation, false}});
+        ->execute({{BuildCFG, false}, {BuildDominance, false},{AnalyzeLoop, false}, {BuildCallGraph, false}, {BuildSimpleLoop, false}, {AnalyzeSCEV, false}, {AnalyzePointerBase, false}, {IntegerRangeAnalyzation, false}});
 
     DEFINE_GROUP(LoadEliminationGrp)
         ->execute({{LoadElimination, false}})
