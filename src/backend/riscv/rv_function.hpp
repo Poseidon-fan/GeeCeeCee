@@ -57,6 +57,9 @@ public:
     // 活跃信息分析
     void liveness_analysis();
 
+    // 重新排序基本块
+    void reorder_blocks(const std::vector<int> &new_order, const std::vector<RVBasicBlock *> &original_blocks);
+
     // 新增：参数分配与栈空间映射
     template <typename ArgList, typename ValueToOperandMap>
     void translate_args(const ArgList &args, ValueToOperandMap &value_to_operand, RVBasicBlock *entry_bb) {

@@ -170,40 +170,15 @@ void BlockReSort::optimize_block_layout(backend::riscv::RVFunction *func) {
     }
 
     // 重新排列基本块
-    // 由于无法直接修改func->blocks的私有成员，我们需要通过其他方式实现
-    // 这里我们创建一个新的基本块列表，然后通过remove_block和new_block来重建
 
-    // 保存原始的基本块顺序和名称
-    std::vector<std::pair<backend::riscv::RVBasicBlock *, std::string>> original_blocks;
+    // 保存原始的基本块顺序
+    std::vector<backend::riscv::RVBasicBlock *> original_blocks;
     for (auto *block : func->get_blocks()) {
-        original_blocks.emplace_back(block, block->get_name());
+        original_blocks.push_back(block);
     }
 
-    // 清空函数中的基本块（通过remove_block）
-    for (const auto &block_pair : original_blocks) {
-        func->remove_block(block_pair.first);
-    }
-
-    // 按照新的顺序重新添加基本块
-    for (int i : seq) {
-        auto *block = original_blocks[i].first;
-        std::string name = original_blocks[i].second;
-
-        // 重新创建基本块并复制所有指令
-        auto *new_block = func->new_block(name);
-
-        // 复制所有指令
-        for (auto *inst : block->get_insts()) {
-            new_block->add_inst(inst);
-        }
-
-        // 复制前驱和后继关系（如果需要的话）
-        // 注意：这里可能需要更复杂的处理来维护CFG关系
-    }
-
-    // 注意：这种方法会创建新的基本块，但会丢失一些信息
-    // 在实际实现中，可能需要修改RVFunction类来支持直接的基本块重新排序
-    // 或者使用更复杂的CFG重建方法
+    // 直接调用reorder_blocks方法重新排序
+    func->reorder_blocks(seq, original_blocks);
 }
 
 }  // namespace backend::opt::cfg_opt
