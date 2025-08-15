@@ -353,6 +353,13 @@ public:
         }
         return result;
     }
+    [[nodiscard]] std::vector<std::shared_ptr<BasicBlock>> blocks() const {
+        std::vector<std::shared_ptr<BasicBlock>> result;
+        for (size_t i = 1; i < operands.size(); i += 2) {
+            result.push_back(std::dynamic_pointer_cast<BasicBlock>(operands[i]));
+        }
+        return result;
+    }
     std::string to_string() const override;
     std::shared_ptr<Instruction> clone() const override;
 

@@ -166,6 +166,7 @@ void OptEngine::init() {
     USE_PASS(CommonSubexpressionElimination);
     USE_PASS(LocalValueNumbering);
     USE_PASS(AggressiveDeadCodeElimination);
+    USE_PASS(RedundantLoopElimination);
     USE_PASS(IntegerRangeAnalyzation);
     USE_PASS(LoadElimination);
     USE_PASS(ConstraintReduction);
@@ -368,11 +369,6 @@ void OptEngine::init() {
         ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC, SIDE_EFFECT, CALL_GRAPH})
         ->expose({DCE, ADCE});
 
-    DEFINE_GROUP(DeadLoopEliminateGrp)
-        ->execute({{DeadLoopEliminate, false}})
-        ->require({LOOP, SIDE_EFFECT})
-        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV});
-
     DEFINE_GROUP(GepLiftGrp)
         ->execute({{GepLift, false}})
         ->require({CFG});
@@ -388,6 +384,11 @@ void OptEngine::init() {
     DEFINE_GROUP(GepFuseGrp)
         ->execute({{GepFuse, false}})
         ->require({CFG});
+
+    DEFINE_GROUP(LoopElimination)
+        ->execute({{AnalyzeLoop, false},{BuildCallGraph, false}, {BuildSimpleLoop, false},{FunctionAnalyzation, false},{RedundantLoopElimination, false}, {BuildCFG, false}, {BuildDominance, false}})
+        ->require({CFG, DOM})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, FUNC});
 
     pre_lauch({
         LocalizeGlobalScalar,
@@ -415,7 +416,6 @@ void OptEngine::init() {
         ConstexprFunctionEvaluationGrp,
         SCCP,
         SimplifyCFGPro,
-        DeadLoopEliminateGrp,
         MergeBlock,
         GCMGVN,
         LoadEliminationGrp,
@@ -428,7 +428,6 @@ void OptEngine::init() {
         ConstexprFunctionEvaluationGrp,
         SCCP,
         SimplifyCFGPro,
-        DeadLoopEliminateGrp,
         MergeBlock,
         GCMGVN,
         LoadEliminationGrp,
@@ -444,7 +443,6 @@ void OptEngine::init() {
         ConstexprFunctionEvaluationGrp,
         SCCP,
         SimplifyCFGPro,
-        DeadLoopEliminateGrp,
         MergeBlock,
         GCMGVN,
         LoadEliminationGrp,
@@ -458,7 +456,6 @@ void OptEngine::init() {
         ConstexprFunctionEvaluationGrp,
         SCCP,
         SimplifyCFGPro,
-        DeadLoopEliminateGrp,
         MergeBlock,
         GCMGVN,
         LoadEliminationGrp,
@@ -476,12 +473,12 @@ void OptEngine::init() {
         ConstexprFunctionEvaluationGrp,
         SCCP,
         SimplifyCFGPro,
-        DeadLoopEliminateGrp,
         MergeBlock,
         GCMGVN,
         LoadEliminationGrp,
         GepSplittingGrp,
         // GepFuseGrp,
+        LoopElimination,
     });
     // clang-format on
 }
