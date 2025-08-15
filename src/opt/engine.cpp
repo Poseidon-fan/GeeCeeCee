@@ -177,6 +177,7 @@ void OptEngine::init() {
     USE_PASS(ArithReduce);
     USE_PASS(GepSplitting);
     USE_PASS(GepFuse);
+    USE_PASS(LoopGEPCombine);
     // define groups rules
     // clang-format off
 
@@ -389,6 +390,10 @@ void OptEngine::init() {
         ->execute({{GepFuse, false}})
         ->require({CFG});
 
+    DEFINE_GROUP(LoopGEPCombineGrp)
+        ->execute({{LoopGEPCombine, false}})
+        ->require({CFG});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -405,69 +410,14 @@ void OptEngine::init() {
         ReduceLoopStrength,
         ReplaceIndVar,
         UnrollLoop,
-
-        GepFuseGrp,
-        DCE,
-        ADCE,
-        RemovePhi,
-        FoldConstant,
-        ReduceConstraints,
-        ConstexprFunctionEvaluationGrp,
-        SCCP,
-        SimplifyCFGPro,
-        DeadLoopEliminateGrp,
-        MergeBlock,
-        GCMGVN,
-        LoadEliminationGrp,
-
-        DCE,
-        ADCE,
-        RemovePhi,
-        FoldConstant,
-        ReduceConstraints,
-        ConstexprFunctionEvaluationGrp,
-        SCCP,
-        SimplifyCFGPro,
-        DeadLoopEliminateGrp,
-        MergeBlock,
-        GCMGVN,
-        LoadEliminationGrp,
-
     });
     defer({
-        GepFuseGrp,
-        DCE,
-        ADCE,
-        RemovePhi,
-        FoldConstant,
-        ReduceConstraints,
-        ConstexprFunctionEvaluationGrp,
-        SCCP,
-        SimplifyCFGPro,
-        DeadLoopEliminateGrp,
-        MergeBlock,
-        GCMGVN,
-        LoadEliminationGrp,
-
-        GepSplittingGrp,
-        DCE,
-        ADCE,
-        RemovePhi,
-        FoldConstant,
-        ReduceConstraints,
-        ConstexprFunctionEvaluationGrp,
-        SCCP,
-        SimplifyCFGPro,
-        DeadLoopEliminateGrp,
-        MergeBlock,
-        GCMGVN,
-        LoadEliminationGrp,
-        GepSplittingGrp,
-
         GepLiftGrp,
         SimplifyCFGGrp,
     });
     cycle({
+        // GepFuseGrp,
+        // LoopGEPCombineGrp,
         DCE,
         ADCE,
         RemovePhi,
@@ -481,7 +431,6 @@ void OptEngine::init() {
         GCMGVN,
         LoadEliminationGrp,
         GepSplittingGrp,
-        // GepFuseGrp,
     });
     // clang-format on
 }

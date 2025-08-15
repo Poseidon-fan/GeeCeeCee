@@ -75,6 +75,7 @@ COMMON_PASS(ArithReduce);
 COMMON_PASS(LoopBodyExtract);
 COMMON_PASS(PartialEvaluate);
 COMMON_PASS(GepFuse);
+COMMON_PASS(LoopGEPCombine);
 }  // namespace opt::pass
 
 #endif  // GEECEECEE_OPT_PASS_HPP
