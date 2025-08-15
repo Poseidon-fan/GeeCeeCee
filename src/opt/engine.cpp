@@ -409,7 +409,6 @@ void OptEngine::init() {
     defer({
         GepLiftGrp,
         SimplifyCFGGrp,
-        GepFuseGrp,
     });
     cycle({
         DCE,
@@ -425,6 +424,7 @@ void OptEngine::init() {
         GCMGVN,
         LoadEliminationGrp,
         GepSplittingGrp,
+        GepFuseGrp,
     });
     // clang-format on
 }
