@@ -147,12 +147,13 @@ static bool run_intra_block(std::shared_ptr<ir::BasicBlock> block) {
             }
             auto val = store->val();
             auto val_inst = std::dynamic_pointer_cast<ir::Instruction>(val);
-            // only record instruction values that are defined earlier in this block
-            if (!val_inst ||
+            // Only record load instructions, not constants or other values
+            // This prevents aggressive constant propagation which should be handled by dedicated passes
+            if (val_inst && std::dynamic_pointer_cast<ir::Load>(val_inst) &&
                 defined_earlier_in_block(val_inst, std::dynamic_pointer_cast<ir::Instruction>(inst), block)) {
                 last_value_of_ptr[addr] = val;
             } else {
-                // value not dominating here, clear mapping conservatively for this pointer (and its equivalents)
+                // Clear mapping for this address
                 map_erase_equiv(last_value_of_ptr, addr);
             }
         } else if (auto ms = std::dynamic_pointer_cast<ir::Memset>(inst)) {
@@ -178,7 +179,17 @@ static std::unordered_map<std::shared_ptr<ir::Value>, std::shared_ptr<ir::Value>
         if (auto load = std::dynamic_pointer_cast<ir::Load>(inst)) {
             m[load->addr()] = load;
         } else if (auto store = std::dynamic_pointer_cast<ir::Store>(inst)) {
-            m[store->addr()] = store->val();
+            auto val = store->val();
+            auto val_inst = std::dynamic_pointer_cast<ir::Instruction>(val);
+            // For inter-block, record all values that dominate (including constants)
+            // This is needed for PHI creation
+            if (!val_inst ||
+                defined_earlier_in_block(val_inst, std::dynamic_pointer_cast<ir::Instruction>(inst), block)) {
+                m[store->addr()] = val;
+            } else {
+                // value not dominating here, do not record
+                map_erase_equiv(m, store->addr());
+            }
         } else if (std::dynamic_pointer_cast<ir::Call>(inst)) {
             m.clear();
         }
@@ -421,7 +432,13 @@ static bool run_inter_block(std::shared_ptr<ir::BasicBlock> block) {
 
         for (const auto &pred : predecessors) {
             if (reuse_values[load].count(pred)) {
-                util::add_incoming(phi, pred, reuse_values[load].at(pred));
+                // If this pred has a trampoline, use the trampoline as the source
+                if (pred_to_trampoline.count(pred)) {
+                    auto trampoline = pred_to_trampoline.at(pred);
+                    util::add_incoming(phi, trampoline, reuse_values[load].at(pred));
+                } else {
+                    util::add_incoming(phi, pred, reuse_values[load].at(pred));
+                }
             } else {
                 auto trampoline = pred_to_trampoline.at(pred);
                 auto load_on_edge = ir::Load::create(trampoline, load->addr(), gen_local_var_name());
@@ -444,7 +461,6 @@ bool LoadElimination::run(ir::Module *module) {
     g_modified = false;
     g_ptr_base_info = &module->opt_info.pointer_base_info;
     g_alias_info = &module->opt_info.alias_info;
-
     module->for_each_func([&](auto &func) {
         // intra-block across all blocks first
         func->for_each_block([&](auto &block) { g_modified |= run_intra_block(block); });

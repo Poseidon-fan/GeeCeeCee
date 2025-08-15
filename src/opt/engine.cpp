@@ -155,6 +155,10 @@ void OptEngine::init() {
     USE_PASS(TripCountAnalyzation);
     USE_PASS(PtrAllocaReduction);
     USE_PASS(BlockMerge);
+    USE_PASS(SimplifyCFG);
+    USE_PASS(DeadLoopEliminate);
+    USE_PASS(SROA);
+    USE_PASS(GepLift);
     USE_PASS(LengauerTarjanDominanceAnalyzation);
     USE_PASS(PhiElimination);
     USE_PASS(FunctionAnalyzation);
@@ -162,6 +166,7 @@ void OptEngine::init() {
     USE_PASS(CommonSubexpressionElimination);
     USE_PASS(LocalValueNumbering);
     USE_PASS(AggressiveDeadCodeElimination);
+    USE_PASS(RedundantLoopElimination);
     USE_PASS(IntegerRangeAnalyzation);
     USE_PASS(LoadElimination);
     USE_PASS(ConstraintReduction);
@@ -169,6 +174,10 @@ void OptEngine::init() {
     USE_PASS(RemoveUnusedFunctions);
     USE_PASS(LoopBodyExtract);
     USE_PASS(PartialEvaluate);
+    USE_PASS(Reassociate);
+    USE_PASS(ArithReduce);
+    USE_PASS(GepSplitting);
+    USE_PASS(GepFuse);
     // define groups rules
     // clang-format off
 
@@ -182,7 +191,7 @@ void OptEngine::init() {
         ->attach(DOM);
 
     DEFINE_GROUP(BuildSSA)
-        ->execute({{Mem2Reg, false}, {PtrAllocaReduction, false}})
+        ->execute({ {Mem2Reg, false}, {PtrAllocaReduction, false}})
         ->require({CFG, DOM})
         ->attach(SSA);
 
@@ -258,6 +267,7 @@ void OptEngine::init() {
         ->execute({{BuildCFG, false}, {BlockMerge, false}})
         ->disable({DOM});
 
+
     DEFINE_GROUP(DCE)
         ->execute({{DeadCodeElimination, true}})
         ->require({SIDE_EFFECT});
@@ -277,7 +287,7 @@ void OptEngine::init() {
         ->disable({LOOP, SIMPLE_LOOP, DOM, LCSSA, SCEV, IND_VAR, FUNC});
 
     DEFINE_GROUP(FoldConstant)
-        ->execute({{ConstFold, false}, {ConstArrayFold, false}});
+        ->execute({{ConstFold, false}, {ConstArrayFold, false}, {ArithReduce, false}});
 
     DEFINE_GROUP(InlineFunc)
         ->execute({{FunctionInlining, false}})
@@ -337,13 +347,47 @@ void OptEngine::init() {
 
     DEFINE_GROUP(PartialEval)
         ->execute({{PartialEvaluate, false}})
-        ->require({CFG, CALL_GRAPH});
+        ->require({CFG, CALL_GRAPH, LOOP, SIMPLE_LOOP, LCSSA, ALIAS, SIDE_EFFECT, TRIP_COUNT})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC});
 
     DEFINE_GROUP(ConstexprFunctionEvaluationGrp)
         ->execute({{ConstexprFunctionEvaluation, false}, {CallGraphAnalyzation, false}, {RemoveUnusedFunctions, false}})
         ->require({CALL_GRAPH, SIDE_EFFECT})
         ->disable({LOOP, CFG, DOM, LOOP, SIMPLE_LOOP, FUNC})
         ->expose({DCE, SCCP});
+
+    DEFINE_GROUP(SimplifyCFGGrp)
+        ->execute({{SimplifyCFG, true}})
+        ->require({CFG})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC, SIDE_EFFECT, CALL_GRAPH})
+        ->expose({DCE, ADCE});
+
+    DEFINE_GROUP(SimplifyCFGPro)
+        ->execute({{SimplifyCFGGrp, true},  {ReduceLoopStrength, false}, {ReplaceIndVar, false}, {LoopUnrolling, false}})
+        ->require({CFG})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC, SIDE_EFFECT, CALL_GRAPH})
+        ->expose({DCE, ADCE});
+
+    DEFINE_GROUP(GepLiftGrp)
+        ->execute({{GepLift, false}})
+        ->require({CFG});
+
+    DEFINE_GROUP(ReassociateGrp)
+        ->execute({{Reassociate, false}})
+        ->require({CFG});
+
+    DEFINE_GROUP(GepSplittingGrp)
+        ->execute({{GepSplitting, false}})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC, SIDE_EFFECT, CALL_GRAPH});
+
+    DEFINE_GROUP(GepFuseGrp)
+        ->execute({{GepFuse, false}})
+        ->require({CFG});
+
+    DEFINE_GROUP(LoopElimination)
+        ->execute({{AnalyzeLoop, false},{BuildCallGraph, false}, {BuildSimpleLoop, false},{FunctionAnalyzation, false},{RedundantLoopElimination, false}, {BuildCFG, false}, {BuildDominance, false}})
+        ->require({CFG, DOM})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, FUNC});
 
     pre_lauch({
         LocalizeGlobalScalar,
@@ -352,27 +396,88 @@ void OptEngine::init() {
         ADCE,
         GCMGVN,
         EliminateTailRecursion,
-        // ConstexprFunctionEvaluationGrp,
+        ConstexprFunctionEvaluationGrp,
         InlineFunc,
         // CSE,
+        // 加在这有问题：SimplifyCFGPro,
+        ReassociateGrp,
         MoveLoopInvariant,
         ReduceLoopStrength,
         ReplaceIndVar,
         UnrollLoop,
+
+        GepFuseGrp,
+        DCE,
+        ADCE,
+        RemovePhi,
+        FoldConstant,
+        ReduceConstraints,
+        ConstexprFunctionEvaluationGrp,
+        SCCP,
+        SimplifyCFGPro,
+        MergeBlock,
+        GCMGVN,
+        LoadEliminationGrp,
+
+        DCE,
+        ADCE,
+        RemovePhi,
+        FoldConstant,
+        ReduceConstraints,
+        ConstexprFunctionEvaluationGrp,
+        SCCP,
+        SimplifyCFGPro,
+        MergeBlock,
+        GCMGVN,
+        LoadEliminationGrp,
+
     });
-    defer({ReduceConstraints});
+    defer({
+        GepFuseGrp,
+        DCE,
+        ADCE,
+        RemovePhi,
+        FoldConstant,
+        ReduceConstraints,
+        ConstexprFunctionEvaluationGrp,
+        SCCP,
+        SimplifyCFGPro,
+        MergeBlock,
+        GCMGVN,
+        LoadEliminationGrp,
+
+        GepSplittingGrp,
+        DCE,
+        ADCE,
+        RemovePhi,
+        FoldConstant,
+        ReduceConstraints,
+        ConstexprFunctionEvaluationGrp,
+        SCCP,
+        SimplifyCFGPro,
+        MergeBlock,
+        GCMGVN,
+        LoadEliminationGrp,
+        GepSplittingGrp,
+        GepLiftGrp,
+        SimplifyCFGGrp,
+    });
+
     cycle({
         DCE,
         ADCE,
         RemovePhi,
         FoldConstant,
-        // ExtractLoopBody,
-        // PartialEval,
-        // ConstexprFunctionEvaluationGrp,
+        ReduceConstraints,
+        ConstexprFunctionEvaluationGrp,
         SCCP,
+        SimplifyCFGPro,
         MergeBlock,
         GCMGVN,
         LoadEliminationGrp,
+        GepSplittingGrp,
+        // GepFuseGrp,
+        LoopElimination,
     });
     // clang-format on
 }

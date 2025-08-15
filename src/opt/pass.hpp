@@ -28,6 +28,7 @@ COMMON_PASS(Mem2Reg);
 COMMON_PASS(RemovePhi);
 COMMON_PASS(DeadCodeElimination);
 COMMON_PASS(AggressiveDeadCodeElimination);
+COMMON_PASS(RedundantLoopElimination);
 COMMON_PASS(FunctionInlining);
 COMMON_PASS(GepSplitting);  // This optimization is deprecated, as it interferes with the ConstArrayFold optimization
 COMMON_PASS(ConstArrayFold);
@@ -59,6 +60,10 @@ COMMON_PASS(PtrAllocaReduction);
 COMMON_PASS(RedundantRetEliminate);
 COMMON_PASS(FunctionAnalyzation);
 COMMON_PASS(BlockMerge);
+COMMON_PASS(SimplifyCFG);
+COMMON_PASS(DeadLoopEliminate);
+COMMON_PASS(SROA);
+COMMON_PASS(GepLift);
 COMMON_PASS(PointerBaseAnalyzation);
 COMMON_PASS(PhiElimination);
 COMMON_PASS(CommonSubexpressionElimination);
@@ -66,9 +71,11 @@ COMMON_PASS(IntegerRangeAnalyzation);
 COMMON_PASS(ConstraintReduction);
 COMMON_PASS(ConstexprFunctionEvaluation);
 COMMON_PASS(RemoveUnusedFunctions);
+COMMON_PASS(Reassociate);
+COMMON_PASS(ArithReduce);
 COMMON_PASS(LoopBodyExtract);
 COMMON_PASS(PartialEvaluate);
-
+COMMON_PASS(GepFuse);
 }  // namespace opt::pass
 
 #endif  // GEECEECEE_OPT_PASS_HPP

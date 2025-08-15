@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <unordered_map>
+#include <unordered_set>
 #include <variant>
 #include <vector>
 
@@ -41,6 +42,20 @@ public:
         ir::Module &module,
         const std::shared_ptr<ir::Function> &func,
         const std::vector<std::shared_ptr<ir::Constant>> &args,
+        IOContext *io = nullptr) const;
+
+    struct StoreEffect {
+        std::shared_ptr<ir::Instruction> base_alloca;  // tracked cloned alloca in stub
+        int index;                                     // linear index (elements)
+        std::shared_ptr<ir::Constant> value;           // stored constant value
+    };
+
+    std::variant<std::shared_ptr<ir::Constant>, FailReason> execute_with_effects(
+        ir::Module &module,
+        const std::shared_ptr<ir::Function> &func,
+        const std::vector<std::shared_ptr<ir::Constant>> &args,
+        const std::unordered_set<std::shared_ptr<ir::Instruction>> &tracked_allocas,
+        std::vector<StoreEffect> *out_effects,
         IOContext *io = nullptr) const;
 
 private:

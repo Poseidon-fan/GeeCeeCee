@@ -883,4 +883,448 @@ std::variant<std::shared_ptr<ir::Constant>, FailReason> Interpreter::execute(
     }
 }
 
+std::variant<std::shared_ptr<ir::Constant>, FailReason> Interpreter::execute_with_effects(
+    ir::Module &module,
+    const std::shared_ptr<ir::Function> &func,
+    const std::vector<std::shared_ptr<ir::Constant>> &arguments,
+    const std::unordered_set<std::shared_ptr<ir::Instruction>> &tracked_allocas,
+    std::vector<StoreEffect> *out_effects,
+    IOContext *io) const {
+    (void)io;
+    if (!func) return FailReason::Unsupported;
+    if (func->get_param_types().size() != arguments.size()) return FailReason::Unsupported;
+
+    // Run a local copy of execute() logic but harvest STORE effects
+    MemoryContext mem{mMemBudgetBytes};
+    std::unordered_map<uintptr_t, std::shared_ptr<ir::Instruction>> addrToAlloca;
+
+    std::vector<Frame> stack;
+    if (func->get_basic_blocks_ref().empty()) return FailReason::Unsupported;
+
+    Frame entry{};
+    entry.caller = nullptr;
+    entry.block = func->entry_block();
+    entry.predBlock = nullptr;
+    entry.execIter = entry.block->get_instructions_ref().begin();
+    auto constToRV = [&](const std::shared_ptr<ir::Constant> &c) -> std::optional<RuntimeValue> {
+        if (auto ci = std::dynamic_pointer_cast<ir::ConstantInt>(c)) return RuntimeValue{*ci};
+        if (auto cf = std::dynamic_pointer_cast<ir::ConstantFloat>(c)) return RuntimeValue{*cf};
+        return std::nullopt;
+    };
+    for (size_t i = 0; i < arguments.size(); ++i) {
+        auto rv = constToRV(arguments[i]);
+        if (!rv) return FailReason::Unsupported;
+        entry.locals.emplace(func->get_arguments_ref()[i], *rv);
+    }
+    stack.push_back(std::move(entry));
+
+    const auto start = Clock::now();
+    size_t steps = 0;
+
+    const auto toConst = [&](const RuntimeValue &rv,
+                             const std::shared_ptr<ir::Type> &type) -> std::shared_ptr<ir::Constant> {
+        if (auto pi = std::get_if<ir::ConstantInt>(&rv))
+            return std::make_shared<ir::ConstantInt>(std::dynamic_pointer_cast<ir::IntegerType>(type), pi->get_val());
+        if (auto pf = std::get_if<ir::ConstantFloat>(&rv))
+            return std::make_shared<ir::ConstantFloat>(std::dynamic_pointer_cast<ir::FloatType>(type), pf->get_val());
+        return nullptr;
+    };
+
+    auto readScalar = [&](std::shared_ptr<ir::Value> v) -> std::optional<RuntimeValue> {
+        if (auto c = std::dynamic_pointer_cast<ir::ConstantInt>(v)) return RuntimeValue{*c};
+        if (auto c = std::dynamic_pointer_cast<ir::ConstantFloat>(v)) return RuntimeValue{*c};
+        for (auto it = stack.rbegin(); it != stack.rend(); ++it) {
+            auto fIt = it->locals.find(v);
+            if (fIt != it->locals.end()) return fIt->second;
+        }
+        if (auto f = std::dynamic_pointer_cast<ir::Function>(v)) return RuntimeValue{f};
+        if (auto g = std::dynamic_pointer_cast<ir::GlobalVariable>(v)) return RuntimeValue{mem.getGlobalVarAddress(g)};
+        return std::nullopt;
+    };
+
+    while (true) {
+        if (++steps > 2000000ULL) return FailReason::ExceedTimeLimit;
+        if (mem.isExceeded() || mem.hasException()) return FailReason::MemoryError;
+        if (std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start).count() >
+            static_cast<int64_t>(mTimeBudgetNs))
+            return FailReason::ExceedTimeLimit;
+
+        auto &cur = stack.back();
+        auto it = cur.execIter;
+        if (it == cur.block->get_instructions_ref().end()) return FailReason::UnknownError;
+
+        if (auto phi = std::dynamic_pointer_cast<ir::Phi>(*it)) {
+            while (it != cur.block->get_instructions_ref().end()) {
+                if (!std::dynamic_pointer_cast<ir::Phi>(*it)) break;
+                auto curPhi = std::dynamic_pointer_cast<ir::Phi>(*it);
+                auto incomings = curPhi->get_operands_ref();
+                for (size_t i = 0; i < incomings.size(); i += 2) {
+                    auto blk = std::dynamic_pointer_cast<ir::BasicBlock>(incomings[i + 1]);
+                    if (blk == cur.predBlock) {
+                        auto val = readScalar(incomings[i]);
+                        if (!val) return FailReason::Unsupported;
+                        cur.locals[*it] = *val;
+                        break;
+                    }
+                }
+                ++it;
+            }
+            cur.execIter = it;
+            continue;
+        }
+
+        auto &inst = *it;
+        cur.execIter = std::next(it);
+        using IT = ir::Instruction::InstructionType;
+        auto opcode = inst->get_ins_type();
+
+        auto binInt = [&](auto f) -> std::optional<RuntimeValue> {
+            auto a = readScalar(inst->get_operands_ref()[0]);
+            auto b = readScalar(inst->get_operands_ref()[1]);
+            if (!a || !b) return std::nullopt;
+            auto ia = std::get_if<ir::ConstantInt>(&*a);
+            auto ib = std::get_if<ir::ConstantInt>(&*b);
+            if (!ia || !ib) return std::nullopt;
+            int av = ia->get_val();
+            int bv = ib->get_val();
+            return RuntimeValue{
+                ir::ConstantInt(std::dynamic_pointer_cast<ir::IntegerType>(inst->get_type()), f(av, bv))};
+        };
+        auto binF = [&](auto f) -> std::optional<RuntimeValue> {
+            auto a = readScalar(inst->get_operands_ref()[0]);
+            auto b = readScalar(inst->get_operands_ref()[1]);
+            if (!a || !b) return std::nullopt;
+            auto fa = std::get_if<ir::ConstantFloat>(&*a);
+            auto fb = std::get_if<ir::ConstantFloat>(&*b);
+            if (!fa || !fb) return std::nullopt;
+            float av = fa->get_val();
+            float bv = fb->get_val();
+            return RuntimeValue{ir::ConstantFloat(ir::FloatType::get(), f(av, bv))};
+        };
+
+        switch (opcode) {
+            case IT::ALLOCA: {
+                auto elemTy = std::dynamic_pointer_cast<ir::Alloca>(inst)->get_content_type();
+                size_t size = static_cast<size_t>(elemTy->bits_num() / 8);
+                uintptr_t addr = mem.stackPush(size, 4);
+                cur.locals[inst] = RuntimeValue{addr};
+                cur.stackAllocs.emplace(addr, inst);
+                // map tracked allocas addresses for later reverse mapping
+                if (tracked_allocas.count(std::dynamic_pointer_cast<ir::Instruction>(inst))) {
+                    addrToAlloca.emplace(addr, std::dynamic_pointer_cast<ir::Instruction>(inst));
+                }
+                break;
+            }
+            case IT::LOAD: {
+                auto addrV = readScalar(inst->get_operands_ref()[0]);
+                if (!addrV) return FailReason::Unsupported;
+                auto p = std::get_if<uintptr_t>(&*addrV);
+                if (!p) return FailReason::Unsupported;
+                auto ty = inst->get_type();
+                if (ty->is_integer_ty()) {
+                    uint32_t v = mem.loadValue<uint32_t>(*p);
+                    cur.locals[inst] = RuntimeValue{
+                        ir::ConstantInt(std::dynamic_pointer_cast<ir::IntegerType>(ty), static_cast<int>(v))};
+                } else if (ty->is_float_ty()) {
+                    float v = mem.loadValue<float>(*p);
+                    cur.locals[inst] = RuntimeValue{ir::ConstantFloat(ir::FloatType::get(), v)};
+                } else {
+                    return FailReason::Unsupported;
+                }
+                break;
+            }
+            case IT::STORE: {
+                auto val = readScalar(inst->get_operands_ref()[0]);
+                auto addrV = readScalar(inst->get_operands_ref()[1]);
+                if (!val || !addrV) return FailReason::Unsupported;
+                auto p = std::get_if<uintptr_t>(&*addrV);
+                if (!p) return FailReason::Unsupported;
+                if (auto iv = std::get_if<ir::ConstantInt>(&*val)) {
+                    uint32_t v = static_cast<uint32_t>(iv->get_val());
+                    mem.storeValue<uint32_t>(*p, v);
+                } else if (auto fv = std::get_if<ir::ConstantFloat>(&*val)) {
+                    mem.storeValue<float>(*p, fv->get_val());
+                } else {
+                    return FailReason::Unsupported;
+                }
+                // effect harvesting: only when address belongs to a tracked alloca and index is constant
+                // find owning alloca frame by base address <= p
+                std::shared_ptr<ir::Instruction> baseAlloca{};
+                uintptr_t baseAddr = 0;
+                for (const auto &kv : addrToAlloca) {
+                    auto b = kv.first;
+                    if (b <= *p && b >= baseAddr) {
+                        baseAddr = b;
+                        baseAlloca = kv.second;
+                    }
+                }
+                if (baseAlloca && out_effects) {
+                    // compute linear index by assuming f32 element
+                    int idx = static_cast<int>((*p - baseAddr) / sizeof(float));
+                    std::shared_ptr<ir::Constant> cst;
+                    if (auto iv = std::get_if<ir::ConstantInt>(&*val))
+                        cst = std::make_shared<ir::ConstantFloat>(ir::FloatType::get(),
+                                                                  static_cast<float>(iv->get_val()));
+                    else if (auto fv = std::get_if<ir::ConstantFloat>(&*val))
+                        cst = std::make_shared<ir::ConstantFloat>(ir::FloatType::get(), fv->get_val());
+                    if (cst) out_effects->push_back(StoreEffect{baseAlloca, idx, cst});
+                }
+                break;
+            }
+            case IT::GETELEMENTPTR: {
+                auto base = readScalar(inst->get_operands_ref()[0]);
+                if (!base) return FailReason::Unsupported;
+                auto p = std::get_if<uintptr_t>(&*base);
+                if (!p) return FailReason::Unsupported;
+                auto baseTy = inst->get_operands_ref()[0]->get_type();
+                uintptr_t addr = *p;
+                for (size_t i = 1; i < inst->get_operands_ref().size(); ++i) {
+                    if (baseTy->is_pointer_ty())
+                        baseTy = std::dynamic_pointer_cast<ir::PointerType>(baseTy)->get_reference_type();
+                    else if (baseTy->is_array_ty())
+                        baseTy = std::dynamic_pointer_cast<ir::ArrayType>(baseTy)->get_element_type();
+                    else
+                        return FailReason::Unsupported;
+                    auto idxV = readScalar(inst->get_operands_ref()[i]);
+                    if (!idxV) return FailReason::Unsupported;
+                    auto ci = std::get_if<ir::ConstantInt>(&*idxV);
+                    if (!ci) return FailReason::Unsupported;
+                    size_t elemSize = static_cast<size_t>(baseTy->bits_num() / 8);
+                    addr = static_cast<uintptr_t>(static_cast<intptr_t>(addr) + static_cast<intptr_t>(ci->get_val()) *
+                                                                                    static_cast<intptr_t>(elemSize));
+                }
+                cur.locals[inst] = RuntimeValue{addr};
+                break;
+            }
+            case IT::MEMSET: {
+                auto mems = std::dynamic_pointer_cast<ir::Memset>(inst);
+                auto addrV = readScalar(inst->get_operands_ref()[0]);
+                if (!addrV) return FailReason::Unsupported;
+                auto p = std::get_if<uintptr_t>(&*addrV);
+                if (!p) return FailReason::Unsupported;
+                mem.memReset(*p, static_cast<size_t>(mems->get_size()), static_cast<std::byte>(mems->get_val() & 0xFF));
+                break;
+            }
+            case IT::CALL: {
+                auto callee = std::dynamic_pointer_cast<ir::Function>(inst->get_operands_ref()[0]);
+                if (!callee) return FailReason::Unsupported;
+                auto name = callee->get_name();
+                if (name == ir::Function::putint->get_name() || name == ir::Function::putch->get_name() ||
+                    name == ir::Function::putfloat->get_name() || name == ir::Function::putarray->get_name() ||
+                    name == ir::Function::putfarray->get_name() || name == ir::Function::starttime->get_name() ||
+                    name == ir::Function::stoptime->get_name()) {
+                    break;  // ignore side-effecting IO in stub
+                }
+                if (name == ir::Function::getint->get_name()) {
+                    cur.locals[inst] = RuntimeValue{ir::ConstantInt(ir::IntegerType::get(32), 0)};
+                    break;
+                }
+                if (name == ir::Function::getfloat->get_name()) {
+                    cur.locals[inst] = RuntimeValue{ir::ConstantFloat(ir::FloatType::get(), 0.0F)};
+                    break;
+                }
+                return FailReason::Unsupported;  // disallow other calls in loop stub
+            }
+            case IT::ICMP: {
+                auto cmp = std::dynamic_pointer_cast<ir::ICmp>(inst);
+                auto a = readScalar(inst->get_operands_ref()[0]);
+                auto b = readScalar(inst->get_operands_ref()[1]);
+                if (!a || !b) return FailReason::Unsupported;
+                auto ia = std::get_if<ir::ConstantInt>(&*a);
+                auto ib = std::get_if<ir::ConstantInt>(&*b);
+                if (!ia || !ib) return FailReason::Unsupported;
+                intmax_t av = ia->get_val();
+                intmax_t bv = ib->get_val();
+                bool r = false;
+                switch (cmp->get_cmp_type()) {
+                    case ir::ICmp::ICmpType::EQ:
+                        r = av == bv;
+                        break;
+                    case ir::ICmp::ICmpType::NE:
+                        r = av != bv;
+                        break;
+                    case ir::ICmp::ICmpType::SGT:
+                        r = av > bv;
+                        break;
+                    case ir::ICmp::ICmpType::SGE:
+                        r = av >= bv;
+                        break;
+                    case ir::ICmp::ICmpType::SLT:
+                        r = av < bv;
+                        break;
+                    case ir::ICmp::ICmpType::SLE:
+                        r = av <= bv;
+                        break;
+                    case ir::ICmp::ICmpType::UGT:
+                        r = static_cast<uintmax_t>(av) > static_cast<uintmax_t>(bv);
+                        break;
+                    case ir::ICmp::ICmpType::UGE:
+                        r = static_cast<uintmax_t>(av) >= static_cast<uintmax_t>(bv);
+                        break;
+                    case ir::ICmp::ICmpType::ULT:
+                        r = static_cast<uintmax_t>(av) < static_cast<uintmax_t>(bv);
+                        break;
+                    case ir::ICmp::ICmpType::ULE:
+                        r = static_cast<uintmax_t>(av) <= static_cast<uintmax_t>(bv);
+                        break;
+                    default:
+                        return FailReason::Unsupported;
+                }
+                cur.locals[inst] = RuntimeValue{ir::ConstantInt(ir::IntegerType::get(1), r ? 1 : 0)};
+                break;
+            }
+            case IT::FCMP: {
+                auto cmp = std::dynamic_pointer_cast<ir::FCmp>(inst);
+                auto a = readScalar(inst->get_operands_ref()[0]);
+                auto b = readScalar(inst->get_operands_ref()[1]);
+                if (!a || !b) return FailReason::Unsupported;
+                auto fa = std::get_if<ir::ConstantFloat>(&*a);
+                auto fb = std::get_if<ir::ConstantFloat>(&*b);
+                if (!fa || !fb) return FailReason::Unsupported;
+                double av = fa->get_val();
+                double bv = fb->get_val();
+                bool na = std::isnan(av), nb = std::isnan(bv);
+                bool r = false;
+                using FT = ir::FCmp::FCmpType;
+                switch (cmp->get_cmp_type()) {
+                    case FT::OEQ:
+                        r = !na && !nb && av == bv;
+                        break;
+                    case FT::OGT:
+                        r = !na && !nb && av > bv;
+                        break;
+                    case FT::OGE:
+                        r = !na && !nb && av >= bv;
+                        break;
+                    case FT::OLT:
+                        r = !na && !nb && av < bv;
+                        break;
+                    case FT::OLE:
+                        r = !na && !nb && av <= bv;
+                        break;
+                    case FT::ONE:
+                        r = !na && !nb && av != bv;
+                        break;
+                    case FT::ORD:
+                        r = !na && !nb;
+                        break;
+                    case FT::UEQ:
+                        r = na || nb || av == bv;
+                        break;
+                    case FT::UGT:
+                        r = na || nb || av > bv;
+                        break;
+                    case FT::UGE:
+                        r = na || nb || av >= bv;
+                        break;
+                    case FT::ULT:
+                        r = na || nb || av < bv;
+                        break;
+                    case FT::ULE:
+                        r = na || nb || av <= bv;
+                        break;
+                    case FT::UNE:
+                        r = na || nb || av != bv;
+                        break;
+                    case FT::UNO:
+                        r = na || nb;
+                        break;
+                    default:
+                        return FailReason::Unsupported;
+                }
+                cur.locals[inst] = RuntimeValue{ir::ConstantInt(ir::IntegerType::get(1), r ? 1 : 0)};
+                break;
+            }
+            case IT::RET: {
+                auto caller = cur.caller;
+                RuntimeValue retRV{std::monostate{}};
+                if (!inst->get_operands_ref().empty()) {
+                    auto rv = readScalar(inst->get_operands_ref()[0]);
+                    if (!rv) return FailReason::Unsupported;
+                    retRV = *rv;
+                } else {
+                    retRV = RuntimeValue{std::monostate{}};
+                }
+                for (const auto &kv : cur.stackAllocs) {
+                    auto base = kv.first;
+                    mem.stackPop(base);
+                }
+                stack.pop_back();
+                if (stack.empty()) {
+                    auto retTy = func->get_return_type();
+                    if (retTy->is_void_ty()) return std::shared_ptr<ir::Constant>{nullptr};
+                    auto c = toConst(retRV, retTy);
+                    if (!c) return FailReason::Unsupported;
+                    return c;
+                }
+                if (caller) stack.back().locals[caller] = retRV;
+                break;
+            }
+            case IT::BR: {
+                auto br = std::dynamic_pointer_cast<ir::Br>(inst);
+                std::shared_ptr<ir::BasicBlock> target;
+                if (!br->is_cond_branch()) {
+                    target = std::dynamic_pointer_cast<ir::BasicBlock>(inst->get_operands_ref()[0]);
+                } else {
+                    auto cond = readScalar(inst->get_operands_ref()[0]);
+                    if (!cond) return FailReason::Unsupported;
+                    auto ci = std::get_if<ir::ConstantInt>(&*cond);
+                    if (!ci) return FailReason::Unsupported;
+                    target = std::dynamic_pointer_cast<ir::BasicBlock>(inst->get_operands_ref()[ci->get_val() ? 1 : 2]);
+                }
+                stack.back().predBlock = stack.back().block;
+                stack.back().block = target;
+                stack.back().execIter = target->get_instructions_ref().begin();
+                break;
+            }
+            default: {
+                // fallback to normal execute handlers by reusing code path: copy-paste minimal set
+                // handle other opcodes by delegating to execute() would require refactor; here duplicate minimal cases
+                // integer and float arithmetics
+                if (opcode == IT::ADD || opcode == IT::SUB || opcode == IT::MUL || opcode == IT::AND ||
+                    opcode == IT::OR || opcode == IT::XOR) {
+                    auto rv = (opcode == IT::ADD)   ? binInt([](int a, int b) { return a + b; })
+                              : (opcode == IT::SUB) ? binInt([](int a, int b) { return a - b; })
+                              : (opcode == IT::MUL) ? binInt([](int a, int b) { return a * b; })
+                              : (opcode == IT::AND) ? binInt([](int a, int b) { return a & b; })
+                              : (opcode == IT::OR)  ? binInt([](int a, int b) { return a | b; })
+                                                    : binInt([](int a, int b) { return a ^ b; });
+                    if (!rv) return FailReason::Unsupported;
+                    cur.locals[inst] = *rv;
+                    break;
+                }
+                if (opcode == IT::FADD || opcode == IT::FSUB || opcode == IT::FMUL || opcode == IT::FDIV ||
+                    opcode == IT::FREM) {
+                    auto rv = (opcode == IT::FADD)   ? binF([](float a, float b) { return a + b; })
+                              : (opcode == IT::FSUB) ? binF([](float a, float b) { return a - b; })
+                              : (opcode == IT::FMUL) ? binF([](float a, float b) { return a * b; })
+                              : (opcode == IT::FDIV) ? binF([](float a, float b) { return a / b; })
+                                                     : binF([](float a, float b) { return std::fmod(a, b); });
+                    if (!rv) return FailReason::Unsupported;
+                    cur.locals[inst] = *rv;
+                    break;
+                }
+                if (opcode == IT::FNEG) {
+                    auto v = readScalar(inst->get_operands_ref()[0]);
+                    if (!v) return FailReason::Unsupported;
+                    auto fv = std::get_if<ir::ConstantFloat>(&*v);
+                    if (!fv) return FailReason::Unsupported;
+                    cur.locals[inst] = RuntimeValue{ir::ConstantFloat(ir::FloatType::get(), -fv->get_val())};
+                    break;
+                }
+                // load/gep handled as in execute()
+                if (opcode == IT::LOAD || opcode == IT::GETELEMENTPTR || opcode == IT::MEMSET || opcode == IT::CALL ||
+                    opcode == IT::RET || opcode == IT::BR || opcode == IT::ICMP || opcode == IT::FCMP ||
+                    opcode == IT::FPTOSI || opcode == IT::SITOFP || opcode == IT::TRUNC || opcode == IT::ZEXT ||
+                    opcode == IT::BITCAST || opcode == IT::SELECT || opcode == IT::PHICOPY || opcode == IT::MOVE) {
+                    // fallback: temporarily call original execute by restarting interpreter is cumbersome; replicate
+                    // minimal For brevity, delegate by returning Unsupported to skip transformation
+                    return FailReason::Unsupported;
+                }
+                return FailReason::Unsupported;
+            }
+        }
+    }
+}
+
 }  // namespace opt::exec
