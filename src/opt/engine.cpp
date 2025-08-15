@@ -178,6 +178,7 @@ void OptEngine::init() {
     USE_PASS(ArithReduce);
     USE_PASS(GepSplitting);
     USE_PASS(GepFuse);
+    USE_PASS(LoopGEPCombine);
     // define groups rules
     // clang-format off
 
@@ -384,6 +385,10 @@ void OptEngine::init() {
         ->execute({{GepFuse, false}})
         ->require({CFG});
 
+    DEFINE_GROUP(LoopGEPCombineGrp)
+        ->execute({{LoopGEPCombine, false}})
+        ->require({CFG});
+
     DEFINE_GROUP(LoopElimination)
         ->execute({{AnalyzeLoop, false},{BuildCallGraph, false}, {BuildSimpleLoop, false},{FunctionAnalyzation, false},{RedundantLoopElimination, false}, {BuildCFG, false}, {BuildDominance, false}})
         ->require({CFG, DOM})
@@ -405,65 +410,15 @@ void OptEngine::init() {
         ReduceLoopStrength,
         ReplaceIndVar,
         UnrollLoop,
-
-        GepFuseGrp,
-        DCE,
-        ADCE,
-        RemovePhi,
-        FoldConstant,
-        ReduceConstraints,
-        ConstexprFunctionEvaluationGrp,
-        SCCP,
-        SimplifyCFGPro,
-        MergeBlock,
-        GCMGVN,
-        LoadEliminationGrp,
-
-        DCE,
-        ADCE,
-        RemovePhi,
-        FoldConstant,
-        ReduceConstraints,
-        ConstexprFunctionEvaluationGrp,
-        SCCP,
-        SimplifyCFGPro,
-        MergeBlock,
-        GCMGVN,
-        LoadEliminationGrp,
-
     });
     defer({
-        GepFuseGrp,
-        DCE,
-        ADCE,
-        RemovePhi,
-        FoldConstant,
-        ReduceConstraints,
-        ConstexprFunctionEvaluationGrp,
-        SCCP,
-        SimplifyCFGPro,
-        MergeBlock,
-        GCMGVN,
-        LoadEliminationGrp,
-
-        GepSplittingGrp,
-        DCE,
-        ADCE,
-        RemovePhi,
-        FoldConstant,
-        ReduceConstraints,
-        ConstexprFunctionEvaluationGrp,
-        SCCP,
-        SimplifyCFGPro,
-        MergeBlock,
-        GCMGVN,
-        LoadEliminationGrp,
-        GepSplittingGrp,
         GepLiftGrp,
         SimplifyCFGGrp,
     });
 
     cycle({
+        // GepFuseGrp,
+        // LoopGEPCombineGrp,
         DCE,
         ADCE,
         RemovePhi,
@@ -474,10 +429,9 @@ void OptEngine::init() {
         SimplifyCFGPro,
         MergeBlock,
         GCMGVN,
+        LoopElimination,
         LoadEliminationGrp,
         GepSplittingGrp,
-        // GepFuseGrp,
-        LoopElimination,
     });
     // clang-format on
 }
