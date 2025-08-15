@@ -382,8 +382,12 @@ void OptEngine::init() {
         ->require({CFG});
 
     DEFINE_GROUP(GepSplittingGrp)
-        ->execute({{GepSplitting, false}, {GepFuse, false}})
+        ->execute({{GepSplitting, false}})
         ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC, SIDE_EFFECT, CALL_GRAPH});
+
+    DEFINE_GROUP(GepFuseGrp)
+        ->execute({{GepFuse, false}})
+        ->require({CFG});
 
     pre_lauch({
         LocalizeGlobalScalar,
@@ -405,7 +409,7 @@ void OptEngine::init() {
     defer({
         GepLiftGrp,
         SimplifyCFGGrp,
-        // GepSplittingGrp,
+        GepFuseGrp,
     });
     cycle({
         DCE,
