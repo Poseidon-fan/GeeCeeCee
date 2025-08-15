@@ -139,9 +139,12 @@ static bool merge_blocks(std::shared_ptr<ir::Function> func) {
                 auto insts = succ->get_instructions();
                 for (const auto &inst : insts) {
                     if (auto phi = std::dynamic_pointer_cast<ir::Phi>(inst)) {
-                        auto val = opt::util::get_phi_value(phi, last);
-                        opt::util::remove_phi_block(phi, last);
-                        opt::util::add_incoming(phi, first, val);
+                        // 安全获取PHI值，避免空指针
+                        auto val = opt::util::get_phi_value_safe(phi, last);
+                        if (val) {  // 只有当PHI确实有来自last的边时才处理
+                            opt::util::remove_phi_block(phi, last);
+                            opt::util::add_incoming(phi, first, val);
+                        }
                     } else {
                         break;
                     }
@@ -209,9 +212,11 @@ static bool merge_phi_for_single_pred(std::shared_ptr<ir::Function> func) {
         auto pred = block->opt_info.predecessors[0].lock();
         if (!pred) continue;
         for (const auto &phi : phis) {
-            auto val = opt::util::get_phi_value(phi, pred);
-            opt::util::substitute(phi, val);
-            modified = true;
+            auto val = opt::util::get_phi_value_safe(phi, pred);
+            if (val) {  // 安全检查：确保PHI有来自pred的边
+                opt::util::substitute(phi, val);
+                modified = true;
+            }
         }
     }
     return modified;

@@ -61,6 +61,8 @@ COMMON_PASS(FunctionAnalyzation);
 COMMON_PASS(BlockMerge);
 COMMON_PASS(SimplifyCFG);
 COMMON_PASS(DeadLoopEliminate);
+COMMON_PASS(SROA);
+COMMON_PASS(GepLift);
 COMMON_PASS(PointerBaseAnalyzation);
 COMMON_PASS(PhiElimination);
 COMMON_PASS(CommonSubexpressionElimination);

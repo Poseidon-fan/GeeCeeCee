@@ -157,6 +157,8 @@ void OptEngine::init() {
     USE_PASS(BlockMerge);
     USE_PASS(SimplifyCFG);
     USE_PASS(DeadLoopEliminate);
+    USE_PASS(SROA);
+    USE_PASS(GepLift);
     USE_PASS(LengauerTarjanDominanceAnalyzation);
     USE_PASS(PhiElimination);
     USE_PASS(FunctionAnalyzation);
@@ -184,7 +186,7 @@ void OptEngine::init() {
         ->attach(DOM);
 
     DEFINE_GROUP(BuildSSA)
-        ->execute({{Mem2Reg, false}, {PtrAllocaReduction, false}})
+        ->execute({ {Mem2Reg, false}, {PtrAllocaReduction, false}})
         ->require({CFG, DOM})
         ->attach(SSA);
 
@@ -367,6 +369,10 @@ void OptEngine::init() {
         ->require({LOOP, SIDE_EFFECT})
         ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV});
 
+    DEFINE_GROUP(GepLiftGrp)
+        ->execute({{GepLift, false}})
+        ->require({CFG});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -383,7 +389,7 @@ void OptEngine::init() {
         ReplaceIndVar,
         UnrollLoop,
     });
-    defer({SimplifyCFGGrp});
+    defer({GepLiftGrp,SimplifyCFGGrp});
     cycle({
         DCE,
         ADCE,
