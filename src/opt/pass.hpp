@@ -71,6 +71,7 @@ COMMON_PASS(ConstraintReduction);
 COMMON_PASS(ConstexprFunctionEvaluation);
 COMMON_PASS(RemoveUnusedFunctions);
 COMMON_PASS(Reassociate);
+COMMON_PASS(ArithReduce);
 COMMON_PASS(LoopBodyExtract);
 COMMON_PASS(PartialEvaluate);
 

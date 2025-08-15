@@ -65,7 +65,7 @@ inline int run(const Config &config) {
 
     opt::pass::RemovePhi().run(module);
     opt::pass::ControlFlowGraphAnalyzation().run(module);
-    opt::pass::DominanceAnalyzation().run(module);
+    opt::pass::LengauerTarjanDominanceAnalyzation().run(module);
     opt::pass::LoopAnalyzation().run(module);
 
     if (config.llvm_ir) {

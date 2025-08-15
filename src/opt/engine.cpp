@@ -174,6 +174,7 @@ void OptEngine::init() {
     USE_PASS(LoopBodyExtract);
     USE_PASS(PartialEvaluate);
     USE_PASS(Reassociate);
+    USE_PASS(ArithReduce);
     // define groups rules
     // clang-format off
 
@@ -283,7 +284,7 @@ void OptEngine::init() {
         ->disable({LOOP, SIMPLE_LOOP, DOM, LCSSA, SCEV, IND_VAR, FUNC});
 
     DEFINE_GROUP(FoldConstant)
-        ->execute({{ConstFold, false}, {ConstArrayFold, false}, });
+        ->execute({{ConstFold, false}, {ConstArrayFold, false}, {ArithReduce, false}});
 
     DEFINE_GROUP(InlineFunc)
         ->execute({{FunctionInlining, false}})
@@ -388,7 +389,7 @@ void OptEngine::init() {
         ConstexprFunctionEvaluationGrp,
         InlineFunc,
         // CSE,
-        // SimplifyCFGPro,
+        // 加在这有问题：SimplifyCFGPro,
         ReassociateGrp,
         MoveLoopInvariant,
         ReduceLoopStrength,
