@@ -173,6 +173,7 @@ void OptEngine::init() {
     USE_PASS(RemoveUnusedFunctions);
     USE_PASS(LoopBodyExtract);
     USE_PASS(PartialEvaluate);
+    USE_PASS(Reassociate);
     // define groups rules
     // clang-format off
 
@@ -282,7 +283,7 @@ void OptEngine::init() {
         ->disable({LOOP, SIMPLE_LOOP, DOM, LCSSA, SCEV, IND_VAR, FUNC});
 
     DEFINE_GROUP(FoldConstant)
-        ->execute({{ConstFold, false}, {ConstArrayFold, false}});
+        ->execute({{ConstFold, false}, {ConstArrayFold, false}, });
 
     DEFINE_GROUP(InlineFunc)
         ->execute({{FunctionInlining, false}})
@@ -373,6 +374,10 @@ void OptEngine::init() {
         ->execute({{GepLift, false}})
         ->require({CFG});
 
+    DEFINE_GROUP(ReassociateGrp)
+        ->execute({{Reassociate, false}})
+        ->require({CFG});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -384,6 +389,7 @@ void OptEngine::init() {
         InlineFunc,
         // CSE,
         // SimplifyCFGPro,
+        ReassociateGrp,
         MoveLoopInvariant,
         ReduceLoopStrength,
         ReplaceIndVar,
