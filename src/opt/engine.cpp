@@ -418,7 +418,7 @@ void OptEngine::init() {
 
     cycle({
         // GepFuseGrp,
-        // LoopGEPCombineGrp,
+        LoopGEPCombineGrp,
         DCE,
         ADCE,
         RemovePhi,

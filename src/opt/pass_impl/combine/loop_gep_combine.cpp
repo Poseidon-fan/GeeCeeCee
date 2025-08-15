@@ -75,7 +75,7 @@ static bool run_on_block(const std::shared_ptr<ir::BasicBlock> &block) {
         keys_list.push_back(pair.first);
     }
 
-    std::vector<std::shared_ptr<ir::Getelementptr>> to_delete;
+    std::unordered_map<std::shared_ptr<ir::Getelementptr>, std::shared_ptr<ir::Getelementptr>> substitute_map;
 
     // Process in reverse order (like Java's for loop from size-1 to 0)
     for (int i = static_cast<int>(keys_list.size()) - 1; i >= 0; --i) {
@@ -90,15 +90,14 @@ static bool run_on_block(const std::shared_ptr<ir::BasicBlock> &block) {
         // Set parent block and insert before current gep (like gep_lift.cpp pattern)
         new_gep->set_parent_block(block);
         block->add_instruction(gep->node, new_gep);
+        // util::substitute(gep, new_gep);
 
-        opt::util::replace_all_uses_with(gep, new_gep);
-        to_delete.push_back(gep);
+        substitute_map[gep] = new_gep;
         modified = true;
     }
 
-    // Phase 3: Delete old GEPs
-    for (const auto &gep : to_delete) {
-        opt::util::remove_instruction(gep);
+    for (auto &[gep, new_gep] : substitute_map) {
+        util::substitute(gep, new_gep);
     }
 
     return modified;
@@ -107,7 +106,6 @@ static bool run_on_block(const std::shared_ptr<ir::BasicBlock> &block) {
 bool LoopGEPCombine::run(ir::Module *module) {
     bool modified = false;
     for (auto &func : module->get_functions_ref()) {
-        if (ir::Function::is_lib(func)) continue;
         for (auto &block : func->get_basic_blocks_ref()) {
             modified |= run_on_block(block);
         }
