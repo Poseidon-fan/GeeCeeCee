@@ -175,6 +175,7 @@ void OptEngine::init() {
     USE_PASS(PartialEvaluate);
     USE_PASS(Reassociate);
     USE_PASS(ArithReduce);
+    USE_PASS(GepSplitting);
     // define groups rules
     // clang-format off
 
@@ -379,6 +380,10 @@ void OptEngine::init() {
         ->execute({{Reassociate, false}})
         ->require({CFG});
 
+    DEFINE_GROUP(GepSplittingGrp)
+        ->execute({{GepSplitting, false}})
+        ->require({CFG});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -396,7 +401,7 @@ void OptEngine::init() {
         ReplaceIndVar,
         UnrollLoop,
     });
-    defer({GepLiftGrp,SimplifyCFGGrp});
+    defer({GepLiftGrp,SimplifyCFGGrp,});
     cycle({
         DCE,
         ADCE,
@@ -410,6 +415,7 @@ void OptEngine::init() {
         MergeBlock,
         GCMGVN,
         LoadEliminationGrp,
+        GepSplittingGrp,
     });
     // clang-format on
 }
