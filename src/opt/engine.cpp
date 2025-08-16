@@ -432,8 +432,6 @@ void OptEngine::init() {
         LoopElimination,
         LoadEliminationGrp,
         GepSplittingGrp,
-        ReassociateGrp,
-        MoveLoopInvariant,
         ReduceLoopStrength,
         ReplaceIndVar,
         UnrollLoop,
