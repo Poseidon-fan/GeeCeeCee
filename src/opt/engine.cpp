@@ -157,7 +157,6 @@ void OptEngine::init() {
     USE_PASS(BlockMerge);
     USE_PASS(SimplifyCFG);
     USE_PASS(DeadLoopEliminate);
-    USE_PASS(SROA);
     USE_PASS(GepLift);
     USE_PASS(LengauerTarjanDominanceAnalyzation);
     USE_PASS(PhiElimination);
@@ -179,6 +178,7 @@ void OptEngine::init() {
     USE_PASS(GepSplitting);
     USE_PASS(GepFuse);
     USE_PASS(LoopGEPCombine);
+    USE_PASS(ScalarReplacementOfAggregates);
     // define groups rules
     // clang-format off
 
@@ -394,6 +394,10 @@ void OptEngine::init() {
         ->require({CFG, DOM})
         ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, FUNC});
 
+    DEFINE_GROUP(SROA)
+        ->execute({{ScalarReplacementOfAggregates, false}})
+        ->follow({LocalizeGlobalScalar, BuildSSA});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -406,24 +410,28 @@ void OptEngine::init() {
         // CSE,
         // 加在这有问题：SimplifyCFGPro,
         ReassociateGrp,
+        ReduceConstraints,
         MoveLoopInvariant,
+        BuildDominance,
         ReduceLoopStrength,
         ReplaceIndVar,
         UnrollLoop,
+        SROA,
     });
     defer({
+        RemovePhi,
+        ADCE,
         GepLiftGrp,
         SimplifyCFGGrp,
     });
 
     cycle({
-        // GepFuseGrp,
+        GepFuseGrp,
         LoopGEPCombineGrp,
         DCE,
         ADCE,
         RemovePhi,
         FoldConstant,
-        ReduceConstraints,
         ConstexprFunctionEvaluationGrp,
         SCCP,
         SimplifyCFGPro,

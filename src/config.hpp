@@ -45,8 +45,9 @@ struct Config {
                 output_path = out;
             } else if (arg.substr(0, 1) != "-") {
                 input_path = arg;
+            } else if (arg == "-O1") {
+                opt_level = 1;
             } else {
-                // TODO parse opt_level
                 // throw std::runtime_error("Unknown option: " + arg);
             }
         }

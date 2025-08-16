@@ -1,5 +1,3 @@
-#include <cstddef>
-#include <iostream>
 #include <memory>
 #include <unordered_map>
 
@@ -12,11 +10,14 @@
 #include "util.hpp"
 
 namespace opt::pass {
-constexpr const int MAX_UNROLL_SIZE = 300;
+constexpr const int MAX_UNROLL_SIZE = 1000;
+constexpr const int MAX_TOTAL_SIZE = 15000;
 static bool modified = false;
 
 static void try_unroll(std::shared_ptr<ir::opt_support::LoopInfo> loop);
 static void try_unroll_countable(std::shared_ptr<ir::opt_support::LoopInfo> loop);
+
+static int total_cnt = 0;
 
 bool LoopUnrolling::run(ir::Module *module) {
     logger::INFO("Running LoopUnrolling...");
@@ -37,6 +38,7 @@ static void try_unroll(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
 }
 
 static void try_unroll_countable(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
+    if (total_cnt > MAX_TOTAL_SIZE) return;
     if (loop->trip_count.value() == 0) return;  // TODO(Xingkun): delete useless loop
     if (loop->exits.size() != 1) return;
     if (loop->ind_vars.size() != 1) return;
@@ -74,6 +76,8 @@ static void try_unroll_countable(std::shared_ptr<ir::opt_support::LoopInfo> loop
         }
         return res;
     }();
+
+    total_cnt += loop->size().value();
 
     for (int i = 0; i < loop->trip_count.value(); i++) {
         // clone loop blocks
