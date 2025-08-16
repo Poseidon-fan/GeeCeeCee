@@ -21,11 +21,18 @@ RVBasicBlock *RVFunction::new_block(const std::string &name) {
     return block;
 }
 
-void RVFunction::remove_block(RVBasicBlock *block) {
+std::list<RVBasicBlock *>::iterator RVFunction::remove_block(RVBasicBlock *block) {
     auto it = std::find(blocks.begin(), blocks.end(), block);
     if (it != blocks.end()) {
-        blocks.erase(it);
+        // 在删除块之前，先删除每条指令
+        auto &insts = block->get_insts();
+        while (!insts.empty()) {
+            auto *inst = insts.front();
+            inst->delete_self();
+        }
+        return blocks.erase(it);
     }
+    return blocks.end();
 }
 
 void RVFunction::remove_empty_blocks() {

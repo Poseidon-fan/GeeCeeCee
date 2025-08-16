@@ -1,7 +1,10 @@
 #pragma once
 
+#include <list>
 #include <set>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "backend/riscv/rv_basic_block.hpp"
 #include "backend/riscv/rv_function.hpp"
@@ -56,8 +59,10 @@ private:
     static bool li_mv_to_li(backend::riscv::RVBasicBlock *block);
     static bool sw_lw_to_sw_mv(backend::riscv::RVBasicBlock *block);
     static bool remove_redundant_sw(backend::riscv::RVBasicBlock *block);
-    static bool mv_to_next_inst_opt(backend::riscv::RVBasicBlock *block);
+    static bool mv_instruction_optimization(backend::riscv::RVBasicBlock *block);
     static bool li_zero_optimization(backend::riscv::RVBasicBlock *block);
+    static bool optimize_single_block_loop(backend::riscv::RVFunction *function,
+                                           std::list<backend::riscv::RVBasicBlock *>::iterator &it);
 };
 
 }  // namespace backend::opt

@@ -36,7 +36,7 @@ private:
     // 图构建和工作表初始化
     void add_edge(RVReg *u, RVReg *v);
     void build_graph(RVFunction *func);
-    void make_worklist(const RVFunction *func);
+    void make_worklist(RVFunction *func);
 
     // 主循环
     void main_loop();

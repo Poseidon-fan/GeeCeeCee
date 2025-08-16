@@ -316,10 +316,10 @@ void RVRegAllocator::build_graph(RVFunction *func) {
     // }
 }
 
-void RVRegAllocator::make_worklist(const RVFunction *func) {
+void RVRegAllocator::make_worklist(RVFunction *func) {
     // logger::INFO(func->get_name() + "::make_worklist");
     // 首先处理 move 指令，检查源和目标是否冲突
-    for (auto *const block : func->get_blocks()) {
+    for (auto *block : func->get_blocks()) {
         const auto &insts = block->get_insts();
         for (auto it = insts.rbegin(); it != insts.rend(); ++it) {
             const auto &inst = *it;

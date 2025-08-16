@@ -26,10 +26,10 @@ public:
     std::string to_string() const;
 
     RVBasicBlock *new_block(const std::string &name);
-    void remove_block(RVBasicBlock *block);
+    std::list<RVBasicBlock *>::iterator remove_block(RVBasicBlock *block);
     void remove_empty_blocks();  // 删除所有空块
-    const std::string &get_name() const { return name; }
-    const std::list<RVBasicBlock *> &get_blocks() const { return blocks; }
+    std::string &get_name() { return name; }
+    std::list<RVBasicBlock *> &get_blocks() { return blocks; }
 
     // 判断是否为外部函数（blocks为空）
     bool is_external() const { return blocks.empty(); }

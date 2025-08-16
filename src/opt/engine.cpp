@@ -178,7 +178,11 @@ void OptEngine::init() {
     USE_PASS(GepSplitting);
     USE_PASS(GepFuse);
     USE_PASS(LoopGEPCombine);
+<<<<<<< HEAD
     USE_PASS(ScalarReplacementOfAggregates);
+=======
+    USE_PASS(LocalArrayLift);
+>>>>>>> 5e7d331869cfe6becbda0735531c7279fe4e62d4
     // define groups rules
     // clang-format off
 
@@ -263,6 +267,10 @@ void OptEngine::init() {
 
     DEFINE_GROUP(LocalizeGlobalScalar)
         ->execute({{GlobalScalarLocalization, false}});
+
+    DEFINE_GROUP(LiftLocalArray)
+        ->execute({{FunctionAnalyzation, false},{LocalArrayLift, false}})
+        ->require({CFG, DOM});
 
     DEFINE_GROUP(MergeBlock)
         ->execute({{BuildCFG, false}, {BlockMerge, false}})
@@ -411,6 +419,7 @@ void OptEngine::init() {
         // 加在这有问题：SimplifyCFGPro,
         ReassociateGrp,
         ReduceConstraints,
+        LiftLocalArray,
         MoveLoopInvariant,
         BuildDominance,
         ReduceLoopStrength,
@@ -440,6 +449,10 @@ void OptEngine::init() {
         LoopElimination,
         LoadEliminationGrp,
         GepSplittingGrp,
+        ReduceLoopStrength,
+        ReplaceIndVar,
+        UnrollLoop,
+        // LiftLocalArray,
     });
     // clang-format on
 }
