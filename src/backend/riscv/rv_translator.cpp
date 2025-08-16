@@ -193,7 +193,7 @@ void RVTranslator::translate_basic_block(std::shared_ptr<ir::BasicBlock> ir_bb, 
 }
 
 void RVTranslator::translate_instruction(std::shared_ptr<ir::Instruction> ir_inst, RVBasicBlock::Ptr bb) {
-    logger::INFO(ir_inst->to_string());
+    // logger::INFO(ir_inst->to_string());
 
     // 设置当前基本块，以便在递归调用时能够正确访问
     current_basic_block = bb;
