@@ -178,11 +178,8 @@ void OptEngine::init() {
     USE_PASS(GepSplitting);
     USE_PASS(GepFuse);
     USE_PASS(LoopGEPCombine);
-<<<<<<< HEAD
     USE_PASS(ScalarReplacementOfAggregates);
-=======
     USE_PASS(LocalArrayLift);
->>>>>>> 5e7d331869cfe6becbda0735531c7279fe4e62d4
     // define groups rules
     // clang-format off
 
