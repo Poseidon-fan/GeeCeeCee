@@ -66,6 +66,7 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
                 is_finished &= remove_redundant_sw(block);
                 is_finished &= mv_instruction_optimization(block);
                 is_finished &= li_zero_optimization(block);
+                is_finished &= merge_consecutive_slliw(block);
             }
 
             auto &blocks = function->get_blocks();
@@ -1766,6 +1767,17 @@ bool CalculateOpt::optimize_single_block_loop(backend::riscv::RVFunction *functi
     first_inst->delete_graph_uses();
     second_inst->delete_graph_uses();
 
+    // 加载偏移量
+    int offset = increment_value << shift_amount;
+    auto *new_imm = backend::riscv::RVImmediate::create(offset);
+    backend::riscv::RVVirReg *imm_reg = nullptr;
+    backend::riscv::RVInstruction *li_imm = nullptr;
+    if (offset >= 2048 || offset < -2048) {
+        imm_reg = backend::riscv::RVVirReg::create(
+            function->get_next_vreg_index(), backend::riscv::RVVirReg::RegType::INT_TYPE, function);
+        li_imm = backend::riscv::RVLi::create(imm_reg, new_imm);
+    }
+
     // 创建新的基本块A和B
     std::string block_a_name = block->get_name() + "_opt_a";
     std::string block_b_name = block->get_name() + "_opt_b";
@@ -1886,6 +1898,9 @@ bool CalculateOpt::optimize_single_block_loop(backend::riscv::RVFunction *functi
                     if (func_block == target_block) {
                         inst->replace_target_label(new_label_b);
                     } else {
+                        if (li_imm) {
+                            inst->insert_inst_before_self(li_imm->clone());
+                        }
                         inst->replace_target_label(new_label_a);
                     }
                 }
@@ -1924,10 +1939,15 @@ bool CalculateOpt::optimize_single_block_loop(backend::riscv::RVFunction *functi
 
                 // 为每组slliw-add组合创建对应的addi指令
                 std::vector<backend::riscv::RVInstruction *> addi_instructions;
-                auto *new_imm = backend::riscv::RVImmediate::create(increment_value << shift_amount);
+
                 for (auto &group_reg : group_regs) {
-                    auto *new_addi = backend::riscv::RVAddi::create(group_reg, group_reg, new_imm);
-                    addi_instructions.push_back(new_addi);
+                    if (imm_reg) {
+                        auto *new_add = backend::riscv::RVAdd::create(group_reg, group_reg, imm_reg);
+                        addi_instructions.push_back(new_add);
+                    } else {
+                        auto *new_addi = backend::riscv::RVAddi::create(group_reg, group_reg, new_imm);
+                        addi_instructions.push_back(new_addi);
+                    }
                 }
 
                 for (auto *addi_inst : addi_instructions) {
@@ -1943,7 +1963,7 @@ bool CalculateOpt::optimize_single_block_loop(backend::riscv::RVFunction *functi
                         // 还要检查指令的get_uses是否有loop_var，有才说明是使用不是写入
                         const auto &uses = use_inst->get_uses();
                         if (std::find(uses.begin(), uses.end(), loop_var) != uses.end() &&
-                            use_inst->get_parent_block() != target_block) {
+                            use_inst->get_parent_block() != target_block && use_inst->get_parent_block() != block_a) {
                             can_delete = false;
                             break;
                         }
@@ -2093,6 +2113,81 @@ bool CalculateOpt::optimize_li_block_inlining(backend::riscv::RVFunction *functi
     }
 
     is_finished = false;
+    return is_finished;
+}
+
+bool CalculateOpt::merge_consecutive_slliw(backend::riscv::RVBasicBlock *block) {
+    bool is_finished = true;
+    // 遍历基本块中的所有指令，检查相邻的SLLIW指令对
+    auto &instructions = block->get_insts();
+
+    // 如果指令列表为空或只有一个指令，直接返回
+    if (instructions.size() < 2) {
+        return is_finished;
+    }
+
+    for (auto iter = instructions.begin(); iter != instructions.end();) {
+        // 检查是否有下一条指令
+        auto next_iter = std::next(iter);
+        if (next_iter == instructions.end()) {
+            break;
+        }
+
+        backend::riscv::RVInstruction *current_instr = *iter;
+        backend::riscv::RVInstruction *next_instr = *next_iter;
+        backend::riscv::RVInstruction *new_slliw = nullptr;
+
+        // 检查当前指令是否为SLLIW指令
+        if (current_instr->get_type() == backend::riscv::RVInstType::SLLIW) {
+            // 检查下一条指令是否为SLLIW指令
+            if (next_instr->get_type() == backend::riscv::RVInstType::SLLIW) {
+                const auto &current_operands = current_instr->get_operands();
+                const auto &next_operands = next_instr->get_operands();
+
+                // 获取当前SLLIW指令的操作数
+                auto *current_rd = dynamic_cast<backend::riscv::RVReg *>(current_operands[0]);
+                auto *current_rs1 = dynamic_cast<backend::riscv::RVReg *>(current_operands[1]);
+                auto *current_imm = dynamic_cast<backend::riscv::RVImmediate *>(current_operands[2]);
+
+                // 获取下一条SLLIW指令的操作数
+                auto *next_rd = dynamic_cast<backend::riscv::RVReg *>(next_operands[0]);
+                auto *next_rs1 = dynamic_cast<backend::riscv::RVReg *>(next_operands[1]);
+                auto *next_imm = dynamic_cast<backend::riscv::RVImmediate *>(next_operands[2]);
+
+                // 检查当前SLLIW的目标寄存器是否与下一条SLLIW的源寄存器相同
+                if (current_rd == next_rs1) {
+                    // 检查当前SLLIW的def_reg是否只有两个使用（定义和使用）
+                    const auto &current_rd_uses = current_rd->get_graph_uses();
+                    if (current_rd_uses.size() == 2) {
+                        // 计算总的移位量
+                        int total_shift = static_cast<int>(current_imm->value() + next_imm->value());
+
+                        // 检查移位量是否在有效范围内（0到31）
+                        if (total_shift >= 0 && total_shift <= 31) {
+                            // 创建新的SLLIW指令，直接对原始寄存器进行总移位
+                            new_slliw = backend::riscv::RVSlliw::create(
+                                next_rd,                                          // 目标寄存器
+                                current_rs1,                                      // 源寄存器（第一个SLLIW的源寄存器）
+                                backend::riscv::RVImmediate::create(total_shift)  // 总的移位量
+                            );
+                        } else {
+                            assert(false);
+                        }
+                    }
+                }
+            }
+        }
+
+        if (new_slliw) {
+            // 删除当前指令和下一条指令，替换为新的合并指令
+            iter = (*iter)->delete_self();
+            iter = (*iter)->replace_self(new_slliw);
+            is_finished = false;
+        } else {
+            ++iter;
+        }
+    }
+
     return is_finished;
 }
 
