@@ -1,17 +1,18 @@
 #include "rv_global_var.hpp"
 
 #include <cstring>
+#include <vector>
 
 namespace {
-// Helper to print constants
-void print_constant(ir::Constant *constant, std::string &out) {
+// Helper to collect constant values
+void collect_constant_values(ir::Constant *constant, std::vector<std::string> &values) {
     if (auto fp_val = dynamic_cast<ir::ConstantFloat *>(constant)) {
         float f_val = fp_val->get_val();
         int i_val;
         std::memcpy(&i_val, &f_val, sizeof(int));
-        out += "\t.word\t" + std::to_string(i_val) + "\n";
+        values.push_back(std::to_string(i_val));
     } else if (auto int_val = dynamic_cast<ir::ConstantInt *>(constant)) {
-        out += "\t.word\t" + std::to_string(int_val->get_val()) + "\n";
+        values.push_back(std::to_string(int_val->get_val()));
     } else if (auto arr_val = dynamic_cast<ir::ConstantArray *>(constant)) {
         // 获取数组类型信息
         auto arr_type = std::dynamic_pointer_cast<ir::ArrayType>(arr_val->get_type());
@@ -19,17 +20,17 @@ void print_constant(ir::Constant *constant, std::string &out) {
         auto elem_type = arr_type ? arr_type->get_element_type() : nullptr;
         for (int i = 0; i < size; ++i) {
             if ((size_t)i < arr_val->get_vals().size()) {
-                print_constant(arr_val->get_vals()[i].get(), out);
+                collect_constant_values(arr_val->get_vals()[i].get(), values);
             } else if (elem_type) {
                 // 补零
                 if (elem_type->is_integer_ty()) {
-                    out += "\t.word\t0\n";
+                    values.push_back("0");
                 } else if (elem_type->is_float_ty()) {
-                    out += "\t.word\t0\n";
+                    values.push_back("0");
                 } else if (elem_type->is_array_ty()) {
                     // 递归补零
                     auto zero = std::make_shared<ir::ZeroInitializer>(elem_type);
-                    print_constant(zero.get(), out);
+                    collect_constant_values(zero.get(), values);
                 }
             }
         }
@@ -41,11 +42,26 @@ void print_constant(ir::Constant *constant, std::string &out) {
             auto elem_type = arr_type->get_element_type();
             for (int i = 0; i < size; ++i) {
                 auto zero = std::make_shared<ir::ZeroInitializer>(elem_type);
-                print_constant(zero.get(), out);
+                collect_constant_values(zero.get(), values);
             }
         } else if (zero_init->get_type()->is_integer_ty() || zero_init->get_type()->is_float_ty()) {
-            out += "\t.word\t0\n";
+            values.push_back("0");
         }
+    }
+}
+
+// Helper to print constants in a compact format
+void print_constant(ir::Constant *constant, std::string &out) {
+    std::vector<std::string> values;
+    collect_constant_values(constant, values);
+
+    if (!values.empty()) {
+        out += "\t.word\t";
+        for (size_t i = 0; i < values.size(); ++i) {
+            if (i > 0) out += ", ";
+            out += values[i];
+        }
+        out += "\n";
     }
 }
 }  // anonymous namespace
