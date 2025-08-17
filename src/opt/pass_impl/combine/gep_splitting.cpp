@@ -39,13 +39,9 @@ static void collect_target_geps(ir::Module *module) {
                     if (indexes.size() > 2) {
                         work_list.push(gep);
                     } else if (indexes.size() == 2) {
-                        // 检查是否是全局数组访问且第二个索引是变量
-                        auto base_ptr = gep->base_ptr();
-                        if (auto global_var = std::dynamic_pointer_cast<ir::GlobalVariable>(base_ptr)) {
-                            // 第二个索引是变量（非常量）
-                            if (!std::dynamic_pointer_cast<ir::Constant>(indexes[1])) {
-                                work_list.push(gep);
-                            }
+                        // 检查第二个索引是否是变量（非常量）
+                        if (!std::dynamic_pointer_cast<ir::Constant>(indexes[1])) {
+                            work_list.push(gep);
                         }
                     }
                 }
@@ -60,9 +56,9 @@ static void split(std::shared_ptr<ir::Getelementptr> gep) {
     auto parent_block = gep->get_parent_block().lock();
     auto pos = gep;
 
-    if (indexes.size() == 2 && std::dynamic_pointer_cast<ir::GlobalVariable>(ptr)) {
-        // 对于全局数组访问 gep @global_var, 0, %var，拆分为：
-        // %base = gep @global_var, 0, 0  (基址)
+    if (indexes.size() == 2) {
+        // 对于两维数组访问 gep %ptr, 0, %var，拆分为：
+        // %base = gep %ptr, 0, 0  (基址)
         // %result = gep %base, %var      (偏移)
 
         // 创建基址GEP（指向数组首元素）

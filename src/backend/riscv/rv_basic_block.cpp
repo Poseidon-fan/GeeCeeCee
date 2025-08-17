@@ -33,6 +33,8 @@ void RVBasicBlock::add_pred(RVBasicBlock *block) { preds.insert(block); }
 
 void RVBasicBlock::add_succ(RVBasicBlock *block) { succs.insert(block); }
 
+void RVBasicBlock::remove_pred(RVBasicBlock *block) { preds.erase(block); }
+
 void RVBasicBlock::remove_succ(RVBasicBlock *block) { succs.erase(block); }
 
 RVLabel *RVBasicBlock::get_label() const { return RVLabel::create(name); }

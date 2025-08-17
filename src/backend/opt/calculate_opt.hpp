@@ -63,6 +63,8 @@ private:
     static bool li_zero_optimization(backend::riscv::RVBasicBlock *block);
     static bool optimize_single_block_loop(backend::riscv::RVFunction *function,
                                            std::list<backend::riscv::RVBasicBlock *>::iterator &it);
+    static bool optimize_li_block_inlining(backend::riscv::RVFunction *function,
+                                           std::list<backend::riscv::RVBasicBlock *>::iterator &it);
 };
 
 }  // namespace backend::opt

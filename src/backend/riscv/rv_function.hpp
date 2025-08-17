@@ -60,6 +60,9 @@ public:
     // 重新排序基本块
     void reorder_blocks(const std::vector<int> &new_order, const std::vector<RVBasicBlock *> &original_blocks);
 
+    // 重新计算基本块的前驱和后继关系
+    void recalculate_cfg();
+
     // 新增：参数分配与栈空间映射
     template <typename ArgList, typename ValueToOperandMap>
     void translate_args(const ArgList &args, ValueToOperandMap &value_to_operand, RVBasicBlock *entry_bb) {
@@ -133,6 +136,9 @@ private:
     std::map<ir::Alloca *, int> alloca_inst_offset_map = std::map<ir::Alloca *, int>();
     RVVirReg *return_vir_reg = nullptr;
     ;  // 存储函数返回地址
+
+    // 辅助函数：根据标签名称找到对应的基本块
+    RVBasicBlock *find_block_by_label(const std::string &label_name);
 };
 
 }  // namespace backend::riscv

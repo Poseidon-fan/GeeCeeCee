@@ -53,7 +53,10 @@ public:
     // 前驱和后继块相关方法
     void add_pred(RVBasicBlock *block);
     void add_succ(RVBasicBlock *block);
+    void remove_pred(RVBasicBlock *block);
     void remove_succ(RVBasicBlock *block);
+    void clear_preds() { preds.clear(); }
+    void clear_succs() { succs.clear(); }
     const std::set<RVBasicBlock *> &get_preds() const { return preds; }
     const std::set<RVBasicBlock *> &get_succs() const { return succs; }
 

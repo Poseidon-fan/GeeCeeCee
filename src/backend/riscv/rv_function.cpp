@@ -22,6 +22,8 @@ RVBasicBlock *RVFunction::new_block(const std::string &name) {
 }
 
 std::list<RVBasicBlock *>::iterator RVFunction::remove_block(RVBasicBlock *block) {
+    block->clear_preds();
+    block->clear_succs();
     auto it = std::find(blocks.begin(), blocks.end(), block);
     if (it != blocks.end()) {
         // 在删除块之前，先删除每条指令
@@ -182,6 +184,67 @@ void RVFunction::reorder_blocks(const std::vector<int> &new_order, const std::ve
             }
         }
     }
+}
+
+void RVFunction::recalculate_cfg() {
+    // 清空所有基本块的前驱和后继关系
+    for (auto *block : blocks) {
+        block->clear_preds();
+        block->clear_succs();
+    }
+
+    // 遍历每个基本块，重新建立控制流图
+    for (auto *block : blocks) {
+        // 遍历基本块中的每条指令
+        for (auto *inst : block->get_insts()) {
+            // 如果是分支指令
+            if (inst->is_branch_ins()) {
+                // 获取分支指令的目标标签（通常是第三个操作数）
+                const auto &operands = inst->get_operands();
+                auto *label = dynamic_cast<backend::riscv::RVLabel *>(operands[2]);
+                auto *target_block = find_block_by_label(label->name());
+                if (target_block) {
+                    // 建立前驱和后继关系
+                    block->add_succ(target_block);
+                    target_block->add_pred(block);
+                }
+            }
+        }
+
+        // 检查最后一条指令是否为跳转指令
+        if (!block->get_insts().empty()) {
+            auto *last_inst = block->get_insts().back();
+
+            // 如果是返回指令，不需要添加后继
+            if (last_inst->get_type() == backend::riscv::RVInstType::JR ||
+                last_inst->get_type() == backend::riscv::RVInstType::RET) {
+                continue;
+            }
+
+            // 如果是无条件跳转指令
+            if (last_inst->get_type() == backend::riscv::RVInstType::J) {
+                // 获取跳转指令的目标标签
+                const auto &operands = last_inst->get_operands();
+                auto *label = dynamic_cast<backend::riscv::RVLabel *>(operands[0]);
+                auto *target_block = find_block_by_label(label->name());
+                if (target_block) {
+                    // 建立前驱和后继关系
+                    block->add_succ(target_block);
+                    target_block->add_pred(block);
+                }
+            }
+        }
+    }
+}
+
+// 辅助函数：根据标签名称找到对应的基本块
+backend::riscv::RVBasicBlock *RVFunction::find_block_by_label(const std::string &label_name) {
+    for (auto *block : blocks) {
+        if (block->get_name() == label_name) {
+            return block;
+        }
+    }
+    return nullptr;
 }
 
 void RVFunction::allocate_stack_space(RVVirReg *vir_reg) {
