@@ -423,6 +423,8 @@ void OptEngine::init() {
         EliminateTailRecursion,
         ConstexprFunctionEvaluationGrp,
         InlineFunc,
+        LocalizeGlobalScalar,
+        BuildSSA,
         // CSE,
         // 加在这有问题：SimplifyCFGPro,
         ReassociateGrp,
