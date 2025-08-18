@@ -74,11 +74,11 @@ void schedule_late(std::shared_ptr<ir::Instruction> inst) {
         if (auto inst_user = std::dynamic_pointer_cast<ir::Instruction>(user.lock())) {
             schedule_late(inst_user);
             if (auto phi = std::dynamic_pointer_cast<ir::Phi>(inst_user)) {
-                for (auto &operand : inst_user->get_operands_ref()) {
-                    if (auto inst_operand = std::dynamic_pointer_cast<ir::Instruction>(operand)) {
-                        if (inst_operand == inst) {
-                            ancestor = util::dom_lca(ancestor, util::get_phi_block(phi, inst_operand));
-                        }
+                for (auto idx = 0; idx < phi->get_operands_ref().size(); idx += 2) {
+                    auto value = phi->get_operands_ref()[idx];
+                    auto block = std::dynamic_pointer_cast<ir::BasicBlock>(phi->get_operands_ref()[idx + 1]);
+                    if (value == inst) {
+                        ancestor = util::dom_lca(ancestor, block);
                     }
                 }
             } else {
