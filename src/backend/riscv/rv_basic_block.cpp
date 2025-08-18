@@ -62,11 +62,7 @@ RVFunction *RVBasicBlock::get_function() const { return function; }
 
 void RVBasicBlock::delete_all_insts() {
     for (auto *inst : instructions) {
-        // 清理指令的迭代器引用
-        inst->clear_inst_iterator();
-        // 清理指令的父基本块引用
-        inst->set_parent_block(nullptr);
-        // delete inst;
+        inst->delete_self();
     }
     instructions.clear();
 }
@@ -105,7 +101,7 @@ RVBasicBlock::InstIterator RVBasicBlock::remove_inst(RVBasicBlock::InstIterator 
     auto next_it = instructions.erase(pos);
 
     // 删除指令
-    // delete inst;
+    delete inst;
 
     return next_it;
 }

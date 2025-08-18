@@ -410,7 +410,16 @@ void RVInstruction::replace_def(RVReg *new_def) {
     auto *old_def = get_def();
     if (!old_def) return;
 
-    old_def->remove_graph_use(this);
+    bool has_use = false;
+    for (auto *reg : get_uses()) {
+        if (reg == old_def) {
+            has_use = true;
+            break;
+        }
+    }
+    if (!has_use) {
+        old_def->remove_graph_use(this);
+    }
     new_def->add_graph_use(this);
 
     operands[0] = new_def;
@@ -437,8 +446,11 @@ void RVInstruction::replace_uses(RVReg *old_reg, RVReg *new_reg) {
 }
 
 void RVInstruction::replace_regs(RVReg *old_reg, RVReg *new_reg) {
+    // 更新图使用关系
     old_reg->remove_graph_use(this);
     new_reg->add_graph_use(this);
+
+    // 安全地遍历操作数
     for (auto &op : operands) {
         if (op == old_reg) {
             op = new_reg;
@@ -501,8 +513,14 @@ void RVInstruction::inverse() {
 
 RVInstruction *RVInstruction::clone() const {
     // 创建新的指令，复制所有操作数
-    auto *new_inst = new RVInstruction(type, operands);
-
+    std::vector<RVOperand *> cloned_operands;
+    cloned_operands.reserve(operands.size());
+    for (auto *operand : operands) {
+        cloned_operands.push_back(operand);
+    }
+    auto *new_inst = new RVInstruction(type, cloned_operands);
+    new_inst->set_parent_block(parent_block);
+    new_inst->set_inst_iterator(inst_iterator);
     // 注意：新指令的parent_block和inst_iterator需要重新设置
     // 这些会在指令被添加到基本块时自动设置，所以不需要复制
 
@@ -510,16 +528,18 @@ RVInstruction *RVInstruction::clone() const {
 }
 
 void RVInstruction::delete_graph_uses() {
-    // 取消对所有操作数的使用关系
     for (auto *operand : operands) {
-        operand->remove_graph_use(this);
+        if (dynamic_cast<RVReg *>(operand)) {
+            operand->remove_graph_use(this);
+        }
     }
 }
 
 void RVInstruction::update_graph_uses() {
-    // 建立对所有操作数的使用关系
     for (auto *operand : operands) {
-        operand->add_graph_use(this);
+        if (dynamic_cast<RVReg *>(operand)) {
+            operand->add_graph_use(this);
+        }
     }
 }
 
@@ -531,82 +551,16 @@ RVBasicBlock::InstIterator RVInstruction::insert_inst_before_self(RVInstruction 
 }
 
 RVBasicBlock::InstIterator RVInstruction::insert_inst_after_self(RVInstruction *new_inst) {
-    // // 安全检查：确保父基本块存在
-    // if (!parent_block) {
-    //     logger::INFO("111");
-    //     // 如果父基本块为空，返回无效迭代器
-    //     return RVBasicBlock::InstIterator();
-    // }
-    //
-    // // 安全检查：确保当前指令的迭代器有效
-    // if (inst_iterator == RVBasicBlock::InstIterator()) {
-    //     logger::INFO("222");
-    //     // 如果迭代器无效，尝试在基本块末尾插入
-    //     return parent_block->insert_inst(parent_block->get_insts().end(), new_inst);
-    // }
-    //
-    // // 安全检查：确保迭代器指向的指令确实是当前指令
-    // if (inst_iterator != parent_block->get_insts().end() && *inst_iterator != this) {
-    //     logger::INFO("333");
-    //     // 如果迭代器无效，尝试在基本块末尾插入
-    //     return parent_block->insert_inst(parent_block->get_insts().end(), new_inst);
-    // }
-
     // 使用基本块的insert_inst方法在下一个位置插入新指令
     return parent_block->insert_inst(std::next(inst_iterator), new_inst);
 }
 
 RVBasicBlock::InstIterator RVInstruction::delete_self() {
-    // // 安全检查：确保父基本块存在
-    // if (!parent_block) {
-    //     logger::INFO("delete_self: parent_block is null");
-    //     return;
-    // }
-
-    // // 安全检查：确保当前指令的迭代器有效
-    // if (inst_iterator == RVBasicBlock::InstIterator()) {
-    //     logger::INFO("delete_self: inst_iterator is invalid");
-    //     return;
-    // }
-
-    // // 安全检查：确保迭代器指向的指令确实是当前指令
-    // if (inst_iterator != parent_block->get_insts().end() && *inst_iterator != this) {
-    //     logger::INFO("delete_self: inst_iterator does not point to this instruction");
-    //     return;
-    // }
-
     // 从父基本块中移除指令（remove_inst 会自动删除指令并清理相关状态）
     return parent_block->remove_inst(inst_iterator);
-
-    // 注意：remove_inst 方法已经会删除指令并清理相关状态，
-    // 所以这里不需要再次调用 delete this
 }
 
 RVBasicBlock::InstIterator RVInstruction::replace_self(RVInstruction *new_inst) {
-    // // 安全检查：确保新指令不为空
-    // if (!new_inst) {
-    //     logger::INFO("replace_self: new_inst is null");
-    //     return RVBasicBlock::InstIterator();
-    // }
-
-    // // 安全检查：确保父基本块存在
-    // if (!parent_block) {
-    //     logger::INFO("replace_self: parent_block is null");
-    //     return RVBasicBlock::InstIterator();
-    // }
-
-    // // 安全检查：确保当前指令的迭代器有效
-    // if (inst_iterator == RVBasicBlock::InstIterator()) {
-    //     logger::INFO("replace_self: inst_iterator is invalid");
-    //     return RVBasicBlock::InstIterator();
-    // }
-
-    // // 安全检查：确保迭代器指向的指令确实是当前指令
-    // if (inst_iterator != parent_block->get_insts().end() && *inst_iterator != this) {
-    //     logger::INFO("replace_self: inst_iterator does not point to this instruction");
-    //     return RVBasicBlock::InstIterator();
-    // }
-
     // 在当前指令位置插入新指令
     auto new_it = parent_block->insert_inst(inst_iterator, new_inst);
 
@@ -645,7 +599,10 @@ RVInstruction::~RVInstruction() {
     // 清理父基本块引用
     parent_block = nullptr;
 
+    // 安全地清理图使用关系
     this->delete_graph_uses();
+
+    // 清理操作数向量
     operands.clear();
 }
 

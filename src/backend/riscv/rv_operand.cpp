@@ -14,9 +14,15 @@ const char *const REGISTER_NAMES[] = {"zero", "ra", "sp", "gp", "tp",  "t0",  "t
                                       "s6",   "s7", "s8", "s9", "s10", "s11", "t3", "t4", "t5", "t6"};
 
 /* -------- Base RVOperand Def-Use Management -------- */
-void RVOperand::add_graph_use(RVInstruction *inst) { graph_uses.insert(inst); }
+void RVOperand::add_graph_use(RVInstruction *inst) {
+    // assert(inst != nullptr);
+    graph_uses.insert(inst);
+}
 
-void RVOperand::remove_graph_use(RVInstruction *inst) { graph_uses.erase(inst); }
+void RVOperand::remove_graph_use(RVInstruction *inst) {
+    // assert(inst != nullptr);
+    graph_uses.erase(inst);
+}
 
 const std::set<RVInstruction *> &RVOperand::get_graph_uses() const { return graph_uses; }
 

@@ -233,6 +233,7 @@ bool ReOrdering::reorder_block(RVBasicBlock *bb, const BlockLiveInfo &live_info)
 
             if (target_iter != iter) {
                 (*target_iter)->insert_inst_before_self(*iter);
+                // 下面这个erase是清除列表，不是真的删除，不能用delete_self()
                 iter = instructions.erase(iter);
                 changed = true;
             }

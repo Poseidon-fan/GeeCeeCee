@@ -28,7 +28,7 @@ public:
     virtual void clear_uses() { graph_uses.clear(); }
 
 protected:
-    std::set<RVInstruction *> graph_uses = std::set<RVInstruction *>();
+    std::set<RVInstruction *> graph_uses;
 };
 
 class RVReg : public RVOperand {

@@ -74,6 +74,15 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
             for (auto it = blocks.begin(); it != blocks.end();) {
                 bool should_increment = true;
                 should_increment &= optimize_li_block_inlining(function, it);
+                if (should_increment) {
+                    ++it;
+                } else {
+                    is_finished = false;
+                }
+            }
+
+            for (auto it = blocks.begin(); it != blocks.end();) {
+                bool should_increment = true;
                 should_increment &= optimize_single_block_loop(function, it);
                 if (should_increment) {
                     ++it;
@@ -196,11 +205,11 @@ void CalculateOpt::addi_ls_to_ls_offset(backend::riscv::RVBasicBlock *block) {
                                 // 可以合并：将ADDI的立即数作为新的偏移量
                                 long new_offset = rs2->value();
 
-                                logger::INFO("addi_ls_to_ls_offset");
-                                logger::INFO(inst->to_string());
+                                // logger::INFO("addi_ls_to_ls_offset");
+                                // logger::INFO(inst->to_string());
                                 // 更新内存指令的基址寄存器为ADDI的源寄存器
                                 inst->replace_regs(rd, rs1);
-                                logger::INFO(inst->to_string());
+                                // logger::INFO(inst->to_string());
 
                                 // 创建新的立即数作为偏移量
                                 auto *new_imm = backend::riscv::RVImmediate::create(new_offset);
@@ -286,7 +295,7 @@ bool CalculateOpt::useless_ls_remove(backend::riscv::RVBasicBlock *block) {
                 // 从指令列表中移除并更新迭代器
                 iter = (*iter)->delete_self();
                 is_finished = false;
-                continue;  // 跳过++iter，因为erase已经更新了迭代器
+                continue;
             }
         }
 
@@ -501,7 +510,7 @@ bool CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block)
                     // 如果前面有记录这个值，那么就将这个li给删掉，然后将后面的所有使用这个的寄存器都换掉
                     auto *now_reg = map_it->second.first;
                     if (now_reg != def_reg) {
-                        // 合并寄存器：将所有使用def_reg的地方替换为now_reg
+                        // 先复制使用列表，避免迭代器失效
                         auto uses = def_reg->get_graph_uses();
                         for (auto *use_instr : uses) {
                             use_instr->replace_regs(def_reg, now_reg);
@@ -744,7 +753,7 @@ bool CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
                 // 如果前面有记录这个值，那么就将这个la给删掉，然后将后面的所有使用这个的寄存器都换掉
                 auto *now_reg = map_it->second.first;
                 if (now_reg != rd_reg) {
-                    // 合并寄存器：将所有使用rd_reg的地方替换为now_reg
+                    // 先复制使用列表，避免迭代器失效
                     auto uses = rd_reg->get_graph_uses();
                     for (auto *use_instr : uses) {
                         use_instr->replace_regs(rd_reg, now_reg);
@@ -1497,7 +1506,7 @@ bool CalculateOpt::pre_ra_addi_sp_reuse(backend::riscv::RVBasicBlock *block) {
                     // 如果前面有记录这个偏移值，那么就将这个addi给删掉，然后将后面的所有使用这个的寄存器都换掉
                     auto *now_reg = map_it->second.first;
                     if (now_reg != rd_reg) {
-                        // 合并寄存器：将所有使用rd_reg的地方替换为now_reg
+                        // 先复制使用列表，避免迭代器失效
                         auto uses = rd_reg->get_graph_uses();
                         for (auto *use_instr : uses) {
                             use_instr->replace_regs(rd_reg, now_reg);
@@ -1987,7 +1996,7 @@ bool CalculateOpt::optimize_single_block_loop(backend::riscv::RVFunction *functi
             auto *rs1 = dynamic_cast<backend::riscv::RVReg *>(slliw_operands[1]);
             auto *imm = dynamic_cast<backend::riscv::RVImmediate *>(slliw_operands[2]);
 
-            if (rd && rs1 && imm && rs1 == loop_var && imm->value() == shift_amount) {
+            if (rs1 == loop_var && imm->value() == shift_amount) {
                 // 检查下一条指令是否为add
                 auto next_it = std::next(it);
                 if (next_it != target_instructions.end()) {
@@ -2008,14 +2017,108 @@ bool CalculateOpt::optimize_single_block_loop(backend::riscv::RVFunction *functi
                                 }
                             }
 
-                            // 替换为 mv add_rd, group_regs[group_index]
-                            auto *mv_inst = backend::riscv::RVMv::create(add_rd, group_regs[group_index]);
-                            it = next_inst->replace_self(mv_inst);
+                            // 先复制使用列表，避免迭代器失效
+                            auto add_rd_uses = add_rd->get_graph_uses();
+                            for (riscv::RVInstruction *add_rd_inst : add_rd_uses) {
+                                add_rd_inst->replace_regs(add_rd, group_regs[group_index]);
+                            }
 
+                            it = next_inst->delete_self();
                             // 删除slliw指令
                             if (rd->get_graph_uses().size() == 1) {
                                 inst->delete_self();
                             }
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+        ++it;
+    }
+
+    // 重新遍历target_block的指令，匹配slliw+add组合并优化
+    for (auto it = target_instructions.begin(); it != target_instructions.end();) {
+        auto *inst = *it;
+        if (inst->get_type() == backend::riscv::RVInstType::SLLIW) {
+            // 检查下一条指令是否为add
+            auto next_it = std::next(it);
+            if (next_it != target_instructions.end()) {
+                auto *next_inst = *next_it;
+                if (next_inst->get_type() == backend::riscv::RVInstType::ADD) {
+                    const auto &add_operands = next_inst->get_operands();
+                    auto *add_rd = dynamic_cast<backend::riscv::RVReg *>(add_operands[0]);
+                    auto *add_rs1 = dynamic_cast<backend::riscv::RVReg *>(add_operands[1]);
+                    auto *add_rs2 = dynamic_cast<backend::riscv::RVReg *>(add_operands[2]);
+
+                    // 检查add指令中是否使用了group_reg中的寄存器
+                    backend::riscv::RVReg *group_reg_used = nullptr;
+                    if (std::find(group_regs.begin(), group_regs.end(), add_rs1) != group_regs.end()) {
+                        group_reg_used = add_rs1;
+                    } else if (std::find(group_regs.begin(), group_regs.end(), add_rs2) != group_regs.end()) {
+                        group_reg_used = add_rs2;
+                    }
+
+                    if (group_reg_used) {
+                        // 检查slliw指令的rs1寄存器是否为循环不变量
+                        if (!is_loop_invariant_slliw_rs1(inst, target_block)) {
+                            // 如果不是循环不变量，跳过这个优化
+                            ++it;
+                            continue;
+                        }
+
+                        // 在block_a中找到写入group_reg_used的最后一条指令
+                        auto &block_a_instructions = block_a->get_insts();
+                        backend::riscv::RVInstruction *insert_inst = nullptr;
+
+                        // 倒序查找写入group_reg_used的最后一条指令
+                        for (auto rit = block_a_instructions.rbegin(); rit != block_a_instructions.rend(); ++rit) {
+                            auto *check_inst = *rit;
+                            if (check_inst->get_def() == group_reg_used) {
+                                insert_inst = check_inst;
+                                break;
+                            }
+                        }
+
+                        if (insert_inst) {
+                            next_inst->replace_regs(add_rd, group_reg_used);
+                            // 使用clone方法创建新的slliw和add指令
+                            auto *new_slliw = inst->clone();
+                            auto *new_add = next_inst->clone();
+
+                            insert_inst->insert_inst_after_self(new_add);
+                            insert_inst->insert_inst_after_self(new_slliw);
+
+                            // 如果group_reg_used有关loop_var，还要在block_a中找到写入other_reg的最后一条指令，加上同样的偏移
+                            if (group_reg_used == group_regs[0]) {
+                                backend::riscv::RVInstruction *other_insert_inst = nullptr;
+
+                                // 倒序查找写入other_reg的最后一条指令
+                                for (auto rit2 = block_a_instructions.rbegin(); rit2 != block_a_instructions.rend();
+                                     ++rit2) {
+                                    auto *check_inst2 = *rit2;
+                                    if (check_inst2->get_def() == new_reg2) {
+                                        other_insert_inst = check_inst2;
+                                        break;
+                                    }
+                                }
+
+                                if (other_insert_inst) {
+                                    auto *new_other_add =
+                                        backend::riscv::RVAdd::create(new_reg2, new_reg2, inst->get_def());
+
+                                    other_insert_inst->insert_inst_after_self(new_other_add);
+                                }
+                            }
+
+                            // 先复制使用列表，避免迭代器失效
+                            auto add_rd_uses = add_rd->get_graph_uses();
+                            for (riscv::RVInstruction *add_rd_inst : add_rd_uses) {
+                                add_rd_inst->replace_regs(add_rd, group_reg_used);
+                            }
+
+                            it = next_inst->delete_self();
+                            inst->delete_self();
                             continue;
                         }
                     }
@@ -2189,6 +2292,32 @@ bool CalculateOpt::merge_consecutive_slliw(backend::riscv::RVBasicBlock *block) 
     }
 
     return is_finished;
+}
+
+bool CalculateOpt::is_loop_invariant_slliw_rs1(backend::riscv::RVInstruction *slliw_inst,
+                                               backend::riscv::RVBasicBlock *target_block) {
+    // 获取slliw指令的rs1寄存器
+    const auto &operands = slliw_inst->get_operands();
+
+    auto *rs1_reg = dynamic_cast<backend::riscv::RVReg *>(operands[1]);
+
+    // 遍历target_block中在slliw之前的指令，检查rs1是否被定义
+    auto &instructions = target_block->get_insts();
+    for (auto it = instructions.begin(); it != instructions.end(); ++it) {
+        auto *inst = *it;
+
+        // 如果找到slliw指令，停止遍历
+        if (inst == slliw_inst) {
+            break;
+        }
+
+        // 检查当前指令是否定义了rs1寄存器
+        if (inst->get_def() == rs1_reg) {
+            return false;  // rs1在slliw之前被定义，不是循环不变量
+        }
+    }
+
+    return true;  // rs1在slliw之前没有被定义，是循环不变量
 }
 
 }  // namespace backend::opt

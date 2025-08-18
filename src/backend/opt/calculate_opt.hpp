@@ -66,6 +66,8 @@ private:
     static bool optimize_li_block_inlining(backend::riscv::RVFunction *function,
                                            std::list<backend::riscv::RVBasicBlock *>::iterator &it);
     static bool merge_consecutive_slliw(backend::riscv::RVBasicBlock *block);
+    static bool is_loop_invariant_slliw_rs1(backend::riscv::RVInstruction *slliw_inst,
+                                            backend::riscv::RVBasicBlock *target_block);
 };
 
 }  // namespace backend::opt

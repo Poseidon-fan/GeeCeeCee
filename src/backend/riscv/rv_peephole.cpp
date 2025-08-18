@@ -102,7 +102,7 @@ void PeepHole::j_next_optimize() {
                         auto *next_block = *next_block_iter;
                         if (next_block->get_name() == target->to_string()) {
                             // 删除多余的j指令
-                            instructions.pop_back();
+                            last_inst->delete_self();
                         }
                     }
                 }
@@ -536,7 +536,7 @@ bool PeepHole::merge_block(RVFunction *function, RVBasicBlock *block) {
         // 如果没有其他地方跳转到target_block，则合并两个block
         if (!has_other_jumps) {
             // 删除最后的跳转指令
-            instructions.pop_back();
+            instructions.back()->delete_self();
 
             // target_block的所有后继肯定已经被当前block包含，只需从当前block的后继中移除target_block
             block->remove_succ(target_block);
@@ -602,8 +602,9 @@ void PeepHole::loop_peephole() {
                                         }
                                         logger::INFO("loop_peephole");
                                         logger::INFO((*next_iter)->to_string());
-                                        // 替换使用
-                                        for (auto *use_inst : next_def->get_graph_uses()) {
+                                        // 先复制使用列表，避免迭代器失效
+                                        auto next_def_uses = next_def->get_graph_uses();
+                                        for (auto *use_inst : next_def_uses) {
                                             use_inst->replace_regs(next_def, vir_reg);
                                         }
                                         (*next_iter)->delete_self();
@@ -647,8 +648,9 @@ void PeepHole::loop_peephole() {
                                     }
                                     logger::INFO("loop_peephole");
                                     logger::INFO((*next_iter)->to_string());
-                                    // 替换使用
-                                    for (auto *use_inst : next_def->get_graph_uses()) {
+                                    // 先复制使用列表，避免迭代器失效
+                                    auto next_def_uses = next_def->get_graph_uses();
+                                    for (auto *use_inst : next_def_uses) {
                                         use_inst->replace_regs(next_def, vir_reg);
                                     }
                                     (*next_iter)->delete_self();
