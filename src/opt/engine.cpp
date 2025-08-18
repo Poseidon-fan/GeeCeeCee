@@ -84,6 +84,7 @@ void OptEngine::compile(ir::Module *module) {
 }
 
 bool OptGroup::run(ir::Module *module) {
+    // printf("\nRunning %s\n", name.c_str());
     bool total_modified = false;
     for (const auto &[node, complete] : nodes) {
         bool inner_modified = false;
@@ -100,7 +101,10 @@ bool OptGroup::run(ir::Module *module) {
             if (active_status.has_value()) engine->assiatance_status[active_status.value()].second = true;
         } while (complete && inner_modified);
     }
-    logger::INFO("Runned ", name, "...");
+    logger::INFO("Runed ", name, "...");
+    // debug info
+    // printf("\nRuned %s\n", name.c_str());
+    // printf("Module:\n%s", module->to_string().c_str());
     if (total_modified) {
         for (const auto &destruction : destructions) engine->assiatance_status[destruction].second = false;
         for (const auto &following : followings) following->run(module);
@@ -182,6 +186,7 @@ void OptEngine::init() {
     USE_PASS(LoopInterchange);
     USE_PASS(ScalarReplacementOfAggregates);
     USE_PASS(LocalArrayLift);
+    USE_PASS(Unconditional_Br_Inlining);
     // define groups rules
     // clang-format off
 
@@ -414,6 +419,11 @@ void OptEngine::init() {
         ->require({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV})
         ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC});
 
+    DEFINE_GROUP(BrInline)
+        ->execute({{AnalyzeLoop, false},{BuildCallGraph, false}, {BuildSimpleLoop, false},{Unconditional_Br_Inlining, false},{BuildDominance, false}})
+        ->require({CFG, DOM})
+        ->disable({});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -459,6 +469,7 @@ void OptEngine::init() {
         ConstexprFunctionEvaluationGrp,
         SCCP,
         SimplifyCFGPro,
+        BrInline,
         MergeBlock,
         GCMGVN,
         LoopElimination,

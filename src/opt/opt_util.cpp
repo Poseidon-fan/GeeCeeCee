@@ -225,10 +225,12 @@ void remove_phi_block(std::shared_ptr<ir::Phi> phi, const std::shared_ptr<ir::Ba
     for (size_t i = 0; i < operands.size(); i += 2) {
         if (i + 1 < operands.size() && operands[i + 1] == block) {
             auto value = operands[i];
-            value->remove_user(phi);
-            block->remove_user(phi);
             operands.erase(operands.begin() + static_cast<std::ptrdiff_t>(i),
                            operands.begin() + static_cast<std::ptrdiff_t>(i + 2));
+            if (!contains(operands, value)) {
+                value->remove_user(phi);
+            }
+            block->remove_user(phi);
             return;
         }
     }
@@ -446,6 +448,13 @@ void static_check(ir::Module *module) {
     for (auto &func : module->get_functions_ref()) {
         for (auto &block : func->get_basic_blocks_ref()) {
             for (auto &inst : block->get_instructions_ref()) {
+                if (inst->get_ins_type() == ir::Instruction::InstructionType::ICMP ||
+                    inst->get_ins_type() == ir::Instruction::InstructionType::FCMP) {
+                    if (inst->get_operands_ref().size() != 2) {
+                        assert(inst->get_operands_ref().size() == 2);
+                    }
+                }
+
                 for (auto &weak_user : inst->get_users_ref()) {
                     auto user = weak_user.lock();
                     assert(user);
