@@ -52,6 +52,7 @@ static void fill_useful_values() {
         auto saved_values_copy = saved_values;
         saved_values.clear();
         for (const auto &value : saved_values_copy) {
+            // std::cout << "update_value: " << value->to_string() << std::endl;
             update_value(value);
         }
         saved_values = set_difference(saved_values, useful_values);

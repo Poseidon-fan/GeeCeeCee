@@ -178,6 +178,8 @@ void OptEngine::init() {
     USE_PASS(GepSplitting);
     USE_PASS(GepFuse);
     USE_PASS(LoopGEPCombine);
+    USE_PASS(ConstIdx2Value);
+    USE_PASS(LoopInterchange);
     USE_PASS(ScalarReplacementOfAggregates);
     USE_PASS(LocalArrayLift);
     // define groups rules
@@ -403,6 +405,15 @@ void OptEngine::init() {
         ->execute({{ScalarReplacementOfAggregates, false}})
         ->follow({LocalizeGlobalScalar, BuildSSA});
 
+    DEFINE_GROUP(ConstIdx2ValueGrp)
+        ->execute({{ConstIdx2Value, false}})
+        ->require({CFG});
+
+    DEFINE_GROUP(LoopInterchangeGrp)
+        ->execute({{LoopInterchange, false}})
+        ->require({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -415,6 +426,8 @@ void OptEngine::init() {
         // CSE,
         // 加在这有问题：SimplifyCFGPro,
         ReassociateGrp,
+
+        // LoopInterchangeGrp,
         ReduceConstraints,
         LiftLocalArray,
         MoveLoopInvariant,
@@ -433,6 +446,9 @@ void OptEngine::init() {
 
     cycle({
         // GepFuseGrp,
+        LiftLocalArray,
+        // ConstIdx2ValueGrp,
+        FoldConstant,
         LoopGEPCombineGrp,
         DCE,
         ADCE,
@@ -446,10 +462,11 @@ void OptEngine::init() {
         LoopElimination,
         LoadEliminationGrp,
         GepSplittingGrp,
+
+        // LoopInterchangeGrp,
         ReduceLoopStrength,
         ReplaceIndVar,
         UnrollLoop,
-        // LiftLocalArray,
     });
     // clang-format on
 }
