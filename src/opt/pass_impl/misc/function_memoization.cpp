@@ -183,8 +183,9 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
         ++split_point;
     }
 
-    // Create blocks (simplified - direct lookup with power-of-2 cache)
+    // Create blocks (simplified - no hash fix needed with power-of-2 cache)
     auto cache_lookup_block = std::make_shared<ir::BasicBlock>(func, "cache_lookup");
+    auto hash_continue_block = std::make_shared<ir::BasicBlock>(func, "hash_continue");
     auto check_args_block = std::make_shared<ir::BasicBlock>(func, "check_args");
     auto cache_hit_block = std::make_shared<ir::BasicBlock>(func, "cache_hit");
     auto compute_block = std::make_shared<ir::BasicBlock>(func, "compute");
@@ -193,6 +194,8 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
     auto insert_pos = std::next(entry_block->node);
     func->add_basic_block(insert_pos, cache_lookup_block);
     insert_pos = std::next(cache_lookup_block->node);
+    func->add_basic_block(insert_pos, hash_continue_block);
+    insert_pos = std::next(hash_continue_block->node);
     func->add_basic_block(insert_pos, check_args_block);
     insert_pos = std::next(check_args_block->node);
     func->add_basic_block(insert_pos, cache_hit_block);
