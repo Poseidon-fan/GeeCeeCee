@@ -446,7 +446,7 @@ void OptEngine::init() {
         BuildDominance,
         ReduceLoopStrength,
         ReplaceIndVar,
-        // UnrollLoop,
+        UnrollLoop,
         SROA,
     });
     defer({
@@ -477,7 +477,7 @@ void OptEngine::init() {
         GepSplittingGrp,
 
         // LoopInterchangeGrp,
-        // ReduceLoopStrength,
+        ReduceLoopStrength,
         ReplaceIndVar,
         UnrollLoop,
     });
