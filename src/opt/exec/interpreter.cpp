@@ -284,11 +284,18 @@ std::variant<std::shared_ptr<ir::Constant>, FailReason> Interpreter::execute(
 
     while (true) {
         // budgets
-        if (++steps > 1000000ULL) return FailReason::ExceedTimeLimit;
-        if (mem.isExceeded() || mem.hasException()) return FailReason::MemoryError;
-        if (std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start).count() >
-            static_cast<int64_t>(mTimeBudgetNs))
+        if (++steps > mStepBudget) {
             return FailReason::ExceedTimeLimit;
+        }
+        if (mem.isExceeded() || mem.hasException()) {
+            return FailReason::MemoryError;
+        }
+        auto elapsed_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - start).count();
+        if (elapsed_ns > static_cast<int64_t>(mTimeBudgetNs)) {
+            return FailReason::ExceedTimeLimit;
+        }
+
+        // progress logging removed
 
         auto &cur = stack.back();
         auto it = cur.execIter;

@@ -58,11 +58,15 @@ public:
         std::vector<StoreEffect> *out_effects,
         IOContext *io = nullptr) const;
 
+    // Configure maximum allowed interpreter steps (default: 1,000,000)
+    void setStepBudget(size_t stepBudget) { mStepBudget = stepBudget; }
+
 private:
     uint64_t mTimeBudgetNs;
     size_t mMemBudgetBytes;
     size_t mMaxRecursiveDepth;
     bool mCollectStats;
+    size_t mStepBudget = 1'000'000ULL;
 };
 
 }  // namespace opt::exec

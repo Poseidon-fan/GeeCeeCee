@@ -28,13 +28,11 @@ bool is_constexpr_func_rec(const std::shared_ptr<ir::Function> &func,
         if (pt->is_void_ty()) return false;
     }
 
-    // 属性约束：不再递归遍历被调函数体，而是依据分析属性决定
+    // 属性约束：依据分析属性决定
     const auto &info = func->opt_info;
-    // 允许递归；禁止副作用与全局写；本地内存访问允许（解释器可模拟）
     if (info.has_side_effect) return false;
     if (info.has_global_memory_write) return false;
-    // 可选：若需更强，可启用全局读限制
-    // if (info.has_global_memory_read) return false;
+    // if (info.has_global_memory_read) return false;  // 可选
 
     return true;
 }
@@ -47,7 +45,10 @@ bool is_constexpr_func(const std::shared_ptr<ir::Function> &func) {
 std::optional<std::shared_ptr<ir::Constant>> eval_function(ir::Module *module,
                                                            const std::shared_ptr<ir::Function> &func,
                                                            const std::vector<std::shared_ptr<ir::Constant>> &args) {
-    opt::exec::Interpreter interpreter{100'000'000ULL, 1 << 20, 256, false};
+    // Increase time budget (10s) and recursion depth for heavy constexpr evaluation
+    opt::exec::Interpreter interpreter{1000'000'000'000ULL, 1 << 20, 8192, false};
+    interpreter.setStepBudget(100'000'0000ULL);  // allow up to 50M steps
+
     auto res = interpreter.execute(*module, func, args, nullptr);
     if (std::holds_alternative<std::shared_ptr<ir::Constant>>(res)) return std::get<std::shared_ptr<ir::Constant>>(res);
     return std::nullopt;
@@ -58,7 +59,6 @@ std::optional<std::shared_ptr<ir::Constant>> eval_function(ir::Module *module,
 namespace opt::pass {
 
 bool ConstexprFunctionEvaluation::run(ir::Module *module) {
-    // std::cout << module->to_string() << std::endl;
     bool modified = false;
 
     // A) function-level: constexpr函数（无参）整体常量折叠
@@ -118,8 +118,6 @@ bool ConstexprFunctionEvaluation::run(ir::Module *module) {
         });
     });
     if (modified) { /* pipeline will run DCE/SCCP afterwards */
-        // std::cout << module->to_string() << std::endl;
-        // assert(false);
     }
     return modified;
 }
