@@ -42,11 +42,10 @@ static void collect(ir::Module *module) {
 }
 
 static bool is_tail_recursion_block(std::shared_ptr<ir::BasicBlock> block) {
-    if (!std::dynamic_pointer_cast<ir::Ret>(block->tail_instruction())) {
-        return false;
-    }
+    auto ret = std::dynamic_pointer_cast<ir::Ret>(block->tail_instruction());
+    if (!ret) return false;
 
-    auto instructions = block->get_instructions_ref();
+    auto instructions = block->get_instructions();
     if (instructions.size() <= 1) return false;
 
     auto tail_inst_iter = instructions.end();
@@ -56,7 +55,7 @@ static bool is_tail_recursion_block(std::shared_ptr<ir::BasicBlock> block) {
     auto parent_function = block->get_parent_func().lock();
     if (!call || call->get_function() != parent_function) return false;
     if (parent_function->get_return_type()->is_void_ty())
-        return std::dynamic_pointer_cast<ir::Ret>(block->tail_instruction())->get_operands_ref()[0] == call;
+        return ret->get_operands_ref().empty() || ret->get_operands_ref()[0] == call;
     return true;
 }
 
