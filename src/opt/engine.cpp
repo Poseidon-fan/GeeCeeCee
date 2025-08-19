@@ -487,7 +487,7 @@ void OptEngine::init() {
         ConstexprFunctionEvaluationGrp,
         SCCP,
         SimplifyCFGPro,
-        FunctionMemoizationGrp,
+        // FunctionMemoizationGrp,
         BrInline,
         MergeBlock,
         GCMGVN,
