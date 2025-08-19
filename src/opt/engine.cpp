@@ -439,14 +439,14 @@ void OptEngine::init() {
         // 加在这有问题：SimplifyCFGPro,
         ReassociateGrp,
 
-        // LoopInterchangeGrp,
+        LoopInterchangeGrp,
         ReduceConstraints,
         LiftLocalArray,
         MoveLoopInvariant,
         BuildDominance,
         ReduceLoopStrength,
         ReplaceIndVar,
-        // UnrollLoop,
+        UnrollLoop,
         SROA,
     });
     defer({
