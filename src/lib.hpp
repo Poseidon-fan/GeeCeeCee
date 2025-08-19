@@ -76,84 +76,84 @@ inline int run(const Config &config) {
     }
 
     // RISC-V backend translation and code generation
-    if (config.assembly) {
-        // git pull github master; git push origin master
-        // python3 checker.py function -c ../cmake-build-debug/compiler
-        // sysc-build/sysc -S -o -O1 testcase.sysy
-        logger::INFO("Starting RISC-V backend translation...");
-        // Translate IR to RISC-V
-        auto *rv_module = backend::riscv::RVTranslator::translate(module);
-        logger::INFO("RISC-V translation completed");
+    // if (config.assembly) {
+    //     // git pull github master; git push origin master
+    //     // python3 checker.py function -c ../cmake-build-debug/compiler
+    //     // sysc-build/sysc -S -o -O1 testcase.sysy
+    //     logger::INFO("Starting RISC-V backend translation...");
+    //     // Translate IR to RISC-V
+    //     auto *rv_module = backend::riscv::RVTranslator::translate(module);
+    //     logger::INFO("RISC-V translation completed");
 
-        // logger::INFO("Generating assembly output(after translate)...");
-        // std::ofstream asm_after_translate_file(config.asm_after_translate_path());
-        // asm_after_translate_file << rv_module->emit();
-        // asm_after_translate_file.close();
-        // logger::INFO("Assembly output(after translate) written to ", config.asm_after_translate_path());
+    //     // logger::INFO("Generating assembly output(after translate)...");
+    //     // std::ofstream asm_after_translate_file(config.asm_after_translate_path());
+    //     // asm_after_translate_file << rv_module->emit();
+    //     // asm_after_translate_file.close();
+    //     // logger::INFO("Assembly output(after translate) written to ", config.asm_after_translate_path());
 
-        logger::INFO("Starting reordering...");
-        backend::riscv::ReOrdering reordering(rv_module);
-        reordering.run();
-        logger::INFO("Reordering completed...");
+    //     logger::INFO("Starting reordering...");
+    //     backend::riscv::ReOrdering reordering(rv_module);
+    //     reordering.run();
+    //     logger::INFO("Reordering completed...");
 
-        // logger::INFO("Generating assembly output(after reorder)...");
-        // std::ofstream asm_after_reorder_file(config.asm_after_reorder_path());
-        // asm_after_reorder_file << rv_module->emit();
-        // asm_after_reorder_file.close();
-        // logger::INFO("Assembly output(after reorder) written to ", config.asm_after_reorder_path());
+    //     // logger::INFO("Generating assembly output(after reorder)...");
+    //     // std::ofstream asm_after_reorder_file(config.asm_after_reorder_path());
+    //     // asm_after_reorder_file << rv_module->emit();
+    //     // asm_after_reorder_file.close();
+    //     // logger::INFO("Assembly output(after reorder) written to ", config.asm_after_reorder_path());
 
-        logger::INFO("Starting data flow peephole...");
-        backend::riscv::PeepHole peephole(rv_module);
-        peephole.before_ra_run();
-        logger::INFO("Data flow peephole completed...");
+    //     logger::INFO("Starting data flow peephole...");
+    //     backend::riscv::PeepHole peephole(rv_module);
+    //     peephole.before_ra_run();
+    //     logger::INFO("Data flow peephole completed...");
 
-        logger::INFO("Starting calculate opt...");
-        backend::opt::CalculateOpt::run_before_ra(rv_module);
-        logger::INFO("Calculate opt completed...");
+    //     logger::INFO("Starting calculate opt...");
+    //     backend::opt::CalculateOpt::run_before_ra(rv_module);
+    //     logger::INFO("Calculate opt completed...");
 
-        // logger::INFO("Generating assembly output(not allocated)...");
-        // std::ofstream asm_not_allocated_file(config.asm_not_allocated_path());
-        // asm_not_allocated_file << rv_module->emit();
-        // asm_not_allocated_file.close();
-        // logger::INFO("Assembly output(not allocated) written to ", config.asm_not_allocated_path());
+    //     // logger::INFO("Generating assembly output(not allocated)...");
+    //     // std::ofstream asm_not_allocated_file(config.asm_not_allocated_path());
+    //     // asm_not_allocated_file << rv_module->emit();
+    //     // asm_not_allocated_file.close();
+    //     // logger::INFO("Assembly output(not allocated) written to ", config.asm_not_allocated_path());
 
-        logger::INFO("Starting register allocation...");
-        backend::riscv::RVRegAllocator allocator;
-        allocator.allocate(*rv_module);
-        logger::INFO("Register allocation completed");
+    //     logger::INFO("Starting register allocation...");
+    //     backend::riscv::RVRegAllocator allocator;
+    //     allocator.allocate(*rv_module);
+    //     logger::INFO("Register allocation completed");
 
-        // logger::INFO("Generating assembly output(after allocated)...");
-        // std::ofstream asm_after_allocated_file(config.asm_after_allocated_path());
-        // asm_after_allocated_file << rv_module->emit();
-        // asm_after_allocated_file.close();
-        // logger::INFO("Assembly output(after allocated) written to ", config.asm_after_allocated_path());
+    //     // logger::INFO("Generating assembly output(after allocated)...");
+    //     // std::ofstream asm_after_allocated_file(config.asm_after_allocated_path());
+    //     // asm_after_allocated_file << rv_module->emit();
+    //     // asm_after_allocated_file.close();
+    //     // logger::INFO("Assembly output(after allocated) written to ", config.asm_after_allocated_path());
 
-        logger::INFO("Starting final peephole...");
-        peephole.after_ra_run();
-        logger::INFO("Final peephole completed...");
+    //     logger::INFO("Starting final peephole...");
+    //     peephole.after_ra_run();
+    //     logger::INFO("Final peephole completed...");
 
-        logger::INFO("Starting block inlining...");
-        backend::opt::cfg_opt::BlockInline::run(rv_module);
-        logger::INFO("Block inlining completed...");
+    //     logger::INFO("Starting block inlining...");
+    //     backend::opt::cfg_opt::BlockInline::run(rv_module);
+    //     logger::INFO("Block inlining completed...");
 
-        logger::INFO("Starting block resorting...");
-        backend::opt::cfg_opt::BlockReSort::block_sort(rv_module);
-        logger::INFO("Block resorting completed...");
+    //     logger::INFO("Starting block resorting...");
+    //     backend::opt::cfg_opt::BlockReSort::block_sort(rv_module);
+    //     logger::INFO("Block resorting completed...");
 
-        logger::INFO("Starting CFG optimization...");
-        backend::opt::cfg_opt::SimplifyCFG::run(rv_module);
-        logger::INFO("CFG optimization completed...");
+    //     logger::INFO("Starting CFG optimization...");
+    //     backend::opt::cfg_opt::SimplifyCFG::run(rv_module);
+    //     logger::INFO("CFG optimization completed...");
 
-        // rv_module->simulate_random_context();
-        // rv_module->check_memory_offsets();
+    //     // rv_module->simulate_random_context();
+    //     // rv_module->check_memory_offsets();
 
-        // Generate and write assembly output
-        logger::INFO("Generating assembly output...");
-        std::ofstream asm_file(config.asm_path());
-        asm_file << rv_module->emit();
-        asm_file.close();
-        logger::INFO("Assembly output written to ", config.asm_path());
-    }
+    //     // Generate and write assembly output
+    //     logger::INFO("Generating assembly output...");
+    //     std::ofstream asm_file(config.asm_path());
+    //     asm_file << rv_module->emit();
+    //     asm_file.close();
+    //     logger::INFO("Assembly output written to ", config.asm_path());
+    // }
 
     delete module;
     return 0;
