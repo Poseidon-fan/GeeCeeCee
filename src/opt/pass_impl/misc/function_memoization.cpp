@@ -26,12 +26,62 @@ static std::vector<MemoizationCandidate> candidates_to_memoize;
 
 // Configuration - optimized for performance
 static constexpr int MIN_RECURSIVE_CALLS = 2;
-static constexpr int CACHE_SIZE = 16384;                // 2^14 for efficient bitwise AND indexing
-static constexpr uint32_t HASH_CONST_1 = 2654435761U;   // Knuth's multiplicative hash constant
-static constexpr uint32_t HASH_CONST_2 = 2246822519U;   // Another good hash constant
-static constexpr uint32_t HASH_CONST_3 = 3266489917U;   // Third hash constant
-static constexpr uint32_t HASH_OFFSET_1 = 0x9E3779B9U;  // Golden ratio based offset
-static constexpr uint32_t HASH_OFFSET_2 = 0x85EBCA6BU;  // Another offset
+static constexpr int CACHE_SIZE = 16384;  // 2^14 for efficient bitwise AND indexing
+// Simple hash constants optimized for shift+add decomposition
+static constexpr uint32_t HASH_MULT_1 = 33;    // arg0 * 33 = (arg0 << 5) + arg0
+static constexpr uint32_t HASH_MULT_2 = 65;    // arg1 * 65 = (arg1 << 6) + arg1
+static constexpr uint32_t HASH_MULT_3 = 129;   // arg2 * 129 = (arg2 << 7) + arg2
+static constexpr uint32_t HASH_MULT_4 = 257;   // arg3 * 257 = (arg3 << 8) + arg3
+static constexpr uint32_t HASH_OFFSET_1 = 17;  // Small prime offsets
+static constexpr uint32_t HASH_OFFSET_2 = 37;
+static constexpr uint32_t HASH_OFFSET_3 = 73;
+
+// Generate optimized multiplication using shift+add for specific constants
+static std::shared_ptr<ir::Value> generate_optimized_multiply(std::shared_ptr<ir::BasicBlock> block,
+                                                              std::shared_ptr<ir::Value> value,
+                                                              uint32_t multiplier,
+                                                              ir::InstructionNode insert_pos) {
+    switch (multiplier) {
+        case 33: {  // value * 33 = (value << 5) + value
+            auto shift5 = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), 5);
+            auto shifted = ir::Shl::create(block, value, shift5, gen_local_var_name());
+            block->add_instruction(insert_pos, shifted);
+            auto result = ir::Add::create(block, shifted, value, gen_local_var_name());
+            block->add_instruction(insert_pos, result);
+            return result;
+        }
+        case 65: {  // value * 65 = (value << 6) + value
+            auto shift6 = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), 6);
+            auto shifted = ir::Shl::create(block, value, shift6, gen_local_var_name());
+            block->add_instruction(insert_pos, shifted);
+            auto result = ir::Add::create(block, shifted, value, gen_local_var_name());
+            block->add_instruction(insert_pos, result);
+            return result;
+        }
+        case 129: {  // value * 129 = (value << 7) + value
+            auto shift7 = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), 7);
+            auto shifted = ir::Shl::create(block, value, shift7, gen_local_var_name());
+            block->add_instruction(insert_pos, shifted);
+            auto result = ir::Add::create(block, shifted, value, gen_local_var_name());
+            block->add_instruction(insert_pos, result);
+            return result;
+        }
+        case 257: {  // value * 257 = (value << 8) + value
+            auto shift8 = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), 8);
+            auto shifted = ir::Shl::create(block, value, shift8, gen_local_var_name());
+            block->add_instruction(insert_pos, shifted);
+            auto result = ir::Add::create(block, shifted, value, gen_local_var_name());
+            block->add_instruction(insert_pos, result);
+            return result;
+        }
+        default: {  // Fallback to regular multiplication
+            auto mult_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(multiplier));
+            auto result = ir::Mul::create(block, value, mult_const, gen_local_var_name());
+            block->add_instruction(insert_pos, result);
+            return result;
+        }
+    }
+}
 
 // Check if function is suitable for memoization
 static bool analyze_function_for_memoization(std::shared_ptr<ir::Function> func, MemoizationCandidate &result) {
@@ -197,20 +247,18 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
     std::shared_ptr<ir::Value> hash_val = zero_const;
 
     if (args.size() >= 1) {
-        auto hash1_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_1));
-        auto arg0_hash = ir::Mul::create(cache_lookup_block, args[0], hash1_const, gen_local_var_name());
-        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg0_hash);
+        auto arg0_hash = generate_optimized_multiply(
+            cache_lookup_block, args[0], HASH_MULT_1, cache_lookup_block->get_instructions_ref().end());
         hash_val = arg0_hash;
     }
 
     if (args.size() >= 2) {
         auto offset1_const =
             std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_OFFSET_1));
-        auto hash2_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_2));
         auto arg1_offset = ir::Add::create(cache_lookup_block, args[1], offset1_const, gen_local_var_name());
         cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg1_offset);
-        auto arg1_hash = ir::Mul::create(cache_lookup_block, arg1_offset, hash2_const, gen_local_var_name());
-        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg1_hash);
+        auto arg1_hash = generate_optimized_multiply(
+            cache_lookup_block, arg1_offset, HASH_MULT_2, cache_lookup_block->get_instructions_ref().end());
         auto new_hash = ir::Xor::create(cache_lookup_block, hash_val, arg1_hash, gen_local_var_name());
         cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), new_hash);
         hash_val = new_hash;
@@ -219,22 +267,22 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
     if (args.size() >= 3) {
         auto offset2_const =
             std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_OFFSET_2));
-        auto hash3_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_3));
         auto arg2_offset = ir::Add::create(cache_lookup_block, args[2], offset2_const, gen_local_var_name());
         cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg2_offset);
-        auto arg2_hash = ir::Mul::create(cache_lookup_block, arg2_offset, hash3_const, gen_local_var_name());
-        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg2_hash);
+        auto arg2_hash = generate_optimized_multiply(
+            cache_lookup_block, arg2_offset, HASH_MULT_3, cache_lookup_block->get_instructions_ref().end());
         auto new_hash = ir::Xor::create(cache_lookup_block, hash_val, arg2_hash, gen_local_var_name());
         cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), new_hash);
         hash_val = new_hash;
     }
 
-    // For 4+ args, continue the pattern (if needed)
     if (args.size() >= 4) {
-        auto hash4_const =
-            std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_1 ^ HASH_CONST_2));
-        auto arg3_hash = ir::Mul::create(cache_lookup_block, args[3], hash4_const, gen_local_var_name());
-        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg3_hash);
+        auto offset3_const =
+            std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_OFFSET_3));
+        auto arg3_offset = ir::Add::create(cache_lookup_block, args[3], offset3_const, gen_local_var_name());
+        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg3_offset);
+        auto arg3_hash = generate_optimized_multiply(
+            cache_lookup_block, arg3_offset, HASH_MULT_4, cache_lookup_block->get_instructions_ref().end());
         auto final_hash = ir::Xor::create(cache_lookup_block, hash_val, arg3_hash, gen_local_var_name());
         cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), final_hash);
         hash_val = final_hash;
@@ -350,22 +398,16 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
                 std::shared_ptr<ir::Value> local_hash = zero_const;
 
                 if (args.size() >= 1) {
-                    auto hash1_const =
-                        std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_1));
-                    auto arg0_hash = ir::Mul::create(block, args[0], hash1_const, gen_local_var_name());
-                    block->add_instruction(ret->node, arg0_hash);
+                    auto arg0_hash = generate_optimized_multiply(block, args[0], HASH_MULT_1, ret->node);
                     local_hash = arg0_hash;
                 }
 
                 if (args.size() >= 2) {
                     auto offset1_const =
                         std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_OFFSET_1));
-                    auto hash2_const =
-                        std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_2));
                     auto arg1_offset = ir::Add::create(block, args[1], offset1_const, gen_local_var_name());
                     block->add_instruction(ret->node, arg1_offset);
-                    auto arg1_hash = ir::Mul::create(block, arg1_offset, hash2_const, gen_local_var_name());
-                    block->add_instruction(ret->node, arg1_hash);
+                    auto arg1_hash = generate_optimized_multiply(block, arg1_offset, HASH_MULT_2, ret->node);
                     auto new_local_hash = ir::Xor::create(block, local_hash, arg1_hash, gen_local_var_name());
                     block->add_instruction(ret->node, new_local_hash);
                     local_hash = new_local_hash;
@@ -374,22 +416,20 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
                 if (args.size() >= 3) {
                     auto offset2_const =
                         std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_OFFSET_2));
-                    auto hash3_const =
-                        std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_3));
                     auto arg2_offset = ir::Add::create(block, args[2], offset2_const, gen_local_var_name());
                     block->add_instruction(ret->node, arg2_offset);
-                    auto arg2_hash = ir::Mul::create(block, arg2_offset, hash3_const, gen_local_var_name());
-                    block->add_instruction(ret->node, arg2_hash);
+                    auto arg2_hash = generate_optimized_multiply(block, arg2_offset, HASH_MULT_3, ret->node);
                     auto new_local_hash2 = ir::Xor::create(block, local_hash, arg2_hash, gen_local_var_name());
                     block->add_instruction(ret->node, new_local_hash2);
                     local_hash = new_local_hash2;
                 }
 
                 if (args.size() >= 4) {
-                    auto hash4_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32),
-                                                                         static_cast<int>(HASH_CONST_1 ^ HASH_CONST_2));
-                    auto arg3_hash = ir::Mul::create(block, args[3], hash4_const, gen_local_var_name());
-                    block->add_instruction(ret->node, arg3_hash);
+                    auto offset3_const =
+                        std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_OFFSET_3));
+                    auto arg3_offset = ir::Add::create(block, args[3], offset3_const, gen_local_var_name());
+                    block->add_instruction(ret->node, arg3_offset);
+                    auto arg3_hash = generate_optimized_multiply(block, arg3_offset, HASH_MULT_4, ret->node);
                     auto new_local_hash3 = ir::Xor::create(block, local_hash, arg3_hash, gen_local_var_name());
                     block->add_instruction(ret->node, new_local_hash3);
                     local_hash = new_local_hash3;

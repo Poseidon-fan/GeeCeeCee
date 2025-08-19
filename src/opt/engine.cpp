@@ -455,7 +455,6 @@ void OptEngine::init() {
         LocalizeGlobalScalar,
         BuildSSA,
         ReassociateGrp,
-        // FunctionMemoizationGrp,
         ReduceConstraints,
         LiftLocalArray,
         MoveLoopInvariant,
@@ -471,8 +470,9 @@ void OptEngine::init() {
         GepLiftGrp,
         SimplifyCFGGrp,
         ReduceConstraints,
-        // OptimizeModuloLoops,
-        // FunctionMemoizationGrp
+        BrInline,
+        ADCE,
+        SCCP,
     });
 
     cycle({
@@ -485,10 +485,9 @@ void OptEngine::init() {
         FoldConstant,
         FoldRange,
         ConstexprFunctionEvaluationGrp,
-        // OptimizeModuloLoops,
-        FunctionMemoizationGrp,
         SCCP,
         SimplifyCFGPro,
+        FunctionMemoizationGrp,
         BrInline,
         MergeBlock,
         GCMGVN,
