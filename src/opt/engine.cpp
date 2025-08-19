@@ -430,7 +430,7 @@ void OptEngine::init() {
         DCE,
         ADCE,
         GCMGVN,
-        EliminateTailRecursion,
+        // EliminateTailRecursion,
         ConstexprFunctionEvaluationGrp,
         InlineFunc,
         LocalizeGlobalScalar,
@@ -441,7 +441,7 @@ void OptEngine::init() {
 
         // LoopInterchangeGrp,
         ReduceConstraints,
-        // LiftLocalArray,
+        LiftLocalArray,
         MoveLoopInvariant,
         BuildDominance,
         ReduceLoopStrength,
@@ -458,7 +458,7 @@ void OptEngine::init() {
 
     cycle({
         // GepFuseGrp,
-        // LiftLocalArray,
+        LiftLocalArray,
         // ConstIdx2ValueGrp,
         FoldConstant,
         LoopGEPCombineGrp,
