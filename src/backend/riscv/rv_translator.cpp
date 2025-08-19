@@ -9,6 +9,7 @@
 #include "../../config.hpp"
 #include "../../ir/instruction.hpp"
 #include "../../ir/value.hpp"
+#include "../opt/back_loop/risc_loop.hpp"
 #include "log.hpp"
 #include "rv_instruction.hpp"
 #include "rv_reg_info.hpp"
@@ -125,7 +126,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     }
 
     auto ir_entry_bb = ir_func->get_basic_blocks().front();
-    auto rv_entry_bb = bb_to_rvbb[ir_entry_bb.get()];
+    auto *rv_entry_bb = bb_to_rvbb[ir_entry_bb.get()];
 
     // assert(rv_entry_bb->get_loop_depth() == 0);
 
@@ -138,6 +139,9 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     for (const auto &[value, operand] : entry_value_to_operand) {
         set_operand_for_block(rv_entry_bb, value, operand);
     }
+
+    // 建立循环信息
+    backend::opt::back_loop::RiscLoop::build_loops(current_function, ir_func.get(), bb_to_rvbb);
 
     bfs(ir_entry_bb);
     // dfs(ir_entry_bb, {});

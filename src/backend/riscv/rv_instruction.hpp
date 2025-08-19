@@ -134,6 +134,9 @@ public:
     // 替换跳转和分支指令的目标标签
     void replace_target_label(RVLabel *new_label);
 
+    // 获取跳转和分支指令的目标标签
+    RVLabel *get_target_label() const;
+
     // 反转分支指令的条件
     void inverse();
 
@@ -243,6 +246,9 @@ public:
 
     // 获取内存访问指令的base寄存器（基址寄存器）
     RVReg *get_memory_base() const;
+
+    // 获取内存访问指令的偏移量
+    long get_memory_offset() const;
 
     // 判断该指令是否为移动指令
     bool is_move_ins() const {

@@ -2,6 +2,8 @@
 
 #include <stdexcept>
 
+#include "log.hpp"
+
 namespace backend::riscv::reg_info {
 
 // 静态物理寄存器组
@@ -197,6 +199,7 @@ bool is_callee_saved_reg(RVReg *reg) {
         return is_float_callee_saved(phys_id);
     }
 
+    // logger::INFO(reg->to_string());
     return false;
 }
 

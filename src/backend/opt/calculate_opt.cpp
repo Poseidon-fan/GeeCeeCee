@@ -7,6 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "backend/opt/back_loop/loop_const_lift.hpp"
 #include "backend/riscv/rv_instruction.hpp"
 #include "backend/riscv/rv_operand.hpp"
 #include "backend/riscv/rv_reg_info.hpp"
@@ -89,6 +90,64 @@ void CalculateOpt::run_before_ra(backend::riscv::RVModule *module) {
                 } else {
                     is_finished = false;
                 }
+            }
+        }
+    }
+}
+
+void CalculateOpt::run_after_ra(backend::riscv::RVModule *module) {
+    // for (int i = 0; i < 1; i++) {
+    //     // 第一轮：局部值复用只能跑一遍，影响if-combine2
+    //     for (const auto &[name, function] : module->get_functions()) {
+    //         // 跳过外部函数（blocks为空的函数）
+    //         if (function->is_external()) continue;
+    //
+    //         // 对每个基本块执行优化
+    //         for (auto *block : function->get_blocks()) {
+    //             useless_ls_remove(block);
+    //             // li_0_to_mv_zero(block);
+    //             pre_ra_const_value_reuse(block);
+    //             pre_ra_const_imm_cal_reuse(block);
+    //             pre_ra_const_pointer_reuse(block);
+    //             pre_ra_addi_sp_reuse(block);
+    //             add_zero_to_mv(block);
+    //             // addi_ls_to_ls_offset(block);
+    //             one_to_zero_beq(block);
+    //             // seqz_branch_reverse(block);
+    //         }
+    //     }
+    // }
+    //
+    // for (int i = 0; i < 1; i++) {
+    //     // 第二轮：额外的优化只能跑一遍，影响if-combine3
+    //     for (const auto &[name, function] : module->get_functions()) {
+    //         // 跳过外部函数
+    //         if (function->is_external()) continue;
+    //
+    //         for (auto *block : function->get_blocks()) {
+    //             // icmp_branch_to_branch(block);
+    //             sra_sll_to_and(block);
+    //             // lsw_to_lsd(block);
+    //             li_to_lui_or_addiw(block);
+    //             // slliw_add_to_shadd(block);
+    //         }
+    //     }
+    // }
+
+    bool is_finished = false;
+    while (!is_finished) {
+        is_finished = true;
+        for (const auto &[name, function] : module->get_functions()) {
+            // 跳过外部函数
+            if (function->is_external()) continue;
+
+            for (auto *block : function->get_blocks()) {
+                // is_finished &= li_mv_to_li(block);
+                is_finished &= sw_lw_to_sw_mv(block);
+                // is_finished &= remove_redundant_sw(block);
+                // is_finished &= mv_instruction_optimization(block);
+                // is_finished &= li_zero_optimization(block);
+                // is_finished &= merge_consecutive_slliw(block);
             }
         }
     }
@@ -462,6 +521,7 @@ bool CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block)
 
     for (auto it = instructions.begin(); it != instructions.end();) {
         backend::riscv::RVInstruction *instr = *it;
+        // li a0, 0
         if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
             ++it;
             continue;
@@ -471,7 +531,7 @@ bool CalculateOpt::pre_ra_const_value_reuse(backend::riscv::RVBasicBlock *block)
         if (instr->get_type() != backend::riscv::RVInstType::LI) {
             if (instr->get_type() == backend::riscv::RVInstType::CALL) {
                 for (auto map_it = map.begin(); map_it != map.end();) {
-                    if (riscv::reg_info::is_callee_saved_reg(map_it->second.first)) {
+                    if (!riscv::reg_info::is_callee_saved_reg(map_it->second.first)) {
                         map_it = map.erase(map_it);
                     } else {
                         ++map_it;
@@ -594,15 +654,41 @@ bool CalculateOpt::li_to_lui_or_addiw(backend::riscv::RVBasicBlock *block) {
 bool CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *block) {
     bool is_finished = true;
     // logger::INFO("pre_ra_const_imm_cal_reuse: ", block->get_name());
-    std::queue<std::pair<backend::riscv::RVReg *, long long>> queue;
+    std::list<std::pair<backend::riscv::RVReg *, long long>> reg_list;
     const int window_size = 4;
     auto &instructions = block->get_insts();
 
     for (auto it = instructions.begin(); it != instructions.end();) {
         backend::riscv::RVInstruction *instr = *it;
-        if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
-            ++it;
-            continue;
+        // if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
+        //     ++it;
+        //     continue;
+        // }
+
+        // 检查指令是否有定义操作数，如果有且不是Li指令，则删除所有重定义的寄存器
+        if (instr->get_type() != backend::riscv::RVInstType::LI) {
+            if (instr->get_type() == backend::riscv::RVInstType::CALL) {
+                // 对于CALL指令，删除所有非被调用者保存的寄存器
+                for (auto list_it = reg_list.begin(); list_it != reg_list.end();) {
+                    if (!riscv::reg_info::is_callee_saved_reg(list_it->first)) {
+                        list_it = reg_list.erase(list_it);
+                    } else {
+                        ++list_it;
+                    }
+                }
+            } else {
+                auto *def_reg = instr->get_def();
+                if (def_reg) {
+                    // 删除所有被重新定义的寄存器
+                    for (auto list_it = reg_list.begin(); list_it != reg_list.end();) {
+                        if (list_it->first == def_reg) {
+                            list_it = reg_list.erase(list_it);
+                        } else {
+                            ++list_it;
+                        }
+                    }
+                }
+            }
         }
 
         if (instr->get_type() == backend::riscv::RVInstType::LI) {
@@ -614,11 +700,9 @@ bool CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
 
                 auto *def_reg = instr->get_def();
                 backend::riscv::RVInstruction *new_instr = nullptr;
-                std::queue<std::pair<backend::riscv::RVReg *, long long>> temp_queue = std::queue(queue);
+                std::list<std::pair<backend::riscv::RVReg *, long long>> temp_list = reg_list;
 
-                while (!temp_queue.empty()) {
-                    auto pair = temp_queue.front();
-                    temp_queue.pop();
+                for (auto &pair : temp_list) {
                     backend::riscv::RVReg *existing_reg = pair.first;
                     long long existing_val = pair.second;
 
@@ -682,9 +766,9 @@ bool CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
                     it = (*it)->replace_self(new_instr);
                     is_finished = false;
                 } else {
-                    queue.push(std::make_pair(def_reg, imm_val));
-                    while (queue.size() > window_size) {
-                        queue.pop();
+                    reg_list.push_back(std::make_pair(def_reg, imm_val));
+                    while (reg_list.size() > window_size) {
+                        reg_list.pop_front();
                     }
                     ++it;
                 }
@@ -707,16 +791,16 @@ bool CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
 
     for (auto it = instructions.begin(); it != instructions.end();) {
         backend::riscv::RVInstruction *instr = *it;
-        if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
-            ++it;
-            continue;
-        }
+        // if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
+        //     ++it;
+        //     continue;
+        // }
 
         // 检查指令是否有定义操作数，如果有且不是Li指令，则删除所有重定义的寄存器
         if (instr->get_type() != backend::riscv::RVInstType::LA) {
             if (instr->get_type() == backend::riscv::RVInstType::CALL) {
                 for (auto map_it = map.begin(); map_it != map.end();) {
-                    if (riscv::reg_info::is_callee_saved_reg(map_it->second.first)) {
+                    if (!riscv::reg_info::is_callee_saved_reg(map_it->second.first)) {
                         map_it = map.erase(map_it);
                     } else {
                         ++map_it;
@@ -1456,16 +1540,16 @@ bool CalculateOpt::pre_ra_addi_sp_reuse(backend::riscv::RVBasicBlock *block) {
 
     for (auto it = instructions.begin(); it != instructions.end();) {
         backend::riscv::RVInstruction *instr = *it;
-        if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
-            ++it;
-            continue;
-        }
+        // if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
+        //     ++it;
+        //     continue;
+        // }
 
         // 检查指令是否有定义操作数，如果有且不是ADDI指令，则删除所有重定义的寄存器
         if (instr->get_type() != backend::riscv::RVInstType::ADDI) {
             if (instr->get_type() == backend::riscv::RVInstType::CALL) {
                 for (auto map_it = map.begin(); map_it != map.end();) {
-                    if (riscv::reg_info::is_callee_saved_reg(map_it->second.first)) {
+                    if (!riscv::reg_info::is_callee_saved_reg(map_it->second.first)) {
                         map_it = map.erase(map_it);
                     } else {
                         ++map_it;
@@ -1570,7 +1654,7 @@ bool CalculateOpt::li_zero_optimization(backend::riscv::RVBasicBlock *block) {
             }
         } else if (instr->get_type() == backend::riscv::RVInstType::CALL) {
             for (auto map_it = li_zero_instrs.begin(); map_it != li_zero_instrs.end();) {
-                if (riscv::reg_info::is_callee_saved_reg(map_it->first)) {
+                if (!riscv::reg_info::is_callee_saved_reg(map_it->first)) {
                     map_it = li_zero_instrs.erase(map_it);
                 } else {
                     ++map_it;

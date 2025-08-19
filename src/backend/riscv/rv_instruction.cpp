@@ -485,6 +485,32 @@ void RVInstruction::replace_target_label(RVLabel *new_label) {
     }
 }
 
+RVLabel *RVInstruction::get_target_label() const {
+    switch (type) {
+        case RVInstType::J:
+            // J指令：operands[0]是目标标签
+            return dynamic_cast<RVLabel *>(operands[0]);
+            break;
+        case RVInstType::BEQ:
+        case RVInstType::BNE:
+        case RVInstType::BLT:
+        case RVInstType::BGE:
+        case RVInstType::BGT:
+        case RVInstType::BLE:
+            // 分支指令：operands[2]是目标标签
+            return dynamic_cast<RVLabel *>(operands[2]);
+            break;
+        case RVInstType::CALL:
+            // CALL指令：operands[1]是目标标签
+            return dynamic_cast<RVLabel *>(operands[1]);
+            break;
+        default:
+            // 其他指令类型没有目标标签
+            break;
+    }
+    return nullptr;
+}
+
 void RVInstruction::inverse() {
     switch (type) {
         case RVInstType::BEQ:
@@ -590,6 +616,23 @@ RVReg *RVInstruction::get_memory_base() const {
     // Store指令：base是基址寄存器(rs1)，位于operands[0]
     size_t base_index = is_load_ins() ? 1 : 0;
     return dynamic_cast<RVReg *>(operands[base_index]);
+}
+
+long RVInstruction::get_memory_offset() const {
+    if (!is_memory_ins() || operands.size() < 3) {
+        return 0;
+    }
+
+    // Load指令：offset是立即数，位于operands[2]
+    // Store指令：offset是立即数，位于operands[2]
+    size_t offset_index = 2;
+
+    if (auto *imm = dynamic_cast<RVImmediate *>(operands[offset_index])) {
+        return imm->value();
+    }
+
+    // 如果不是立即数，返回0
+    return 0;
 }
 
 RVInstruction::~RVInstruction() {

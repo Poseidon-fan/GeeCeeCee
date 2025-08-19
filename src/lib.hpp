@@ -6,6 +6,7 @@
 #include <iostream>
 #include <sstream>
 
+#include "backend/opt/back_loop/loop_const_lift.hpp"
 #include "backend/opt/calculate_opt.hpp"
 #include "backend/opt/cfg_opt/block_inline.hpp"
 #include "backend/opt/cfg_opt/block_re_sort.hpp"
@@ -107,6 +108,10 @@ inline int run(const Config &config) {
         peephole.before_ra_run();
         logger::INFO("Data flow peephole completed...");
 
+        // logger::INFO("Starting loop constant lifting...");
+        // backend::opt::back_loop::LoopConstLift::run(rv_module);
+        // logger::INFO("Loop constant lifting completed...");
+
         logger::INFO("Starting calculate opt...");
         backend::opt::CalculateOpt::run_before_ra(rv_module);
         logger::INFO("Calculate opt completed...");
@@ -127,6 +132,10 @@ inline int run(const Config &config) {
         // asm_after_allocated_file << rv_module->emit();
         // asm_after_allocated_file.close();
         // logger::INFO("Assembly output(after allocated) written to ", config.asm_after_allocated_path());
+
+        logger::INFO("Starting calculate opt...");
+        backend::opt::CalculateOpt::run_after_ra(rv_module);
+        logger::INFO("Calculate opt completed...");
 
         logger::INFO("Starting final peephole...");
         peephole.after_ra_run();
