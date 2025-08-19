@@ -441,7 +441,7 @@ void OptEngine::init() {
     DEFINE_GROUP(FunctionMemoizationGrp)
         ->execute({{FunctionMemoization, false}})
         ->require({CALL_GRAPH, SIDE_EFFECT})
-        ->disable({CFG, DOM});
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC});
 
     pre_lauch({
         LocalizeGlobalScalar,
@@ -474,6 +474,9 @@ void OptEngine::init() {
         ADCE,
         SCCP,
         FunctionMemoizationGrp,
+        DCE,
+        ADCE,
+        RemovePhi,
         GCMGVN,
         MergeBlock,
     });
