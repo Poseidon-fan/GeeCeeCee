@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <ostream>
 #include <utility>
 #include <vector>
 
@@ -479,6 +480,38 @@ bool LoopInfo::defined(std::shared_ptr<ir::Value> value) const {
     if (std::dynamic_pointer_cast<ir::Argument>(value)) return false;
     assert(std::dynamic_pointer_cast<ir::Instruction>(value));
     return this->contains((std::dynamic_pointer_cast<ir::Instruction>(value))->get_parent_block().lock());
+}
+
+std::ostream &operator<<(std::ostream &os, const LoopInfo &loop) {
+    os << "LoopInfo: " << std::endl;
+    os << "preheader: " << loop.pre_header->get_name() << std::endl;
+    os << "header: " << loop.header->get_name() << std::endl;
+    os << "latches: ";
+    for (const auto &latch : loop.latches) {
+        os << latch->get_name() << " ";
+    }
+    os << std::endl;
+    os << "exits: ";
+    for (const auto &exit : loop.exits) {
+        os << exit->get_name() << " ";
+    }
+    os << std::endl;
+    os << "blocks: ";
+    for (const auto &block : loop.blocks) {
+        os << block->get_name() << " ";
+    }
+    os << std::endl;
+    return os;
+}
+
+std::ostream &operator<<(std::ostream &os, const IndVarInfo &info) {
+    os << "ind_var: " << info.ind_var->get_name() << std::endl;
+    os << "init: " << info.init->get_name() << std::endl;
+    os << "bound: " << info.bound->get_name() << std::endl;
+    os << "alu: " << info.alu->get_name() << std::endl;
+    os << "cond_type: " << info.cond_type << std::endl;
+    os << "step: " << info.step->get_name() << std::endl;
+    return os;
 }
 
 void BasicBlockOptInfo::remove_successor(const std::shared_ptr<ir::BasicBlock> &successor) {

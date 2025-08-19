@@ -2,6 +2,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -17,26 +18,36 @@ using SCEVType = SCEVExpr::SCEVType;
 using SCEVInfo = ir::opt_support::SCEVInfo;
 
 static SCEVInfo *scev_info;
-static std::unordered_set<std::shared_ptr<ir::Instruction>> visited;
+// static std::unordered_set<std::shared_ptr<ir::Instruction>> visited;
+
+static std::unordered_map<std::shared_ptr<ir::Phi>, int> iter_cnt;
+constexpr int MAX_ITER_CNT = 7;
 
 static std::optional<std::shared_ptr<ir::opt_support::LoopInfo>> find_in_loop_header(
     std::shared_ptr<ir::Function> func, std::shared_ptr<ir::BasicBlock> block);
-static void basic_induce_var_analysis(std::shared_ptr<ir::Phi> phi,
+static bool basic_induce_var_analysis(std::shared_ptr<ir::Phi> phi,
                                       std::optional<std::shared_ptr<ir::opt_support::LoopInfo>> loop);
 static void general_induce_var_analysis(std::shared_ptr<ir::Instruction> inst);
 
 bool ScalarEvolutionAnalyzation::run(ir::Module *module) {
     logger::INFO("Running ScalarEvolutionAnalyzation...");
     scev_info = &module->opt_info.scev_info;
-    visited.clear();
+    // std::cout << module->to_string() << std::endl;
+    // visited.clear();
+    iter_cnt.clear();
     for (const auto &func : module->get_functions_ref()) {
         for (const auto &block : func->get_basic_blocks_ref()) {
             auto loop = find_in_loop_header(func, block);
-            for (const auto &inst : block->get_instructions_ref()) {
-                if (auto phi = std::dynamic_pointer_cast<ir::Phi>(inst); phi && phi->get_operands_ref().size() == 4) {
-                    basic_induce_var_analysis(phi, loop);
+            bool modified = false;
+            do {
+                modified = false;
+                for (const auto &inst : block->get_instructions_ref()) {
+                    if (auto phi = std::dynamic_pointer_cast<ir::Phi>(inst);
+                        phi && phi->get_operands_ref().size() == 4) {
+                        modified |= basic_induce_var_analysis(phi, loop);
+                    }
                 }
-            }
+            } while (modified);
         }
 
         for (const auto &block : func->get_basic_blocks_ref()) {
@@ -129,21 +140,21 @@ static std::optional<std::shared_ptr<SCEVExpr>> fold_mul(std::shared_ptr<SCEVExp
     return std::nullopt;
 }
 
-static void basic_induce_var_analysis(std::shared_ptr<ir::Phi> phi,
+static bool basic_induce_var_analysis(std::shared_ptr<ir::Phi> phi,
                                       std::optional<std::shared_ptr<ir::opt_support::LoopInfo>> loop) {
-    if (visited.count(phi)) return;
-    visited.insert(phi);
+    if (iter_cnt[phi] >= MAX_ITER_CNT) return false;
+    iter_cnt[phi]++;
     auto initial = get_initial(phi, loop);
     auto next = get_next(phi, loop);
 
     auto next_add_inst = std::dynamic_pointer_cast<ir::Add>(next);
-    if (!next_add_inst) return;
+    if (!next_add_inst) return false;
 
     auto op1 = next_add_inst->get_operands_ref()[0];
     auto op2 = next_add_inst->get_operands_ref()[1];
     if (op1 == phi || op2 == phi) {
         auto c = op1 == phi ? op2 : op1;
-        if (!std::dynamic_pointer_cast<ir::ConstantInt>(c)) return;
+        if (!std::dynamic_pointer_cast<ir::ConstantInt>(c) && !scev_info->contains(c)) return false;
         auto init_expr = scev_info->query(initial);
         auto inc_expr = scev_info->query(c);
         if (init_expr.has_value() && inc_expr.has_value()) {
@@ -153,8 +164,10 @@ static void basic_induce_var_analysis(std::shared_ptr<ir::Phi> phi,
             auto new_expr = std::make_shared<SCEVExpr>(
                 SCEVType::ADD_REC, std::move(operands), loop.has_value() ? loop.value() : nullptr);
             scev_info->add_expr(phi, std::move(new_expr));
+            return true;
         }
     }
+    return false;
 }
 
 static void general_induce_var_analysis(std::shared_ptr<ir::Instruction> inst) {

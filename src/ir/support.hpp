@@ -124,6 +124,8 @@ struct IndVarInfo {
     std::shared_ptr<ir::Value> alu;
     enum CondType { LE, LT, GE, GT, EQ, NE } cond_type;
     std::shared_ptr<ir::Value> step;
+
+    friend std::ostream &operator<<(std::ostream &os, const IndVarInfo &info);
 };
 
 struct LoopInfo {
@@ -162,6 +164,8 @@ struct LoopInfo {
     [[nodiscard]] std::shared_ptr<ir::BasicBlock> latch() const { return *latches.begin(); }
     // trick count * instructions count
     [[nodiscard]] std::optional<int> size() const;
+
+    friend std::ostream &operator<<(std::ostream &os, const LoopInfo &loop);
 };
 class LoopForest {
     std::vector<std::shared_ptr<LoopInfo>> top_loops;
