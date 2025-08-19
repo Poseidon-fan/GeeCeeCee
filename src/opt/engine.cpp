@@ -456,7 +456,10 @@ void OptEngine::init() {
         ADCE,
         GepLiftGrp,
         SimplifyCFGGrp,
-        ReduceConstraints
+        ReduceConstraints,
+        BrInline,
+        ADCE,
+        SCCP,
     });
 
     cycle({
