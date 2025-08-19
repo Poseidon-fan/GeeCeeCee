@@ -437,15 +437,11 @@ void OptEngine::init() {
         ADCE,
         GCMGVN,
         EliminateTailRecursion,
-        // ConstexprFunctionEvaluationGrp,
+        ConstexprFunctionEvaluationGrp,
         InlineFunc,
         LocalizeGlobalScalar,
         BuildSSA,
-        // CSE,
-        // 加在这有问题：SimplifyCFGPro,
         ReassociateGrp,
-
-        // LoopInterchangeGrp,
         ReduceConstraints,
         LiftLocalArray,
         MoveLoopInvariant,
@@ -464,9 +460,7 @@ void OptEngine::init() {
     });
 
     cycle({
-        // GepFuseGrp,
         LiftLocalArray,
-        // ConstIdx2ValueGrp,
         FoldConstant,
         LoopGEPCombineGrp,
         DCE,
@@ -483,8 +477,6 @@ void OptEngine::init() {
         LoopElimination,
         LoadEliminationGrp,
         GepSplittingGrp,
-
-        // LoopInterchangeGrp,
         ReduceLoopStrength,
         ReplaceIndVar,
         UnrollLoop,
