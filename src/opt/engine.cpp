@@ -473,6 +473,9 @@ void OptEngine::init() {
         BrInline,
         ADCE,
         SCCP,
+        FunctionMemoizationGrp,
+        GCMGVN,
+        MergeBlock,
     });
 
     cycle({
@@ -487,7 +490,6 @@ void OptEngine::init() {
         ConstexprFunctionEvaluationGrp,
         SCCP,
         SimplifyCFGPro,
-        FunctionMemoizationGrp,
         BrInline,
         MergeBlock,
         GCMGVN,
