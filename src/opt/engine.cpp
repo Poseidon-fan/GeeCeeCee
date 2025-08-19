@@ -431,7 +431,7 @@ void OptEngine::init() {
         ADCE,
         GCMGVN,
         EliminateTailRecursion,
-        // ConstexprFunctionEvaluationGrp,
+        ConstexprFunctionEvaluationGrp,
         InlineFunc,
         LocalizeGlobalScalar,
         BuildSSA,
@@ -454,7 +454,6 @@ void OptEngine::init() {
         ADCE,
         GepLiftGrp,
         SimplifyCFGGrp,
-        ConstexprFunctionEvaluationGrp,
     });
 
     cycle({
@@ -467,7 +466,7 @@ void OptEngine::init() {
         ADCE,
         RemovePhi,
         FoldConstant,
-        // ConstexprFunctionEvaluationGrp,
+        ConstexprFunctionEvaluationGrp,
         SCCP,
         SimplifyCFGPro,
         BrInline,
