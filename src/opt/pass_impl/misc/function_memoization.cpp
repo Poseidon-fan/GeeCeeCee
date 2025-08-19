@@ -24,10 +24,14 @@ struct MemoizationCandidate {
 static bool modified = false;
 static std::vector<MemoizationCandidate> candidates_to_memoize;
 
-// Configuration
+// Configuration - optimized for performance
 static constexpr int MIN_RECURSIVE_CALLS = 2;
-static constexpr int CACHE_SIZE = 1021;  // Prime number for better hash distribution
-static constexpr int HASH_FACTOR = 7;    // Hash factor
+static constexpr int CACHE_SIZE = 16384;                // 2^14 for efficient bitwise AND indexing
+static constexpr uint32_t HASH_CONST_1 = 2654435761U;   // Knuth's multiplicative hash constant
+static constexpr uint32_t HASH_CONST_2 = 2246822519U;   // Another good hash constant
+static constexpr uint32_t HASH_CONST_3 = 3266489917U;   // Third hash constant
+static constexpr uint32_t HASH_OFFSET_1 = 0x9E3779B9U;  // Golden ratio based offset
+static constexpr uint32_t HASH_OFFSET_2 = 0x85EBCA6BU;  // Another offset
 
 // Check if function is suitable for memoization
 static bool analyze_function_for_memoization(std::shared_ptr<ir::Function> func, MemoizationCandidate &result) {
@@ -129,20 +133,17 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
         ++split_point;
     }
 
-    // Create all blocks first
+    // Create blocks (simplified - no hash fix needed with power-of-2 cache)
     auto cache_lookup_block = std::make_shared<ir::BasicBlock>(func, "cache_lookup");
-    auto hash_fix_block = std::make_shared<ir::BasicBlock>(func, "hash_fix");
     auto hash_continue_block = std::make_shared<ir::BasicBlock>(func, "hash_continue");
     auto check_args_block = std::make_shared<ir::BasicBlock>(func, "check_args");
     auto cache_hit_block = std::make_shared<ir::BasicBlock>(func, "cache_hit");
     auto compute_block = std::make_shared<ir::BasicBlock>(func, "compute");
 
-    // Insert blocks in execution order to avoid forward references
+    // Insert blocks in execution order
     auto insert_pos = std::next(entry_block->node);
     func->add_basic_block(insert_pos, cache_lookup_block);
     insert_pos = std::next(cache_lookup_block->node);
-    func->add_basic_block(insert_pos, hash_fix_block);
-    insert_pos = std::next(hash_fix_block->node);
     func->add_basic_block(insert_pos, hash_continue_block);
     insert_pos = std::next(hash_continue_block->node);
     func->add_basic_block(insert_pos, check_args_block);
@@ -188,60 +189,68 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
     // === Cache Lookup Block ===
     auto zero_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), 0);
     auto one_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), 1);
-    auto factor_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), HASH_FACTOR);
-    auto cache_size_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), CACHE_SIZE);
+    auto cache_mask_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), CACHE_SIZE - 1);
     auto entry_size_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), entry_size);
 
-    // Compute hash: hash = (arg0 + arg1 * 7 + arg2 * 49 + ...) % CACHE_SIZE
-    std::shared_ptr<ir::Value> hash_val = args[0];  // Start with first argument
-    std::shared_ptr<ir::Value> current_factor = factor_const;
+    // High-performance multiplicative hash for better distribution
+    // hash = (arg0 * C1) ^ ((arg1 + OFFSET1) * C2) ^ ((arg2 + OFFSET2) * C3) ^ ...
+    std::shared_ptr<ir::Value> hash_val = zero_const;
 
-    for (size_t i = 1; i < args.size(); ++i) {
-        auto arg_contrib = ir::Mul::create(cache_lookup_block, args[i], current_factor, gen_local_var_name());
-        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg_contrib);
-
-        auto new_hash = ir::Add::create(cache_lookup_block, hash_val, arg_contrib, gen_local_var_name());
-        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), new_hash);
-        hash_val = new_hash;
-
-        if (i + 1 < args.size()) {
-            auto new_factor = ir::Mul::create(cache_lookup_block, current_factor, factor_const, gen_local_var_name());
-            cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), new_factor);
-            current_factor = new_factor;
-        }
+    if (args.size() >= 1) {
+        auto hash1_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_1));
+        auto arg0_hash = ir::Mul::create(cache_lookup_block, args[0], hash1_const, gen_local_var_name());
+        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg0_hash);
+        hash_val = arg0_hash;
     }
 
-    // hash_index = (hash % CACHE_SIZE) * entry_size
-    auto hash_mod = ir::SRem::create(cache_lookup_block, hash_val, cache_size_const, gen_local_var_name());
-    cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), hash_mod);
+    if (args.size() >= 2) {
+        auto offset1_const =
+            std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_OFFSET_1));
+        auto hash2_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_2));
+        auto arg1_offset = ir::Add::create(cache_lookup_block, args[1], offset1_const, gen_local_var_name());
+        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg1_offset);
+        auto arg1_hash = ir::Mul::create(cache_lookup_block, arg1_offset, hash2_const, gen_local_var_name());
+        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg1_hash);
+        auto new_hash = ir::Xor::create(cache_lookup_block, hash_val, arg1_hash, gen_local_var_name());
+        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), new_hash);
+        hash_val = new_hash;
+    }
 
-    // Make hash positive
-    auto hash_neg =
-        ir::ICmp::create(cache_lookup_block, ir::ICmp::ICmpType::SLT, hash_mod, zero_const, gen_local_var_name());
-    cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), hash_neg);
+    if (args.size() >= 3) {
+        auto offset2_const =
+            std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_OFFSET_2));
+        auto hash3_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_3));
+        auto arg2_offset = ir::Add::create(cache_lookup_block, args[2], offset2_const, gen_local_var_name());
+        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg2_offset);
+        auto arg2_hash = ir::Mul::create(cache_lookup_block, arg2_offset, hash3_const, gen_local_var_name());
+        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg2_hash);
+        auto new_hash = ir::Xor::create(cache_lookup_block, hash_val, arg2_hash, gen_local_var_name());
+        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), new_hash);
+        hash_val = new_hash;
+    }
 
-    auto hash_corrected = ir::Add::create(cache_lookup_block, hash_mod, cache_size_const, gen_local_var_name());
-    cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), hash_corrected);
+    // For 4+ args, continue the pattern (if needed)
+    if (args.size() >= 4) {
+        auto hash4_const =
+            std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_1 ^ HASH_CONST_2));
+        auto arg3_hash = ir::Mul::create(cache_lookup_block, args[3], hash4_const, gen_local_var_name());
+        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), arg3_hash);
+        auto final_hash = ir::Xor::create(cache_lookup_block, hash_val, arg3_hash, gen_local_var_name());
+        cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), final_hash);
+        hash_val = final_hash;
+    }
 
-    // hash_fix_block and hash_continue_block already created above
+    // Efficient indexing: slot = hash & (CACHE_SIZE - 1)  [NO srem needed!]
+    auto cache_slot = ir::And::create(cache_lookup_block, hash_val, cache_mask_const, gen_local_var_name());
+    cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), cache_slot);
 
-    auto hash_branch =
-        ir::Br::create(cache_lookup_block, hash_neg, hash_fix_block, hash_continue_block, gen_local_var_name());
-    cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), hash_branch);
+    // Since we use power-of-2 cache size, no need for hash fix blocks
+    // Jump directly to cache lookup logic
+    auto direct_jump = ir::Br::create(cache_lookup_block, hash_continue_block, gen_local_var_name());
+    cache_lookup_block->add_instruction(cache_lookup_block->get_instructions_ref().end(), direct_jump);
 
-    // Hash fix block
-    auto fix_jump = ir::Br::create(hash_fix_block, hash_continue_block, gen_local_var_name());
-    hash_fix_block->add_instruction(hash_fix_block->get_instructions_ref().end(), fix_jump);
-
-    // Hash continue block with phi
-    auto positive_hash = ir::Phi::create(hash_continue_block,
-                                         {hash_mod, hash_corrected},
-                                         {cache_lookup_block, hash_fix_block},
-                                         ir::IntegerType::get(32),
-                                         gen_local_var_name());
-    hash_continue_block->add_instruction(hash_continue_block->get_instructions_ref().end(), positive_hash);
-
-    auto cache_index = ir::Mul::create(hash_continue_block, positive_hash, entry_size_const, gen_local_var_name());
+    // Hash continue block: compute cache index
+    auto cache_index = ir::Mul::create(hash_continue_block, cache_slot, entry_size_const, gen_local_var_name());
     hash_continue_block->add_instruction(hash_continue_block->get_instructions_ref().end(), cache_index);
 
     // Get cache entry pointer
@@ -328,8 +337,8 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
 
     for (auto &block : blocks_to_process) {
         // Skip our newly created blocks
-        if (block == entry_block || block == cache_lookup_block || block == hash_fix_block ||
-            block == hash_continue_block || block == check_args_block || block == cache_hit_block)
+        if (block == entry_block || block == cache_lookup_block || block == hash_continue_block ||
+            block == check_args_block || block == cache_hit_block)
             continue;
 
         auto tail = block->tail_instruction();
@@ -337,44 +346,61 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
             if (!ret->get_operands_ref().empty()) {
                 auto ret_val = ret->get_operands_ref()[0];
 
-                // Recompute cache location in this block
-                // Hash calculation (same as in lookup block)
-                std::shared_ptr<ir::Value> local_hash = args[0];
-                std::shared_ptr<ir::Value> local_factor = factor_const;
+                // Recompute cache location with optimized hash (same as lookup)
+                std::shared_ptr<ir::Value> local_hash = zero_const;
 
-                for (size_t i = 1; i < args.size(); ++i) {
-                    auto contrib = ir::Mul::create(block, args[i], local_factor, gen_local_var_name());
-                    block->add_instruction(ret->node, contrib);
-
-                    auto new_hash = ir::Add::create(block, local_hash, contrib, gen_local_var_name());
-                    block->add_instruction(ret->node, new_hash);
-                    local_hash = new_hash;
-
-                    if (i + 1 < args.size()) {
-                        auto new_factor = ir::Mul::create(block, local_factor, factor_const, gen_local_var_name());
-                        block->add_instruction(ret->node, new_factor);
-                        local_factor = new_factor;
-                    }
+                if (args.size() >= 1) {
+                    auto hash1_const =
+                        std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_1));
+                    auto arg0_hash = ir::Mul::create(block, args[0], hash1_const, gen_local_var_name());
+                    block->add_instruction(ret->node, arg0_hash);
+                    local_hash = arg0_hash;
                 }
 
-                auto local_hash_mod = ir::SRem::create(block, local_hash, cache_size_const, gen_local_var_name());
-                block->add_instruction(ret->node, local_hash_mod);
+                if (args.size() >= 2) {
+                    auto offset1_const =
+                        std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_OFFSET_1));
+                    auto hash2_const =
+                        std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_2));
+                    auto arg1_offset = ir::Add::create(block, args[1], offset1_const, gen_local_var_name());
+                    block->add_instruction(ret->node, arg1_offset);
+                    auto arg1_hash = ir::Mul::create(block, arg1_offset, hash2_const, gen_local_var_name());
+                    block->add_instruction(ret->node, arg1_hash);
+                    auto new_local_hash = ir::Xor::create(block, local_hash, arg1_hash, gen_local_var_name());
+                    block->add_instruction(ret->node, new_local_hash);
+                    local_hash = new_local_hash;
+                }
 
-                // Make positive (simplified using conditional add)
-                auto local_hash_neg =
-                    ir::ICmp::create(block, ir::ICmp::ICmpType::SLT, local_hash_mod, zero_const, gen_local_var_name());
-                block->add_instruction(ret->node, local_hash_neg);
+                if (args.size() >= 3) {
+                    auto offset2_const =
+                        std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_OFFSET_2));
+                    auto hash3_const =
+                        std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), static_cast<int>(HASH_CONST_3));
+                    auto arg2_offset = ir::Add::create(block, args[2], offset2_const, gen_local_var_name());
+                    block->add_instruction(ret->node, arg2_offset);
+                    auto arg2_hash = ir::Mul::create(block, arg2_offset, hash3_const, gen_local_var_name());
+                    block->add_instruction(ret->node, arg2_hash);
+                    auto new_local_hash2 = ir::Xor::create(block, local_hash, arg2_hash, gen_local_var_name());
+                    block->add_instruction(ret->node, new_local_hash2);
+                    local_hash = new_local_hash2;
+                }
 
-                auto neg_mask = ir::ZExt::create(block, local_hash_neg, ir::IntegerType::get(32), gen_local_var_name());
-                block->add_instruction(ret->node, neg_mask);
+                if (args.size() >= 4) {
+                    auto hash4_const = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32),
+                                                                         static_cast<int>(HASH_CONST_1 ^ HASH_CONST_2));
+                    auto arg3_hash = ir::Mul::create(block, args[3], hash4_const, gen_local_var_name());
+                    block->add_instruction(ret->node, arg3_hash);
+                    auto new_local_hash3 = ir::Xor::create(block, local_hash, arg3_hash, gen_local_var_name());
+                    block->add_instruction(ret->node, new_local_hash3);
+                    local_hash = new_local_hash3;
+                }
 
-                auto correction = ir::Mul::create(block, neg_mask, cache_size_const, gen_local_var_name());
-                block->add_instruction(ret->node, correction);
+                // Efficient slot calculation: slot = hash & (CACHE_SIZE - 1)
+                auto local_cache_slot = ir::And::create(block, local_hash, cache_mask_const, gen_local_var_name());
+                block->add_instruction(ret->node, local_cache_slot);
 
-                auto final_hash = ir::Add::create(block, local_hash_mod, correction, gen_local_var_name());
-                block->add_instruction(ret->node, final_hash);
-
-                auto local_cache_index = ir::Mul::create(block, final_hash, entry_size_const, gen_local_var_name());
+                auto local_cache_index =
+                    ir::Mul::create(block, local_cache_slot, entry_size_const, gen_local_var_name());
                 block->add_instruction(ret->node, local_cache_index);
 
                 auto local_cache_entry =
@@ -423,7 +449,7 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
         }
     }
 
-    logger::INFO("Added complete memoization for function: ",
+    logger::INFO("Added optimized memoization for function: ",
                  func->get_name(),
                  " with cache size ",
                  total_size,
@@ -431,7 +457,7 @@ static void add_memoization_to_function(const MemoizationCandidate &candidate, i
                  CACHE_SIZE,
                  " entries of ",
                  entry_size,
-                 " elements each)");
+                 " elements each, using bitwise AND indexing)");
 
     modified = true;
 }
