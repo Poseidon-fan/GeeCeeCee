@@ -46,8 +46,8 @@ std::optional<std::shared_ptr<ir::Constant>> eval_function(ir::Module *module,
                                                            const std::shared_ptr<ir::Function> &func,
                                                            const std::vector<std::shared_ptr<ir::Constant>> &args) {
     // Increase time budget (10s) and recursion depth for heavy constexpr evaluation
-    opt::exec::Interpreter interpreter{1000'000'000'000ULL, 1 << 20, 8192, false};
-    interpreter.setStepBudget(100'000'0000ULL);  // allow up to 50M steps
+    opt::exec::Interpreter interpreter{1000'000'000'00ULL, 1 << 20, 8192, false};
+    interpreter.setStepBudget(100'000'000ULL);  // allow up to 50M steps
 
     auto res = interpreter.execute(*module, func, args, nullptr);
     if (std::holds_alternative<std::shared_ptr<ir::Constant>>(res)) return std::get<std::shared_ptr<ir::Constant>>(res);
