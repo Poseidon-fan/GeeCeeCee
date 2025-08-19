@@ -82,6 +82,7 @@ COMMON_PASS(ConstIdx2Value);
 COMMON_PASS(LoopInterchange);
 COMMON_PASS(RangeFolding);
 COMMON_PASS(ModuloLoopOptimization);
+COMMON_PASS(FunctionMemoization);
 }  // namespace opt::pass
 
 #endif  // GEECEECEE_OPT_PASS_HPP

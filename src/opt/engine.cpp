@@ -189,6 +189,7 @@ void OptEngine::init() {
     USE_PASS(Unconditional_Br_Inlining);
     USE_PASS(RangeFolding);
     USE_PASS(ModuloLoopOptimization);
+    USE_PASS(FunctionMemoization);
     // define groups rules
     // clang-format off
 
@@ -437,6 +438,11 @@ void OptEngine::init() {
         ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC})
         ->expose({DCE, ADCE});
 
+    DEFINE_GROUP(FunctionMemoizationGrp)
+        ->execute({{FunctionMemoization, false}})
+        ->require({CALL_GRAPH, SIDE_EFFECT})
+        ->disable({CFG, DOM});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -449,6 +455,7 @@ void OptEngine::init() {
         LocalizeGlobalScalar,
         BuildSSA,
         ReassociateGrp,
+        // FunctionMemoizationGrp,
         ReduceConstraints,
         LiftLocalArray,
         MoveLoopInvariant,
@@ -464,7 +471,8 @@ void OptEngine::init() {
         GepLiftGrp,
         SimplifyCFGGrp,
         ReduceConstraints,
-        OptimizeModuloLoops
+        // OptimizeModuloLoops,
+        // FunctionMemoizationGrp
     });
 
     cycle({
@@ -477,7 +485,8 @@ void OptEngine::init() {
         FoldConstant,
         FoldRange,
         ConstexprFunctionEvaluationGrp,
-        OptimizeModuloLoops,
+        // OptimizeModuloLoops,
+        FunctionMemoizationGrp,
         SCCP,
         SimplifyCFGPro,
         BrInline,
