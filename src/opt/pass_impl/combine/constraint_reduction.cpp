@@ -179,7 +179,7 @@ static std::shared_ptr<ir::ConstantInt> false_val = std::make_shared<ir::Constan
 static void collect_facts(std::shared_ptr<ir::Function> func);
 static void spread_facts(std::shared_ptr<ir::Function> func);
 static void reduce(std::shared_ptr<ir::Function> func);
-static void replace_conditional_br(std::shared_ptr<ir::Function> func);
+void replace_conditional_br(std::shared_ptr<ir::Function> func);
 
 bool ConstraintReduction::run(ir::Module *module) {
     logger::INFO("Running ConstraintReduction...");
@@ -870,7 +870,7 @@ static void unconditional_redirect(std::shared_ptr<ir::Br> cond_br, std::shared_
     }
 }
 
-static void replace_conditional_br(std::shared_ptr<ir::Function> func) {
+void replace_conditional_br(std::shared_ptr<ir::Function> func) {
     for (const auto &block : func->get_basic_blocks_ref()) {
         for (const auto &inst : block->get_instructions_ref()) {
             auto br = std::dynamic_pointer_cast<ir::Br>(inst);

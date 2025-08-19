@@ -57,6 +57,11 @@ void IntegerRange::sync() {
     }
 }
 
+bool IntegerRange::intersect_with(const IntegerRange &other) const {
+    return std::max(min_val, other.min_val) <= std::min(max_val, other.max_val) &&
+           (((ones | other.zeros) & (ones | other.ones)) == 0);
+}
+
 IntegerRange IntegerRange::intersect_set(const IntegerRange &rhs) const {
     IntegerRange res;
     res.set_range(std::max(min_val, rhs.min_val), std::min(max_val, rhs.max_val));
@@ -190,24 +195,24 @@ IntegerRange IntegerRange::operator*(const IntegerRange &rhs) const {
     if (!is_overflow(s1) && !is_overflow(s2) && !is_overflow(s3) && !is_overflow(s4))
         res.set_range(std::min(std::min(s1, s2), std::min(s3, s4)), std::max(std::max(s1, s2), std::max(s3, s4)));
 
-    auto [lhs_suffix, lhs_suffix_len] = infer_suffix();
-    auto [rhs_suffix, rhs_suffix_len] = rhs.infer_suffix();
+    // auto [lhs_suffix, lhs_suffix_len] = infer_suffix();
+    // auto [rhs_suffix, rhs_suffix_len] = rhs.infer_suffix();
 
-    if (lhs_suffix_len && rhs_suffix_len) {
-        const auto len = std::min(lhs_suffix_len, rhs_suffix_len);
-        const auto mask = (len >= 32U ? 0xffffffff : ((1U << len) - 1));
-        const auto val = lhs_suffix * rhs_suffix;
-        res.set_known_bits((~val) & mask, val & mask);
-    } else if (lhs_suffix_len) {
-        const auto len = lhs_suffix ? static_cast<uint32_t>(__builtin_clz(lhs_suffix)) : lhs_suffix_len;
-        const auto mask = (len >= 32U ? 0xffffffff : ((1U << len) - 1));
-        res.set_known_bits(mask, 0);
-    } else if (rhs_suffix_len) {
-        const auto length = rhs_suffix ? static_cast<uint32_t>(__builtin_ctz(rhs_suffix)) : rhs_suffix_len;
-        const auto mask = (length >= 32U ? 0xffffffff : ((1U << length) - 1));
-        res.set_known_bits(mask, 0);
-    }
-    res.sync();
+    // if (lhs_suffix_len && rhs_suffix_len) {
+    //     const auto len = std::min(lhs_suffix_len, rhs_suffix_len);
+    //     const auto mask = (len >= 32U ? 0xffffffff : ((1U << len) - 1));
+    //     const auto val = lhs_suffix * rhs_suffix;
+    //     res.set_known_bits((~val) & mask, val & mask);
+    // } else if (lhs_suffix_len) {
+    //     const auto len = lhs_suffix ? static_cast<uint32_t>(__builtin_clz(lhs_suffix)) : lhs_suffix_len;
+    //     const auto mask = (len >= 32U ? 0xffffffff : ((1U << len) - 1));
+    //     res.set_known_bits(mask, 0);
+    // } else if (rhs_suffix_len) {
+    //     const auto length = rhs_suffix ? static_cast<uint32_t>(__builtin_ctz(rhs_suffix)) : rhs_suffix_len;
+    //     const auto mask = (length >= 32U ? 0xffffffff : ((1U << length) - 1));
+    //     res.set_known_bits(mask, 0);
+    // }
+    // res.sync();
     return res;
 }
 

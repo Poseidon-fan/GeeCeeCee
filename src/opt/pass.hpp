@@ -80,6 +80,7 @@ COMMON_PASS(GepFuse);
 COMMON_PASS(LoopGEPCombine);
 COMMON_PASS(ConstIdx2Value);
 COMMON_PASS(LoopInterchange);
+COMMON_PASS(RangeFolding);
 }  // namespace opt::pass
 
 #endif  // GEECEECEE_OPT_PASS_HPP

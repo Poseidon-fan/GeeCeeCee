@@ -62,6 +62,7 @@ public:
     [[nodiscard]] int64_t max() const { return max_val; }
     [[nodiscard]] int64_t min() const { return min_val; }
     [[nodiscard]] bool is_any() const { return *this == IntegerRange(); }
+    [[nodiscard]] bool intersect_with(const IntegerRange &other) const;
 
     void sync();
     [[nodiscard]] IntegerRange intersect_set(const IntegerRange &rhs) const;

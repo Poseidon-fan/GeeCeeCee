@@ -187,6 +187,7 @@ void OptEngine::init() {
     USE_PASS(ScalarReplacementOfAggregates);
     USE_PASS(LocalArrayLift);
     USE_PASS(Unconditional_Br_Inlining);
+    USE_PASS(RangeFolding);
     // define groups rules
     // clang-format off
 
@@ -424,6 +425,11 @@ void OptEngine::init() {
         ->require({CFG, DOM})
         ->disable({});
 
+    DEFINE_GROUP(FoldRange)
+        ->execute({{IntegerRangeAnalyzation, false}, {RangeFolding, false}})
+        ->follow({BrInline, ADCE})
+        ->disable({DOM, LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CALL_GRAPH});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -431,7 +437,7 @@ void OptEngine::init() {
         ADCE,
         GCMGVN,
         EliminateTailRecursion,
-        ConstexprFunctionEvaluationGrp,
+        // ConstexprFunctionEvaluationGrp,
         InlineFunc,
         LocalizeGlobalScalar,
         BuildSSA,
@@ -454,6 +460,7 @@ void OptEngine::init() {
         ADCE,
         GepLiftGrp,
         SimplifyCFGGrp,
+        ReduceConstraints
     });
 
     cycle({
@@ -466,6 +473,7 @@ void OptEngine::init() {
         ADCE,
         RemovePhi,
         FoldConstant,
+        FoldRange,
         ConstexprFunctionEvaluationGrp,
         SCCP,
         SimplifyCFGPro,
