@@ -42,8 +42,8 @@ static bool analyze_phi_for_modulo_recurrence(std::shared_ptr<ir::Phi> phi,
     std::shared_ptr<ir::Value> init_val = nullptr;
     std::shared_ptr<ir::Value> update_val = nullptr;
 
-    std::cout << "[ModuloOpt] analyzing phi: " << phi->get_name() << " in loop header: " << loop->header->get_name()
-              << std::endl;
+    // std::cout << "[ModuloOpt] analyzing phi: " << phi->get_name() << " in loop header: " << loop->header->get_name()
+    //           << std::endl;
 
     for (size_t i = 1; i < phi->get_operands_ref().size(); i += 2) {
         auto block = std::dynamic_pointer_cast<ir::BasicBlock>(phi->get_operands_ref()[i]);
@@ -57,7 +57,7 @@ static bool analyze_phi_for_modulo_recurrence(std::shared_ptr<ir::Phi> phi,
     }
 
     if (!init_val || !update_val) {
-        std::cout << "[ModuloOpt]   skip: missing init/update for phi " << phi->get_name() << std::endl;
+        // std::cout << "[ModuloOpt]   skip: missing init/update for phi " << phi->get_name() << std::endl;
         return false;
     }
 
@@ -69,21 +69,21 @@ static bool analyze_phi_for_modulo_recurrence(std::shared_ptr<ir::Phi> phi,
 
     auto srem_inst = std::dynamic_pointer_cast<ir::SRem>(update_val);
     if (!srem_inst) {
-        std::cout << "[ModuloOpt]   skip: update is not srem for phi " << phi->get_name() << std::endl;
+        // std::cout << "[ModuloOpt]   skip: update is not srem for phi " << phi->get_name() << std::endl;
         return false;
     }
 
     // Check modulus is constant
     auto modulus = std::dynamic_pointer_cast<ir::ConstantInt>(srem_inst->get_operands_ref()[1]);
     if (!modulus || modulus->get_val() <= 0) {
-        std::cout << "[ModuloOpt]   skip: modulus not positive constant for phi " << phi->get_name() << std::endl;
+        // std::cout << "[ModuloOpt]   skip: modulus not positive constant for phi " << phi->get_name() << std::endl;
         return false;
     }
 
     // Check first operand is an add instruction
     auto add_inst = std::dynamic_pointer_cast<ir::Add>(srem_inst->get_operands_ref()[0]);
     if (!add_inst) {
-        std::cout << "[ModuloOpt]   skip: srem operand is not add for phi " << phi->get_name() << std::endl;
+        // std::cout << "[ModuloOpt]   skip: srem operand is not add for phi " << phi->get_name() << std::endl;
         return false;
     }
 
@@ -101,7 +101,7 @@ static bool analyze_phi_for_modulo_recurrence(std::shared_ptr<ir::Phi> phi,
     }
 
     if (!involves_phi || !step) {
-        std::cout << "[ModuloOpt]   skip: add does not involve phi+const for phi " << phi->get_name() << std::endl;
+        // std::cout << "[ModuloOpt]   skip: add does not involve phi+const for phi " << phi->get_name() << std::endl;
         return false;
     }
 
@@ -127,8 +127,8 @@ static bool analyze_phi_for_modulo_recurrence(std::shared_ptr<ir::Phi> phi,
     result.has_external_uses = has_external_uses;
     result.dyn_trip_count = nullptr;
 
-    std::cout << "[ModuloOpt]   candidate: step=" << step->get_val() << ", mod=" << modulus->get_val()
-              << ", external_uses=" << (has_external_uses ? 1 : 0) << std::endl;
+    // std::cout << "[ModuloOpt]   candidate: step=" << step->get_val() << ", mod=" << modulus->get_val()
+    //           << ", external_uses=" << (has_external_uses ? 1 : 0) << std::endl;
 
     return true;
 }
@@ -285,7 +285,7 @@ static void optimize_recurrence(const ModuloRecurrence &rec) {
     // Compute closed form: result = (init_val + N * step) mod modulus, where N can be static or dynamic
     std::shared_ptr<ir::Value> final_result;
     if (rec.dyn_trip_count) {
-        std::cout << "[ModuloOpt]   using dynamic trip_count value: " << rec.dyn_trip_count->get_name() << std::endl;
+        // std::cout << "[ModuloOpt]   using dynamic trip_count value: " << rec.dyn_trip_count->get_name() << std::endl;
         // Clamp N = max(N, 0)
         auto zero = std::make_shared<ir::ConstantInt>(ir::IntegerType::get(32), 0);
         auto is_pos =
@@ -344,8 +344,8 @@ static void optimize_recurrence(const ModuloRecurrence &rec) {
 // Detect modulo recurrences in a loop
 static void detect_modulo_recurrences(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
     if (!loop->trip_count.has_value() || loop->trip_count.value() <= 0) {
-        std::cout << "[ModuloOpt] skip loop header " << loop->header->get_name() << ": missing/invalid trip_count"
-                  << std::endl;
+        //    std::cout << "[ModuloOpt] skip loop header " << loop->header->get_name() << ": missing/invalid trip_count"
+        //           << std::endl;
     }
 
     // Analyze each phi variable in the loop header
@@ -359,11 +359,11 @@ static void detect_modulo_recurrences(std::shared_ptr<ir::opt_support::LoopInfo>
                 // Try derive dynamic trip count from canonical induction var
                 rec.dyn_trip_count = derive_dyn_trip_count(loop);
                 if (rec.dyn_trip_count) {
-                    std::cout << "[ModuloOpt]   found candidate with dynamic trip_count from indvar: "
-                              << rec.dyn_trip_count->get_name() << std::endl;
+                    // std::cout << "[ModuloOpt]   found candidate with dynamic trip_count from indvar: "
+                    //           << rec.dyn_trip_count->get_name() << std::endl;
                     recurrences_to_optimize.push_back(rec);
                 } else {
-                    std::cout << "[ModuloOpt]   found candidate but cannot optimize: no trip_count" << std::endl;
+                    // std::cout << "[ModuloOpt]   found candidate but cannot optimize: no trip_count" << std::endl;
                 }
             }
         }
@@ -388,7 +388,7 @@ bool ModuloLoopOptimization::run(ir::Module *module) {
         modified = true;
     }
 
-    std::cout << "[ModuloOpt] optimized recurrences: " << recurrences_to_optimize.size() << std::endl;
+    // std::cout << "[ModuloOpt] optimized recurrences: " << recurrences_to_optimize.size() << std::endl;
 
     return modified;
 }
