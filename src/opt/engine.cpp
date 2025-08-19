@@ -188,6 +188,7 @@ void OptEngine::init() {
     USE_PASS(LocalArrayLift);
     USE_PASS(Unconditional_Br_Inlining);
     USE_PASS(RangeFolding);
+    USE_PASS(ModuloLoopOptimization);
     // define groups rules
     // clang-format off
 
@@ -429,6 +430,12 @@ void OptEngine::init() {
         ->execute({{IntegerRangeAnalyzation, false}, {RangeFolding, false}})
         ->follow({BrInline, ADCE})
         ->disable({DOM, LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CALL_GRAPH});
+
+    DEFINE_GROUP(OptimizeModuloLoops)
+        ->execute({{ModuloLoopOptimization, false}})
+        ->require({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR})
+        ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC})
+        ->expose({DCE, ADCE});
 
     pre_lauch({
         LocalizeGlobalScalar,
