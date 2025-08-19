@@ -430,7 +430,7 @@ void OptEngine::init() {
         DCE,
         ADCE,
         GCMGVN,
-        // EliminateTailRecursion,
+        EliminateTailRecursion,
         ConstexprFunctionEvaluationGrp,
         InlineFunc,
         LocalizeGlobalScalar,
