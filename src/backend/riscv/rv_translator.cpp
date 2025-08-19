@@ -315,7 +315,6 @@ void RVTranslator::translate_binary_op(std::shared_ptr<ir::Instruction> inst, RV
         case ir::Instruction::InstructionType::ASHR:
             // 移位操作保持原有实现
             {
-                assert(false);
                 auto operand1 = get_operand(bb, operands[0]);
                 auto operand2 = get_operand(bb, operands[1]);
                 auto result = allocate_register();
@@ -1555,7 +1554,8 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
                 if (br_inst->is_cond_branch()) {
                     // 分支跳转优化：只支持有符号比较类型，无符号比较需要生成寄存器结果
                     if (cmp_type == CmpType::SLT || cmp_type == CmpType::SGE || cmp_type == CmpType::EQ ||
-                        cmp_type == CmpType::NE || cmp_type == CmpType::SGT || cmp_type == CmpType::SLE) {
+                        cmp_type == CmpType::NE || cmp_type == CmpType::SGT || cmp_type == CmpType::SLE ||
+                        cmp_type == CmpType::UGE) {
                         // 获取当前基本块和下一个基本块
                         auto current_block = br_inst->get_parent_block().lock();
                         auto parent_func = current_block->get_parent_func().lock();
@@ -1664,6 +1664,16 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
                                 }
                                 break;
                             }
+                            // case CmpType::UGE: {
+                            //     if (reverse_flag) {
+                            //         // flag=true: bgeu -> bltu
+                            //         branch_inst = RVBltu::create(lhs, rhs, jump_target);
+                            //     } else {
+                            //         // flag=false: bgeu -> bgeu
+                            //         branch_inst = RVBgeu::create(lhs, rhs, jump_target);
+                            //     }
+                            //     break;
+                            // }
                             default:
                                 need_result = true;
                                 break;
@@ -1710,6 +1720,10 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
                     bb->add_inst(RVSubw::create(result, rhs, lhs));
                     bb->add_inst(RVSlti::create(result, result, RVImmediate::create(1)));
                     break;
+                case CmpType::UGE:
+                    bb->add_inst(RVSubw::create(result, rhs, lhs));
+                    bb->add_inst(RVSltiu::create(result, result, RVImmediate::create(1)));
+                    break;
                 default:
                     assert(false && "[RVTranslator] 未实现的ICmp类型");
                     break;
@@ -1744,6 +1758,11 @@ void RVTranslator::translate_icmp(std::shared_ptr<ir::ICmp> icmp, RVBasicBlock::
         case CmpType::SGE: {
             bb->add_inst(RVSubw::create(result, rhs, lhs));
             bb->add_inst(RVSlti::create(result, result, RVImmediate::create(1)));
+            break;
+        }
+        case CmpType::UGE: {
+            bb->add_inst(RVSubw::create(result, rhs, lhs));
+            bb->add_inst(RVSltiu::create(result, result, RVImmediate::create(1)));
             break;
         }
         default:
