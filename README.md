@@ -544,9 +544,9 @@ DEFINE_GROUP(UnrollLoop)
 
 ### 其它优化
 
-| pass name            | description                                    |
-| -------------------- | ---------------------------------------------- |
-| FunctionMemoization  | 函数记忆化，对纯计算函数的参数构建查找表缓存。 |
-| GlobalCodeMotion     |                                                |
-| GlobalValueNumbering |                                                |
-| LocalValueNumbering  |                                                |
+| pass name            | description                                        |
+| -------------------- | -------------------------------------------------- |
+| FunctionMemoization  | 函数记忆化，对纯计算函数的参数构建查找表缓存。     |
+| GlobalCodeMotion     | 全局代码移动，跨越基本块移动代码以减少代码执行次数 |
+| GlobalValueNumbering | 全局值编号，对全局值进行公共子表达式消除           |
+| LocalValueNumbering  | 局部值变化，主要针对Load进行公共子表达式消除       |
