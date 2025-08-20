@@ -419,8 +419,9 @@ void OptEngine::init() {
 
     DEFINE_GROUP(LoopInterchangeGrp)
         ->execute({{LoopInterchange, false}})
-        ->require({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV})
+        ->require({LOOP, SIMPLE_LOOP, IND_VAR})
         ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC});
+    // ->require({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR})
 
     DEFINE_GROUP(BrInline)
         ->execute({{AnalyzeLoop, false},{BuildCallGraph, false}, {BuildSimpleLoop, false},{Unconditional_Br_Inlining, false},{BuildDominance, false}})
@@ -479,6 +480,7 @@ void OptEngine::init() {
         RemovePhi,
         GCMGVN,
         MergeBlock,
+        LoopInterchangeGrp,
     });
 
     cycle({

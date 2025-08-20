@@ -1,3 +1,4 @@
+#include <iostream>
 #include <memory>
 #include <unordered_set>
 
@@ -18,19 +19,35 @@ namespace opt::pass {
 
 static bool is_canonical_unit_step(const ir::opt_support::LoopInfo &loop) {
     // Check for a simple canonical indvar: init is ConstantInt, step is ConstantInt, ALU is Add
-    if (loop.ind_vars.empty()) return false;
+    std::cout << "[DEBUG] is_canonical_unit_step for loop " << loop.header->get_name() << " with "
+              << loop.ind_vars.size() << " ind_vars" << std::endl;
+
+    if (loop.ind_vars.empty()) {
+        std::cout << "[DEBUG] No induction variables found by analysis" << std::endl;
+        return false;
+    }
+
     for (const auto &info : loop.ind_vars) {
         auto step_c = std::dynamic_pointer_cast<ir::ConstantInt>(info.step);
         auto add_i = std::dynamic_pointer_cast<ir::Add>(info.alu);
         auto phi_i = std::dynamic_pointer_cast<ir::Phi>(info.ind_var);
+
+        std::cout << "[DEBUG] Indvar: step_c=" << (step_c ? "YES" : "NO") << ", add_i=" << (add_i ? "YES" : "NO")
+                  << ", phi_i=" << (phi_i ? "YES" : "NO") << std::endl;
+
         if (!step_c || !add_i || !phi_i) continue;
-        // Prefer step = 1 as canonical
+
+        std::cout << "[DEBUG] Step value: " << step_c->get_val() << std::endl;
         if (step_c->get_val() != 1) continue;
-        // Condition type should be a strict- or non-strict less-than
+
+        std::cout << "[DEBUG] Condition type: " << (int)info.cond_type << std::endl;
         if (info.cond_type != ir::opt_support::IndVarInfo::LT && info.cond_type != ir::opt_support::IndVarInfo::LE)
             continue;
+
+        std::cout << "[DEBUG] Found canonical unit step indvar" << std::endl;
         return true;
     }
+    std::cout << "[DEBUG] No canonical unit step indvar found" << std::endl;
     return false;
 }
 
@@ -80,70 +97,91 @@ struct CanonicalIndVar {
 };
 
 static inline std::optional<CanonicalIndVar> find_canonical_indvar(const ir::opt_support::LoopInfo &loop) {
-    // prefer info from analyses
+    std::cout << "[DEBUG] find_canonical_indvar for loop " << loop.header->get_name() << std::endl;
+
+    std::cout << "[DEBUG] Checking ind_vars analysis: " << loop.ind_vars.size() << " entries" << std::endl;
     for (const auto &info : loop.ind_vars) {
         auto phi = std::dynamic_pointer_cast<ir::Phi>(info.ind_var);
         auto step_c = std::dynamic_pointer_cast<ir::ConstantInt>(info.step);
         auto add_i = std::dynamic_pointer_cast<ir::Add>(info.alu);
         if (!phi || !step_c || !add_i) continue;
-        if (info.cond_type != ir::opt_support::IndVarInfo::LT) continue;
+        if (info.cond_type != ir::opt_support::IndVarInfo::LT && info.cond_type != ir::opt_support::IndVarInfo::LE)
+            continue;
         if (phi->get_parent_block().lock() != loop.header) continue;
+        std::cout << "[DEBUG] Found canonical indvar from analysis" << std::endl;
         return CanonicalIndVar{phi, info.init, add_i, info.bound, step_c->get_val()};
     }
-    // fallback: pattern match in header
-    for (const auto &phi : ::opt::util::get_phis(loop.header)) {
-        if (phi->get_operands_ref().size() != 4) continue;
-        std::shared_ptr<ir::Value> init = nullptr, back = nullptr;
-        for (size_t i = 0; i < 4; i += 2) {
-            auto from = std::dynamic_pointer_cast<ir::BasicBlock>(phi->get_operands_ref()[i + 1]);
-            if (!from) continue;
-            if (loop.contains(from))
-                back = phi->get_operands_ref()[i];
-            else
-                init = phi->get_operands_ref()[i];
-        }
-        auto add_i = std::dynamic_pointer_cast<ir::Add>(back);
-        if (!add_i) continue;
-        auto &ops = add_i->get_operands_ref();
-        std::shared_ptr<ir::ConstantInt> step_c;
-        if (ops[0] == phi)
-            step_c = std::dynamic_pointer_cast<ir::ConstantInt>(ops[1]);
-        else if (ops[1] == phi)
-            step_c = std::dynamic_pointer_cast<ir::ConstantInt>(ops[0]);
-        else
-            continue;
-        if (!step_c) continue;
-        auto br = std::dynamic_pointer_cast<ir::Br>(loop.header->tail_instruction());
-        if (!br || !br->is_cond_branch()) continue;
-        auto cmp = std::dynamic_pointer_cast<ir::ICmp>(br->get_operands_ref()[0]);
-        if (!cmp || cmp->get_cmp_type() != ir::ICmp::ICmpType::SLT) continue;
-        auto lhs = cmp->get_operands_ref()[0];
-        auto rhs = cmp->get_operands_ref()[1];
-        std::shared_ptr<ir::Value> bound = (lhs == phi ? rhs : (rhs == phi ? lhs : nullptr));
-        if (!bound) continue;
-        return CanonicalIndVar{phi, init, add_i, bound, step_c->get_val()};
-    }
+
+    std::cout << "[DEBUG] No canonical indvar found by analysis" << std::endl;
     return std::nullopt;
 }
 
 static inline bool is_perfectly_nested(const std::shared_ptr<ir::opt_support::LoopInfo> &outer,
                                        std::shared_ptr<ir::opt_support::LoopInfo> &inner) {
-    if (!outer) return false;
-    if (outer->children.size() != 1) return false;
-    inner = outer->children.front();
-    // Require single latch for simplicity
-    if (outer->latches.size() != 1) return false;
-    if (inner->latches.size() != 1) return false;
-    // Require header dominance already satisfied by analysis; ensure inner header is in outer blocks
-    if (!outer->contains(inner->header)) return false;
-    // Entry to inner should come from a block within outer (ideally from outer header/body)
-    if (inner->enterings.empty()) return false;
-    for (const auto &ent : inner->enterings) {
-        if (!outer->contains(ent)) return false;
+    std::cout << "[DEBUG] Checking perfect nesting for outer loop: " << outer->header->get_name() << std::endl;
+
+    if (!outer) {
+        std::cout << "[DEBUG] Outer loop is null" << std::endl;
+        return false;
     }
+
+    std::cout << "[DEBUG] Outer loop has " << outer->children.size() << " children" << std::endl;
+    if (outer->children.size() != 1) {
+        std::cout << "[DEBUG] Not exactly 1 child loop" << std::endl;
+        return false;
+    }
+
+    inner = outer->children.front();
+    std::cout << "[DEBUG] Inner loop header: " << inner->header->get_name() << std::endl;
+
+    // Require single latch for simplicity
+    std::cout << "[DEBUG] Outer latches: " << outer->latches.size() << ", Inner latches: " << inner->latches.size()
+              << std::endl;
+    if (outer->latches.size() != 1) {
+        std::cout << "[DEBUG] Outer loop doesn't have exactly 1 latch" << std::endl;
+        return false;
+    }
+    if (inner->latches.size() != 1) {
+        std::cout << "[DEBUG] Inner loop doesn't have exactly 1 latch" << std::endl;
+        return false;
+    }
+
+    // Require header dominance already satisfied by analysis; ensure inner header is in outer blocks
+    if (!outer->contains(inner->header)) {
+        std::cout << "[DEBUG] Inner header not contained in outer loop" << std::endl;
+        return false;
+    }
+
+    // Entry to inner should come from a block within outer (ideally from outer header/body)
+    std::cout << "[DEBUG] Inner enterings: " << inner->enterings.size() << std::endl;
+    if (inner->enterings.empty()) {
+        std::cout << "[DEBUG] Inner loop has no entering blocks" << std::endl;
+        return false;
+    }
+    for (const auto &ent : inner->enterings) {
+        std::cout << "[DEBUG] Checking entering block: " << ent->get_name() << std::endl;
+        if (!outer->contains(ent)) {
+            std::cout << "[DEBUG] Entering block not in outer loop" << std::endl;
+            return false;
+        }
+    }
+
     // Prefer simple canonical loops (unit-step, lt)
-    if (!is_canonical_unit_step(*outer)) return false;
-    if (!is_canonical_unit_step(*inner)) return false;
+    bool outer_canonical = is_canonical_unit_step(*outer);
+    bool inner_canonical = is_canonical_unit_step(*inner);
+    std::cout << "[DEBUG] Outer canonical: " << outer_canonical << ", Inner canonical: " << inner_canonical
+              << std::endl;
+
+    if (!outer_canonical) {
+        std::cout << "[DEBUG] Outer loop is not canonical unit step" << std::endl;
+        return false;
+    }
+    if (!inner_canonical) {
+        std::cout << "[DEBUG] Inner loop is not canonical unit step" << std::endl;
+        return false;
+    }
+
+    std::cout << "[DEBUG] Perfect nesting check PASSED" << std::endl;
     return true;
 }
 
@@ -331,6 +369,7 @@ static inline bool perform_interchange(std::shared_ptr<ir::Function> func,
 
 bool LoopInterchange::run(ir::Module *module) {
     logger::INFO("Running LoopInterchange...");
+    std::cout << module->to_string() << std::endl;
     bool modified = false;
     // Mark helpers as used for linters in translation units that might inline away code paths
     (void)&preds;
@@ -342,17 +381,43 @@ bool LoopInterchange::run(ir::Module *module) {
     (void)&has_side_effects_inside;
     (void)&perform_interchange;
     module->for_each_func([&](auto &func) {
+        std::cout << "[DEBUG] Analyzing function: " << func->get_name() << std::endl;
+        std::cout << "[DEBUG] Found " << func->opt_info.loop_forest.size() << " top-level loops" << std::endl;
+
         // Iterate over top-level loops in the loop forest
         for (const auto &outer : func->opt_info.loop_forest) {
+            std::cout << "[DEBUG] Checking outer loop with header: " << outer->header->get_name() << std::endl;
+
             std::shared_ptr<ir::opt_support::LoopInfo> inner;
-            if (!is_perfectly_nested(outer, inner)) continue;
-            if (has_side_effects_inside(outer) || has_side_effects_inside(inner)) continue;
+            if (!is_perfectly_nested(outer, inner)) {
+                std::cout << "[DEBUG] Perfect nesting check failed" << std::endl;
+                continue;
+            }
+
+            std::cout << "[DEBUG] Checking side effects..." << std::endl;
+            if (has_side_effects_inside(outer) || has_side_effects_inside(inner)) {
+                std::cout << "[DEBUG] Side effects detected, skipping" << std::endl;
+                continue;
+            }
 
             // Require canonical induction variables and legal conditions
+            std::cout << "[DEBUG] Looking for canonical induction variables..." << std::endl;
             auto outer_ind = find_canonical_indvar(*outer);
             auto inner_ind = find_canonical_indvar(*inner);
-            if (!outer_ind || !inner_ind) continue;
-            if (std::abs(outer_ind->step) != 1 || std::abs(inner_ind->step) != 1) continue;
+
+            std::cout << "[DEBUG] Outer indvar found: " << (outer_ind.has_value() ? "YES" : "NO") << std::endl;
+            std::cout << "[DEBUG] Inner indvar found: " << (inner_ind.has_value() ? "YES" : "NO") << std::endl;
+
+            if (!outer_ind || !inner_ind) {
+                std::cout << "[DEBUG] Missing canonical induction variables" << std::endl;
+                continue;
+            }
+
+            std::cout << "[DEBUG] Outer step: " << outer_ind->step << ", Inner step: " << inner_ind->step << std::endl;
+            if (std::abs(outer_ind->step) != 1 || std::abs(inner_ind->step) != 1) {
+                std::cout << "[DEBUG] Non-unit steps detected" << std::endl;
+                continue;
+            }
 
             // Invariance checks: bounds/initials should be invariant w.r.t headers as in CMMC
             if (!is_invariant(outer_ind->init, outer->header)) continue;
