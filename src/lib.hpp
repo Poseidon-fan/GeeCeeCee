@@ -133,13 +133,17 @@ inline int run(const Config &config) {
         // asm_after_allocated_file.close();
         // logger::INFO("Assembly output(after allocated) written to ", config.asm_after_allocated_path());
 
+        logger::INFO("Starting final peephole...");
+        peephole.after_ra_run();
+        logger::INFO("Final peephole completed...");
+
         logger::INFO("Starting calculate opt...");
         backend::opt::CalculateOpt::run_after_ra(rv_module);
         logger::INFO("Calculate opt completed...");
 
-        logger::INFO("Starting final peephole...");
-        peephole.after_ra_run();
-        logger::INFO("Final peephole completed...");
+        // std::ofstream cal_after_ra_file(config.cal_after_ra_path());
+        // cal_after_ra_file << rv_module->emit();
+        // cal_after_ra_file.close();
 
         logger::INFO("Starting block inlining...");
         backend::opt::cfg_opt::BlockInline::run(rv_module);
