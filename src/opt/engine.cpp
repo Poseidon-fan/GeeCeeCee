@@ -190,6 +190,7 @@ void OptEngine::init() {
     USE_PASS(RangeFolding);
     USE_PASS(ModuloLoopOptimization);
     USE_PASS(FunctionMemoization);
+    USE_PASS(AggressiveLoopElimination);
     // define groups rules
     // clang-format off
 
@@ -404,8 +405,11 @@ void OptEngine::init() {
         ->execute({{LoopGEPCombine, false}})
         ->require({CFG});
 
+    DEFINE_GROUP(LoopEliminationPrim)
+        ->execute({{RedundantLoopElimination, false}});
+
     DEFINE_GROUP(LoopElimination)
-        ->execute({{AnalyzeLoop, false},{BuildCallGraph, false}, {BuildSimpleLoop, false},{FunctionAnalyzation, false},{RedundantLoopElimination, false}, {BuildCFG, false}, {BuildDominance, false}})
+        ->execute({{AnalyzeLoop, false},{BuildCallGraph, false}, {BuildSimpleLoop, false},{BuildLCSSA, false}, {FunctionAnalyzation, false},{RedundantLoopElimination, false}, {BuildCFG, false}, {BuildDominance, false}})
         ->require({CFG, DOM})
         ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, FUNC});
 
@@ -443,6 +447,9 @@ void OptEngine::init() {
         ->require({CALL_GRAPH, SIDE_EFFECT})
         ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC});
 
+    DEFINE_GROUP(FinalLoopAggressiveElimination)
+        ->execute({{AggressiveLoopElimination, false}});
+
     pre_lauch({
         LocalizeGlobalScalar,
         BuildSSA,
@@ -479,6 +486,23 @@ void OptEngine::init() {
         RemovePhi,
         GCMGVN,
         MergeBlock,
+
+        BuildCFG,
+        BuildDominance,
+        AnalyzeLoop,
+        BuildSimpleLoop,
+        BuildLCSSA,
+        BuildCallGraph,
+        AnalyzeIndVar,
+        AnalyzeSCEV,
+        CalculateTripCount,
+        ReplaceIndVar,
+        FinalLoopAggressiveElimination,
+        RemovePhi,
+        SimplifyCFGGrp,
+        BrInline,
+        MergeBlock,
+        ADCE,
     });
 
     cycle({
