@@ -526,6 +526,7 @@ void OptEngine::init() {
         ReduceLoopStrength,
         ReplaceIndVar,
         UnrollLoop,
+        FunctionMemoizationGrp,
     });
     // clang-format on
 }
