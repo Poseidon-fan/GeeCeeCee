@@ -496,8 +496,8 @@ DEFINE_GROUP(UnrollLoop)
 
 | pass name                     | description                                                  |
 | ----------------------------- | ------------------------------------------------------------ |
-| ArithReduce                   |                                                              |
-| ConstArrayFold                | 对常量数组存取进行折叠                                       |
+| ArithReduce                   |  归约并规范化算术指令。                                                       |
+| ConstArrayFold                | 对常量数组存取进行折叠。                                       |
 | ConstFold                     | 常量折叠，对一些基本的数学算式进行合并替换，或转化为更高效的指令 |
 | ConstraintReduction           | 约束缩减。对程序中可推断的布尔表达式进行化简。基础版本基于值域分析以及不动点迭代，本项目更进一步实现了一个简易的 sat 求解器实现复杂的布尔表达式自动求解。 |
 | GepLift                       | 对 gep 指令进合并提升。                                      |
@@ -506,7 +506,7 @@ DEFINE_GROUP(UnrollLoop)
 | Mem2Reg                       | 经典 SSA，对标量的 load store 进行 ssa 形式的替换。          |
 | PtrAllocaReduction            | 前端遗留的优化点，对数组传参时传入的二维指针进行替换。       |
 | RangeFolding                  | 范围条件合并，基于值域分析，对编译时可求求值的 i1 类型变量进行替换。 |
-| Reassociate                   |                                                              |
+| Reassociate                   |针对加法/乘法进行重关联与规范化，扁平化并排序操作数。                                                              |
 | ScalarReplacementOfAggregates | SROA 优化，将数组拆分为标量，进一步可进行更完善的 ssa 构建。 |
 
 ### 死代码删除
