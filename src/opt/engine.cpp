@@ -424,6 +424,7 @@ void OptEngine::init() {
     DEFINE_GROUP(LoopInterchangeGrp)
         ->execute({{LoopInterchange, false}})
         ->require({LOOP, SIMPLE_LOOP, IND_VAR})
+        ->follow({BuildCFG, BuildDominance, AnalyzeLoop})
         ->disable({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR, SCEV, ALIAS, CFG, DOM, FUNC});
     // ->require({LOOP, SIMPLE_LOOP, LCSSA, TRIP_COUNT, IND_VAR})
 
@@ -464,7 +465,7 @@ void OptEngine::init() {
         BuildSSA,
         ReassociateGrp,
         ReduceConstraints,
-        FunctionMemoizationGrp,
+        // FunctionMemoizationGrp,
         LiftLocalArray,
         MoveLoopInvariant,
         BuildDominance,
@@ -506,16 +507,6 @@ void OptEngine::init() {
         MergeBlock,
         ADCE,
 
-        // BuildCFG,
-        // BuildDominance,
-        // AnalyzeLoop,
-        // BuildSimpleLoop,
-        // BuildLCSSA,
-        // BuildCallGraph,
-        // AnalyzeIndVar,
-        // AnalyzeSCEV,
-        // CalculateTripCount,
-        // LoopInterchangeGrp,
     });
 
     cycle({

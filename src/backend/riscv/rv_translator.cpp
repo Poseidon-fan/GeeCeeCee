@@ -9,7 +9,6 @@
 #include "../../config.hpp"
 #include "../../ir/instruction.hpp"
 #include "../../ir/value.hpp"
-#include "../opt/back_loop/risc_loop.hpp"
 #include "log.hpp"
 #include "rv_instruction.hpp"
 #include "rv_reg_info.hpp"
@@ -126,7 +125,7 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     }
 
     auto ir_entry_bb = ir_func->get_basic_blocks().front();
-    auto *rv_entry_bb = bb_to_rvbb[ir_entry_bb.get()];
+    auto rv_entry_bb = bb_to_rvbb[ir_entry_bb.get()];
 
     // assert(rv_entry_bb->get_loop_depth() == 0);
 
@@ -139,9 +138,6 @@ void RVTranslator::translate_function(std::shared_ptr<ir::Function> ir_func) {
     for (const auto &[value, operand] : entry_value_to_operand) {
         set_operand_for_block(rv_entry_bb, value, operand);
     }
-
-    // 建立循环信息
-    // backend::opt::back_loop::RiscLoop::build_loops(current_function, ir_func.get(), bb_to_rvbb);
 
     bfs(ir_entry_bb);
     // dfs(ir_entry_bb, {});
@@ -2409,6 +2405,13 @@ void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicB
     // a0: 起始地址
     bb->add_inst(RVMv::create(reg_info::get_arg_reg(0), base));
     // a1: 值
+    // auto *tmp_reg1 = allocate_register();
+    // if (val == 0) {
+    //     bb->add_inst(RVMv::create(tmp_reg1, reg_info::get_zero()));
+    // } else {
+    //     bb->add_inst(RVLi::create(tmp_reg1, RVImmediate::create(val)));
+    //     bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), tmp_reg1));
+    // }
     if (val == 0) {
         bb->add_inst(RVMv::create(reg_info::get_arg_reg(1), reg_info::get_zero()));
     } else {
@@ -2416,6 +2419,9 @@ void RVTranslator::translate_memset(std::shared_ptr<ir::Memset> memset, RVBasicB
     }
 
     // a2: 长度
+    // auto *tmp_reg2 = allocate_register();
+    // bb->add_inst(RVLi::create(tmp_reg2, RVImmediate::create(size)));
+    // bb->add_inst(RVMv::create(reg_info::get_arg_reg(2), tmp_reg2));
     bb->add_inst(RVLi::create(reg_info::get_arg_reg(2), RVImmediate::create(size)));
 
     // 使用RVStackFixer动态适配当前函数的栈帧

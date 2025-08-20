@@ -28,6 +28,8 @@ bool RedundantLoopElimination::run(ir::Module *module) {
         update_phi(function);
     });
 
+    auto s2 = module->to_string();
+
     return modified;
 }
 

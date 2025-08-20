@@ -236,7 +236,7 @@ bool PartialEvaluate::run(ir::Module *module) {
                 if (has_unsupported) break;
             }
             if (has_unsupported) {
-                // std::cout << "[PartialEval] skip loop: has CALL or non-local/unsupported memory access" << std::endl;
+                std::cout << "[PartialEval] skip loop: has CALL or non-local/unsupported memory access" << std::endl;
                 continue;
             }
 

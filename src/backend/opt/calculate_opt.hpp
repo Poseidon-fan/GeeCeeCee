@@ -17,7 +17,6 @@ namespace backend::opt {
 class CalculateOpt {
 public:
     static void run_before_ra(backend::riscv::RVModule *module);
-    static void run_after_ra(backend::riscv::RVModule *module);
     static void run_aft_bin(backend::riscv::RVModule *module);
 
 private:

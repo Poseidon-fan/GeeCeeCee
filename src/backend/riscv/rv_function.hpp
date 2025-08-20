@@ -14,10 +14,6 @@
 #include "rv_operand.hpp"
 #include "rv_reg_info.hpp"
 
-namespace backend::opt::back_loop {
-class RiscLoop;  // Forward declaration
-}
-
 namespace backend::riscv {
 
 class RVVirReg;  // Forward declaration
@@ -125,10 +121,6 @@ public:
 
     RVVirReg *get_return_vir_reg() { return return_vir_reg; }
 
-    // 循环相关接口
-    std::vector<backend::opt::back_loop::RiscLoop *> &get_loops() { return loops; }
-    void add_loop(backend::opt::back_loop::RiscLoop *loop) { loops.push_back(loop); }
-
     ~RVFunction();  // Destructor
 
 private:
@@ -144,9 +136,6 @@ private:
     std::map<ir::Alloca *, int> alloca_inst_offset_map = std::map<ir::Alloca *, int>();
     RVVirReg *return_vir_reg = nullptr;
     ;  // 存储函数返回地址
-
-    // 循环信息
-    std::vector<backend::opt::back_loop::RiscLoop *> loops;
 
     // 辅助函数：根据标签名称找到对应的基本块
     RVBasicBlock *find_block_by_label(const std::string &label_name);

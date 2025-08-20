@@ -40,9 +40,7 @@ static ir::opt_support::IndVarInfo::CondType get_cond_type(std::shared_ptr<ir::I
 
 static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
     loop->ind_vars.clear();
-    if (loop->header->opt_info.predecessors.size() != 2 || loop->latches.size() != 1 || loop->exits.empty()) {
-        return;
-    }
+    if (loop->header->opt_info.predecessors.size() != 2 || loop->latches.size() != 1 || loop->exits.size() != 1) return;
 
     auto latch = loop->latch();
     for (const auto &ind_var : util::get_phis(loop->header)) {
@@ -66,9 +64,7 @@ static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
                     }
                 }
             }
-            if (!alu || !init) {
-                continue;
-            }
+            if (!alu || !init) continue;
 
             auto alu_inst = std::dynamic_pointer_cast<ir::Instruction>(alu);
             if (!alu_inst || !alu_inst->is_binary()) continue;
@@ -79,6 +75,13 @@ static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
             if (alu_inst->get_ins_type() == ir::Instruction::InstructionType::ADD ||
                 alu_inst->get_ins_type() == ir::Instruction::InstructionType::SUB ||
                 alu_inst->get_ins_type() == ir::Instruction::InstructionType::MUL) {
+                // std::cout << "\n\n";
+                // std::cout << "ind_var: " << ind_var->get_name() << std::endl;
+                // std::cout << "init: " << init->get_name() << std::endl;
+                // std::cout << "bound: " << bound->get_name() << std::endl;
+                // std::cout << "alu: " << alu->get_name() << std::endl;
+                // std::cout << "type: " << get_cond_type(icmp) << std::endl;
+                // std::cout << "step: " << step->get_name() << std::endl;
                 loop->ind_vars.push_back({ind_var, init, bound, alu, get_cond_type(icmp), step});
             }
         }
