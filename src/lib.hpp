@@ -59,6 +59,19 @@ inline int run(const Config &config) {
     opt::opt_engine.set_cycle_times(5);  // TODO(Xingkun) make this configurable
     opt::opt_engine.compile(module);
 
+    // opt::pass::RemoveUnreachableInstructions().run(module);
+    // opt::pass::ControlFlowGraphAnalyzation().run(module);
+    // opt::pass::RemoveUnreachableBasicBlocks().run(module);
+    // opt::pass::LengauerTarjanDominanceAnalyzation().run(module);
+    // opt::pass::LoopAnalyzation().run(module);
+    // opt::pass::LoopSimplification().run(module);
+    // opt::pass::LoopClosedSSA().run(module);
+    // opt::pass::ScalarEvolutionAnalyzation().run(module);
+    // opt::pass::InductionVariableAnalyzation().run(module);
+    // std::cout << module->opt_info.scev_info << std::endl;
+    // opt::pass::TripCountAnalyzation().run(module);
+    // opt::pass::InductionVariableReplacement().run(module);
+
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
         file << module->to_string();
