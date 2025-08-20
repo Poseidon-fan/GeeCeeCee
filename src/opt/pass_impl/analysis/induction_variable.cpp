@@ -41,8 +41,6 @@ static ir::opt_support::IndVarInfo::CondType get_cond_type(std::shared_ptr<ir::I
 static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
     loop->ind_vars.clear();
     if (loop->header->opt_info.predecessors.size() != 2 || loop->latches.size() != 1 || loop->exits.empty()) {
-        std::cout << "[INDVAR] skip due to shape: header preds=" << loop->header->opt_info.predecessors.size()
-                  << ", latches=" << loop->latches.size() << ", exits=" << loop->exits.size() << std::endl;
         return;
     }
 
@@ -50,7 +48,6 @@ static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
     for (const auto &ind_var : util::get_phis(loop->header)) {
         std::shared_ptr<ir::Value> init, bound, alu;
         std::shared_ptr<ir::ICmp> icmp;
-        std::cout << "[INDVAR] checking phi in header: " << loop->header->get_name() << std::endl;
         for (const auto &exiting : loop->blocks) {
             auto tail_br = std::dynamic_pointer_cast<ir::Br>(exiting->tail_instruction());
             if (!tail_br || !tail_br->is_cond_branch()) continue;
@@ -70,7 +67,6 @@ static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
                 }
             }
             if (!alu || !init) {
-                std::cout << "[INDVAR] missing alu or init" << std::endl;
                 continue;
             }
 
@@ -83,9 +79,6 @@ static void analyze_ind_var(std::shared_ptr<ir::opt_support::LoopInfo> loop) {
             if (alu_inst->get_ins_type() == ir::Instruction::InstructionType::ADD ||
                 alu_inst->get_ins_type() == ir::Instruction::InstructionType::SUB ||
                 alu_inst->get_ins_type() == ir::Instruction::InstructionType::MUL) {
-                std::cout << "[INDVAR] found: init=" << init->get_name() << ", bound=" << bound->get_name()
-                          << ", step_is_const=" << (std::dynamic_pointer_cast<ir::ConstantInt>(step) ? 1 : 0)
-                          << std::endl;
                 loop->ind_vars.push_back({ind_var, init, bound, alu, get_cond_type(icmp), step});
             }
         }
