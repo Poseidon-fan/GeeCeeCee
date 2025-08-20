@@ -24,6 +24,8 @@ RiscLoop *RiscLoop::rec_build_loop(std::shared_ptr<ir::opt_support::LoopInfo> lo
         auto it = map.find(entering.get());
         if (it != map.end()) {
             risc_loop->enterings.insert(it->second);
+        } else {
+            assert(false);
         }
     }
 
@@ -32,6 +34,8 @@ RiscLoop *RiscLoop::rec_build_loop(std::shared_ptr<ir::opt_support::LoopInfo> lo
         auto it = map.find(block.get());
         if (it != map.end()) {
             risc_loop->blocks.insert(it->second);
+        } else {
+            assert(false);
         }
     }
 

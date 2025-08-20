@@ -660,10 +660,10 @@ bool CalculateOpt::pre_ra_const_imm_cal_reuse(backend::riscv::RVBasicBlock *bloc
 
     for (auto it = instructions.begin(); it != instructions.end();) {
         backend::riscv::RVInstruction *instr = *it;
-        // if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
-        //     ++it;
-        //     continue;
-        // }
+        if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
+            ++it;
+            continue;
+        }
 
         // 检查指令是否有定义操作数，如果有且不是Li指令，则删除所有重定义的寄存器
         if (instr->get_type() != backend::riscv::RVInstType::LI) {
@@ -791,10 +791,10 @@ bool CalculateOpt::pre_ra_const_pointer_reuse(backend::riscv::RVBasicBlock *bloc
 
     for (auto it = instructions.begin(); it != instructions.end();) {
         backend::riscv::RVInstruction *instr = *it;
-        // if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
-        //     ++it;
-        //     continue;
-        // }
+        if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
+            ++it;
+            continue;
+        }
 
         // 检查指令是否有定义操作数，如果有且不是Li指令，则删除所有重定义的寄存器
         if (instr->get_type() != backend::riscv::RVInstType::LA) {
@@ -1540,10 +1540,10 @@ bool CalculateOpt::pre_ra_addi_sp_reuse(backend::riscv::RVBasicBlock *block) {
 
     for (auto it = instructions.begin(); it != instructions.end();) {
         backend::riscv::RVInstruction *instr = *it;
-        // if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
-        //     ++it;
-        //     continue;
-        // }
+        if (dynamic_cast<riscv::RVPhyReg *>(instr->get_def())) {
+            ++it;
+            continue;
+        }
 
         // 检查指令是否有定义操作数，如果有且不是ADDI指令，则删除所有重定义的寄存器
         if (instr->get_type() != backend::riscv::RVInstType::ADDI) {

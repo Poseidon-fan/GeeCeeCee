@@ -545,10 +545,6 @@ RVInstruction *RVInstruction::clone() const {
         cloned_operands.push_back(operand);
     }
     auto *new_inst = new RVInstruction(type, cloned_operands);
-    new_inst->set_parent_block(parent_block);
-    new_inst->set_inst_iterator(inst_iterator);
-    // 注意：新指令的parent_block和inst_iterator需要重新设置
-    // 这些会在指令被添加到基本块时自动设置，所以不需要复制
 
     return new_inst;
 }
