@@ -483,12 +483,6 @@ void OptEngine::init() {
         BrInline,
         ADCE,
         SCCP,
-        FunctionMemoizationGrp,
-        DCE,
-        ADCE,
-        RemovePhi,
-        GCMGVN,
-        MergeBlock,
 
         BuildCFG,
         BuildDominance,
@@ -506,6 +500,13 @@ void OptEngine::init() {
         BrInline,
         MergeBlock,
         ADCE,
+
+        FunctionMemoizationGrp,
+        DCE,
+        ADCE,
+        RemovePhi,
+        GCMGVN,
+        MergeBlock,
 
     });
 
