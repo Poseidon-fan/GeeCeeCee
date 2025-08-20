@@ -25,7 +25,7 @@ struct Config {
         input_path = "testcase.sysy";
         output_path = "testcase";
         assembly = true;
-        llvm_ir = true;
+        llvm_ir = false;
         opt_level = 0;
     }
 
