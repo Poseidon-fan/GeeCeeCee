@@ -13,11 +13,6 @@ bool InductionVariableAnalyzation::run(ir::Module *module) {
     for (auto &func : module->get_functions_ref()) {
         for (const auto &loop : func->opt_info.loop_forest) {
             analyze_ind_var(loop);
-            // debug summary
-            std::cout << "[INDVAR] loop header=" << loop->header->get_name()
-                      << ", preds=" << loop->header->opt_info.predecessors.size()
-                      << ", latches=" << loop->latches.size() << ", exits=" << loop->exits.size()
-                      << ", ind_vars found=" << loop->ind_vars.size() << std::endl;
         }
     }
     return false;
