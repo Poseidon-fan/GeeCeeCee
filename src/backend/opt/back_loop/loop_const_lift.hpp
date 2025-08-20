@@ -22,11 +22,9 @@ public:
 private:
     static void run_on_func(backend::riscv::RVFunction *function);
     static bool check_on_loop(backend::riscv::RVFunction *function, RiscLoop *loop);
-    static void run_on_loop(RiscLoop *loop);
-    static void run_on_block_bef_ra(backend::riscv::RVBasicBlock *block);
+    static void run_on_loop(backend::riscv::RVFunction *function, RiscLoop *loop);
 
     static int temp_cnt;
-    static constexpr bool LIFT_FLW_POOL = false;
 };
 
 }  // namespace backend::opt::back_loop

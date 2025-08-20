@@ -59,6 +59,19 @@ inline int run(const Config &config) {
     opt::opt_engine.set_cycle_times(5);  // TODO(Xingkun) make this configurable
     opt::opt_engine.compile(module);
 
+    // opt::pass::RemoveUnreachableInstructions().run(module);
+    // opt::pass::ControlFlowGraphAnalyzation().run(module);
+    // opt::pass::RemoveUnreachableBasicBlocks().run(module);
+    // opt::pass::LengauerTarjanDominanceAnalyzation().run(module);
+    // opt::pass::LoopAnalyzation().run(module);
+    // opt::pass::LoopSimplification().run(module);
+    // opt::pass::LoopClosedSSA().run(module);
+    // opt::pass::ScalarEvolutionAnalyzation().run(module);
+    // opt::pass::InductionVariableAnalyzation().run(module);
+    // std::cout << module->opt_info.scev_info << std::endl;
+    // opt::pass::TripCountAnalyzation().run(module);
+    // opt::pass::InductionVariableReplacement().run(module);
+
     if (config.llvm_ir) {
         std::ofstream file(config.optimized_llvm_ir_path());
         file << module->to_string();
@@ -133,13 +146,17 @@ inline int run(const Config &config) {
         // asm_after_allocated_file.close();
         // logger::INFO("Assembly output(after allocated) written to ", config.asm_after_allocated_path());
 
+        logger::INFO("Starting final peephole...");
+        peephole.after_ra_run();
+        logger::INFO("Final peephole completed...");
+
         logger::INFO("Starting calculate opt...");
         backend::opt::CalculateOpt::run_after_ra(rv_module);
         logger::INFO("Calculate opt completed...");
 
-        logger::INFO("Starting final peephole...");
-        peephole.after_ra_run();
-        logger::INFO("Final peephole completed...");
+        // std::ofstream cal_after_ra_file(config.cal_after_ra_path());
+        // cal_after_ra_file << rv_module->emit();
+        // cal_after_ra_file.close();
 
         logger::INFO("Starting block inlining...");
         backend::opt::cfg_opt::BlockInline::run(rv_module);
